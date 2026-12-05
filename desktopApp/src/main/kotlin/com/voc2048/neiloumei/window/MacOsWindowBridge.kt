@@ -120,6 +120,14 @@ internal object MacOsWindowBridge {
                 lib.sel_registerName("setLevel:")?.let { sel ->
                     send.invokeVoid(arrayOf(nsWindow, sel, 3L))
                 }
+                // NSWindowSharingReadOnly = 1：允許 macOS Discord / ScreenCaptureKit 擷取此視窗
+                lib.sel_registerName("setSharingType:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 1L))
+                }
+                // NSWindowCollectionBehaviorCanJoinAllSpaces (1) | FullScreenAuxiliary (256)
+                lib.sel_registerName("setCollectionBehavior:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 257L))
+                }
                 // 讓 AWTView 在 App 處於背景（其他視窗為前景）時仍接收第一次 mouseDown 與拖曳
                 lib.sel_registerName("contentView")?.let { contentViewSel ->
                     val contentView = send.invokePointer(arrayOf(nsWindow, contentViewSel))

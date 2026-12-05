@@ -53,9 +53,7 @@ import kotlinx.coroutines.withContext
 import java.awt.Window
 
 fun main() {
-    // macOS: 隱藏 Dock 圖示，僅保留選單列托盤 (必須在 AWT 初始化前設定)
-    System.setProperty("apple.awt.UIElement", "true")
-
+    // macOS: 不設 UIElement，確保 Discord / 系統視窗擷取能偵測到此應用程式視窗
     application {
         val saveRepo = remember { SqliteSaveRepository(AppDataPaths.defaultDbFile()) }
         val discordClient = remember { DiscordIpcClient() }
@@ -302,7 +300,7 @@ fun main() {
                         persistNow()
                     }
                 },
-                onChangePetScale = { newScale -> petScale = newScale.coerceIn(0.5f, 3.0f) },
+                onChangePetScale = { newScale -> petScale = newScale.coerceIn(0.5f, 2.0f) },
                 onToggleDiscord = { enabled -> discordEnabled = enabled },
                 onRename = doRename,
                 onHide = { userVisible = false },

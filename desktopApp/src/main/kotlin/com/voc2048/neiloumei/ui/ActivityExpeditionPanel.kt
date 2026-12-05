@@ -282,7 +282,7 @@ internal fun ActivityExpeditionPanel(
                             colors = SliderDefaults.colors(
                                 thumbColor = Color(0xFF9E531A),
                                 activeTrackColor = Color(0xFF9E531A),
-                                inactiveTrackColor = Color(0xFFE0CEBA),
+                                inactiveTrackColor = Color(0xFFF0E3D5),
                                 activeTickColor = Color(0xFFFFFBF5),
                                 inactiveTickColor = Color(0xFF9E531A),
                             ),

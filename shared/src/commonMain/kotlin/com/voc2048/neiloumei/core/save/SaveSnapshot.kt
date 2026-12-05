@@ -1,10 +1,13 @@
 package com.voc2048.neiloumei.core.save
 
+import com.voc2048.neiloumei.core.economy.ShopCatalog
+import com.voc2048.neiloumei.core.expedition.ActiveExpedition
 import com.voc2048.neiloumei.core.model.PetState
+import com.voc2048.neiloumei.core.model.Presence
 
 /**
- * 本機存檔資料結構（含結構版本號）。
- * Local save snapshot with explicit schema version.
+ * 本機存檔資料結構（含結構版本號與互動／背包／活動狀態）。
+ * Local save snapshot with explicit schema version, interactions, inventory, and activity state.
  */
 data class SaveSnapshot(
     val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
@@ -18,35 +21,65 @@ data class SaveSnapshot(
     val charcoalCount: Int,
     val presenceDay: Long = 0L,
     val presenceEarnedToday: Int = 0,
-    val autoHeatUnlocked: Boolean = false,
+    val autoHeatUnlocked: Boolean = true,
     val autoHeatEnabled: Boolean = false,
     val autoBuyNecessitiesEnabled: Boolean = false,
     val autoBuyGiftEnabled: Boolean = false,
+    val inputCounter: Int = 0,
+    val totalInteractions: Long = 0L,
+    val totalKeystrokes: Long = 0L,
+    val keystrokeBrothRemainder: Int = 0,
+    val pendingGifts: Int = 0,
+    val lastGiftGeneratedMs: Long = -1L,
+    val isDead: Boolean = false,
+    val failMarks: Int = 0,
+    val inventoryEncoded: String = "",
+    val starredEncoded: String = "",
+    val activeExpeditionEncoded: String = "",
     val lastSavedAtMs: Long,
     val lastStokeMs: Long,
 ) {
-    fun toPetState(): PetState = PetState(
-        petName = petName,
-        temperature = temperature,
-        cracks = cracks,
-        chilledThrough = chilledThrough,
-        mood = mood,
-        broth = broth,
-        totalEarnedBroth = totalEarnedBroth,
-        charcoalCount = charcoalCount,
-        presenceDay = presenceDay,
-        presenceEarnedToday = presenceEarnedToday,
-        autoHeatUnlocked = autoHeatUnlocked,
-        autoHeatEnabled = autoHeatEnabled,
-        autoBuyNecessitiesEnabled = autoBuyNecessitiesEnabled,
-        autoBuyGiftEnabled = autoBuyGiftEnabled,
-        lastTickMs = lastSavedAtMs,
-        lastStokeMs = lastStokeMs,
-        lastInteractionMs = lastSavedAtMs,
-    )
+    fun toPetState(): PetState {
+        val inv = decodeInventory(inventoryEncoded).ifEmpty {
+            if (charcoalCount > 0) mapOf(ShopCatalog.CHARCOAL_ID to charcoalCount) else emptyMap()
+        }
+        val starred = starredEncoded.split(',').filter { it.isNotBlank() }.toSet()
+        val exp = decodeExpedition(activeExpeditionEncoded)
+        return PetState(
+            petName = petName,
+            temperature = temperature,
+            cracks = cracks,
+            chilledThrough = chilledThrough,
+            isDead = isDead,
+            failMarks = failMarks,
+            presence = if (exp != null && !exp.isActivity) Presence.EXPEDITION else Presence.IN_POT,
+            mood = mood,
+            broth = broth,
+            totalEarnedBroth = totalEarnedBroth,
+            charcoalCount = inv[ShopCatalog.CHARCOAL_ID] ?: charcoalCount,
+            inventory = inv,
+            starredItemIds = starred,
+            presenceDay = presenceDay,
+            presenceEarnedToday = presenceEarnedToday,
+            autoHeatUnlocked = autoHeatUnlocked,
+            autoHeatEnabled = autoHeatEnabled,
+            autoBuyNecessitiesEnabled = autoBuyNecessitiesEnabled,
+            autoBuyGiftEnabled = autoBuyGiftEnabled,
+            inputCounter = inputCounter,
+            totalInteractions = totalInteractions,
+            totalKeystrokes = totalKeystrokes,
+            keystrokeBrothRemainder = keystrokeBrothRemainder,
+            pendingGifts = pendingGifts,
+            lastGiftGeneratedMs = lastGiftGeneratedMs,
+            activeExpedition = exp,
+            lastTickMs = lastSavedAtMs,
+            lastStokeMs = lastStokeMs,
+            lastInteractionMs = lastSavedAtMs,
+        )
+    }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 2
+        const val CURRENT_SCHEMA_VERSION = 3
 
         fun fromPetState(state: PetState, savedAtMs: Long): SaveSnapshot = SaveSnapshot(
             schemaVersion = CURRENT_SCHEMA_VERSION,
@@ -64,8 +97,66 @@ data class SaveSnapshot(
             autoHeatEnabled = state.autoHeatEnabled,
             autoBuyNecessitiesEnabled = state.autoBuyNecessitiesEnabled,
             autoBuyGiftEnabled = state.autoBuyGiftEnabled,
+            inputCounter = state.inputCounter,
+            totalInteractions = state.totalInteractions,
+            totalKeystrokes = state.totalKeystrokes,
+            keystrokeBrothRemainder = state.keystrokeBrothRemainder,
+            pendingGifts = state.pendingGifts,
+            lastGiftGeneratedMs = state.lastGiftGeneratedMs,
+            isDead = state.isDead,
+            failMarks = state.failMarks,
+            inventoryEncoded = encodeInventory(state.inventory),
+            starredEncoded = state.starredItemIds.joinToString(","),
+            activeExpeditionEncoded = encodeExpedition(state.activeExpedition),
             lastSavedAtMs = savedAtMs,
             lastStokeMs = state.lastStokeMs,
         )
+
+        private fun encodeInventory(inv: Map<String, Int>): String =
+            inv.entries.filter { it.value > 0 }.joinToString(";") { "${it.key}:${it.value}" }
+
+        private fun decodeInventory(raw: String): Map<String, Int> {
+            if (raw.isBlank()) return emptyMap()
+            return buildMap {
+                raw.split(';').forEach { entry ->
+                    val parts = entry.split(':')
+                    if (parts.size == 2) {
+                        val qty = parts[1].toIntOrNull() ?: 0
+                        if (parts[0].isNotBlank() && qty > 0) put(parts[0], qty)
+                    }
+                }
+            }
+        }
+
+        private fun encodeExpedition(exp: ActiveExpedition?): String {
+            if (exp == null) return ""
+            return listOf(
+                exp.locationId,
+                exp.startedAtMs.toString(),
+                exp.durationMs.toString(),
+                exp.activityId ?: "",
+                exp.multiplier.toString(),
+                exp.earnedBroth.toString(),
+            ).joinToString("|")
+        }
+
+        private fun decodeExpedition(raw: String): ActiveExpedition? {
+            if (raw.isBlank()) return null
+            val parts = raw.split('|')
+            if (parts.size < 6) return null
+            val started = parts[1].toLongOrNull() ?: return null
+            val duration = parts[2].toLongOrNull() ?: return null
+            val actId = parts[3].ifBlank { null }
+            val mul = parts[4].toIntOrNull() ?: 1
+            val earned = parts[5].toIntOrNull() ?: 0
+            return ActiveExpedition(
+                locationId = parts[0],
+                startedAtMs = started,
+                durationMs = duration,
+                activityId = actId,
+                multiplier = mul,
+                earnedBroth = earned,
+            )
+        }
     }
 }
