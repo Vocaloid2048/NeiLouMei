@@ -169,7 +169,7 @@ fun PetHoverMenu(
                 "CD 就緒"
             }
             Column(
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -190,16 +190,20 @@ fun PetHoverMenu(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                if (state.pendingGifts > 0) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        repeat(state.pendingGifts) {
+                val slotCount = maxOf(GiftRules.activeCap, state.pendingGifts)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(slotCount) { idx ->
+                        if (idx < state.pendingGifts) {
                             PixelGiftBoxButton(onClick = onOpenGift)
+                        } else {
+                            EmptyGiftSlot()
                         }
                     }
                 }
@@ -304,6 +308,17 @@ private fun CategoryButton(
             maxLines = 1,
         )
     }
+}
+
+@Composable
+private fun EmptyGiftSlot() {
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color(0xFFF3EAE0))
+            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(4.dp)),
+    )
 }
 
 @Composable

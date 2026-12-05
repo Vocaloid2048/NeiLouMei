@@ -11,7 +11,7 @@ internal object DesktopOs {
 
 internal const val BASE_PET_SIZE_DP = 280f
 internal const val BASE_MENU_WIDTH_DP = 296f
-internal const val BASE_MENU_HEIGHT_DP = 204f
+internal const val BASE_MENU_HEIGHT_DP = 244f
 
 /**
  * 判斷目前螢幕游標是否落在阿茶與鍋體的可互動範圍內（依視窗實際大小等比換算）。

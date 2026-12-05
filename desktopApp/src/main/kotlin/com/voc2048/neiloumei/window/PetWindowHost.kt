@@ -96,6 +96,7 @@ internal fun PetWindowHost(
         val targetY = (eggTopY - menuH - fixedGap).coerceAtLeast(4)
         menuWindowState.size = DpSize(menuW.dp, menuH.dp)
         menuWindowState.position = WindowPosition.Absolute(targetX.dp, targetY.dp)
+        menuWindow?.setSize(menuW, menuH)
         menuWindow?.setLocation(targetX, targetY)
     }
 
@@ -274,7 +275,7 @@ internal fun PetWindowHost(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .wrapContentHeight()
+                    .wrapContentHeight(unbounded = true)
                     .padding(2.dp)
                     .onSizeChanged { size ->
                         if (size.height > 0 && size.height != measuredMenuHeightPx) {
