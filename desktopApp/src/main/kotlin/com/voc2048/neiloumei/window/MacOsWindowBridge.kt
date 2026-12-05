@@ -1,5 +1,6 @@
 package com.voc2048.neiloumei.window
 
+import com.sun.jna.Callback
 import com.sun.jna.Function
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -13,6 +14,17 @@ internal object MacOsWindowBridge {
     private interface ObjCLib : Library {
         fun objc_getClass(name: String): Pointer?
         fun sel_registerName(name: String): Pointer?
+        fun object_getClass(obj: Pointer): Pointer?
+        fun class_replaceMethod(cls: Pointer, name: Pointer, imp: Callback, types: String): Pointer?
+    }
+
+    private interface AcceptsFirstMouseCallback : Callback {
+        fun invoke(self: Pointer, sel: Pointer, event: Pointer?): Int
+    }
+
+    // 保留強引用避免 JNA Callback 被 GC 回收
+    private val acceptsFirstMouseCb = object : AcceptsFirstMouseCallback {
+        override fun invoke(self: Pointer, sel: Pointer, event: Pointer?): Int = 1
     }
 
     private val objc: ObjCLib? by lazy {
@@ -65,6 +77,17 @@ internal object MacOsWindowBridge {
             // NSFloatingWindowLevel = 3
             lib.sel_registerName("setLevel:")?.let { sel ->
                 send.invokeVoid(arrayOf(nsWindow, sel, 3L))
+            }
+            // 讓 AWTView 在 App 處於背景（其他視窗為前景）時仍接收第一次 mouseDown 與拖曳
+            lib.sel_registerName("contentView")?.let { contentViewSel ->
+                val contentView = send.invokePointer(arrayOf(nsWindow, contentViewSel))
+                if (contentView != null) {
+                    val viewCls = lib.object_getClass(contentView)
+                    val acceptsSel = lib.sel_registerName("acceptsFirstMouse:")
+                    if (viewCls != null && acceptsSel != null) {
+                        lib.class_replaceMethod(viewCls, acceptsSel, acceptsFirstMouseCb, "c@:@")
+                    }
+                }
             }
         }
     }
