@@ -1,6 +1,7 @@
 package com.voc2048.neiloumei.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,10 +15,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
@@ -26,6 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -53,6 +58,7 @@ import com.voc2048.neiloumei.core.economy.OfflineAndPresenceRules
 import com.voc2048.neiloumei.core.economy.ShopRules
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.state.TemperatureRules
+import com.voc2048.neiloumei.window.BASE_PET_SIZE_DP
 import kotlin.math.roundToInt
 
 private val TeaLightColors = lightColorScheme(
@@ -73,16 +79,17 @@ private val TeaLightColors = lightColorScheme(
 internal fun CategoryPopupDialog(
     initialCategory: MenuCategory,
     state: PetState,
-    streamWindowOpen: Boolean,
+    petScale: Float,
     discordEnabled: Boolean,
     discordClientId: String,
+    discordStatus: String,
     onStoke: () -> Unit,
     onUseCharcoal: () -> Unit,
     onBuyCharcoal: () -> Unit,
     onFeedSnack: () -> Unit,
     onUnlockAutoHeat: () -> Unit,
     onToggleAutoHeat: (Boolean) -> Unit,
-    onToggleStreamWindow: (Boolean) -> Unit,
+    onChangePetScale: (Float) -> Unit,
     onToggleDiscord: (Boolean) -> Unit,
     onUpdateDiscordClientId: (String) -> Unit,
     onRename: (String) -> Unit,
@@ -192,47 +199,61 @@ internal fun CategoryPopupDialog(
                             }
                         }
 
-                        // 右側內容區
-                        Column(
+                        // 右側內容區（含明顯捲軸提示）
+                        val scrollState = rememberScrollState()
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .background(Color(0xFFF6EFE6))
-                                .verticalScroll(rememberScrollState())
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                                .background(Color(0xFFF6EFE6)),
                         ) {
-                            when (selectedCategory) {
-                                MenuCategory.FEED -> FeedCardsGrid(
-                                    state = state,
-                                    onStoke = onStoke,
-                                    onUseCharcoal = onUseCharcoal,
-                                    onBuyCharcoal = onBuyCharcoal,
-                                    onFeedSnack = onFeedSnack,
-                                )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(scrollState)
+                                    .padding(start = 20.dp, top = 20.dp, bottom = 20.dp, end = 28.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                when (selectedCategory) {
+                                    MenuCategory.FEED -> FeedCardsGrid(
+                                        state = state,
+                                        onStoke = onStoke,
+                                        onUseCharcoal = onUseCharcoal,
+                                        onBuyCharcoal = onBuyCharcoal,
+                                        onFeedSnack = onFeedSnack,
+                                    )
 
-                                MenuCategory.ACTIVITY -> ActivityOverview()
+                                    MenuCategory.ACTIVITY -> ActivityOverview()
 
-                                MenuCategory.SETTINGS -> SettingsPanel(
-                                    state = state,
-                                    renameDraft = renameDraft,
-                                    streamWindowOpen = streamWindowOpen,
-                                    discordEnabled = discordEnabled,
-                                    discordClientId = discordClientId,
-                                    onDraftChange = { if (it.length <= 16) renameDraft = it },
-                                    onRename = { onRename(renameDraft) },
-                                    onUnlockAutoHeat = onUnlockAutoHeat,
-                                    onToggleAutoHeat = onToggleAutoHeat,
-                                    onToggleStreamWindow = onToggleStreamWindow,
-                                    onToggleDiscord = onToggleDiscord,
-                                    onUpdateDiscordClientId = onUpdateDiscordClientId,
-                                    onHide = {
-                                        onHide()
-                                        onDismiss()
-                                    },
-                                    onExit = onExit,
-                                )
+                                    MenuCategory.SETTINGS -> SettingsPanel(
+                                        state = state,
+                                        renameDraft = renameDraft,
+                                        petScale = petScale,
+                                        discordEnabled = discordEnabled,
+                                        discordClientId = discordClientId,
+                                        discordStatus = discordStatus,
+                                        onDraftChange = { if (it.length <= 16) renameDraft = it },
+                                        onRename = { onRename(renameDraft) },
+                                        onUnlockAutoHeat = onUnlockAutoHeat,
+                                        onToggleAutoHeat = onToggleAutoHeat,
+                                        onChangePetScale = onChangePetScale,
+                                        onToggleDiscord = onToggleDiscord,
+                                        onUpdateDiscordClientId = onUpdateDiscordClientId,
+                                        onHide = {
+                                            onHide()
+                                            onDismiss()
+                                        },
+                                        onExit = onExit,
+                                    )
+                                }
                             }
+                            VerticalScrollbar(
+                                adapter = rememberScrollbarAdapter(scrollState),
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .fillMaxHeight()
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                            )
                         }
                     }
                 }
@@ -468,19 +489,105 @@ private fun ColumnScope.ActivityOverview() {
 private fun ColumnScope.SettingsPanel(
     state: PetState,
     renameDraft: String,
-    streamWindowOpen: Boolean,
+    petScale: Float,
     discordEnabled: Boolean,
     discordClientId: String,
+    discordStatus: String,
     onDraftChange: (String) -> Unit,
     onRename: () -> Unit,
     onUnlockAutoHeat: () -> Unit,
     onToggleAutoHeat: (Boolean) -> Unit,
-    onToggleStreamWindow: (Boolean) -> Unit,
+    onChangePetScale: (Float) -> Unit,
     onToggleDiscord: (Boolean) -> Unit,
     onUpdateDiscordClientId: (String) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
 ) {
+    var customSizeDraft by remember(petScale) {
+        mutableStateOf((BASE_PET_SIZE_DP * petScale).roundToInt().toString())
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val currentPx = (BASE_PET_SIZE_DP * petScale).roundToInt()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "桌寵縮放大小 (${(petScale * 100).roundToInt()}% · ${currentPx}×$currentPx)",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF2B2118),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = customSizeDraft,
+                    onValueChange = { v -> customSizeDraft = v.filter { it.isDigit() }.take(3) },
+                    singleLine = true,
+                    label = { Text("寬高") },
+                    modifier = Modifier.width(88.dp),
+                )
+                Button(
+                    onClick = {
+                        val px = customSizeDraft.toIntOrNull()?.coerceIn(140, 840) ?: return@Button
+                        onChangePetScale(px / BASE_PET_SIZE_DP)
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text("套用")
+                }
+            }
+        }
+        // 帶節點圓點的 50% - 300% 進度滑桿
+        Slider(
+            value = petScale,
+            onValueChange = { raw ->
+                val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.5f, 3.0f)
+                onChangePetScale(snapped)
+            },
+            valueRange = 0.5f..3.0f,
+            steps = 4,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            listOf(0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f).forEach { mark ->
+                val active = kotlin.math.abs(petScale - mark) < 0.06f
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.clickable { onChangePetScale(mark) },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (active) Color(0xFF9E531A) else Color(0xFFD4BEA7)),
+                    )
+                    Text(
+                        text = "${(mark * 100).roundToInt()}%",
+                        fontSize = 11.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                        color = if (active) Color(0xFF9E531A) else Color(0xFF6B5544),
+                    )
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -544,23 +651,6 @@ private fun ColumnScope.SettingsPanel(
         }
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text("直播專用視窗（OBS 擷取）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-            Text("開啟獨立實底視窗供 OBS / Discord 畫面分享擷取，支援綠幕與深色背景", fontSize = 12.sp, color = Color(0xFF6B5544))
-        }
-        Switch(checked = streamWindowOpen, onCheckedChange = onToggleStreamWindow)
-    }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -577,7 +667,7 @@ private fun ColumnScope.SettingsPanel(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Discord 遊戲狀態 (Rich Presence)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-                Text("向 Discord 展示等級、進行中的活動、心情與熱度", fontSize = 12.sp, color = Color(0xFF6B5544))
+                Text("狀態：$discordStatus", fontSize = 12.sp, color = Color(0xFF9E531A), fontWeight = FontWeight.Medium)
             }
             Switch(checked = discordEnabled, onCheckedChange = onToggleDiscord)
         }
@@ -586,7 +676,6 @@ private fun ColumnScope.SettingsPanel(
             onValueChange = onUpdateDiscordClientId,
             singleLine = true,
             label = { Text("Discord Application ID") },
-            placeholder = { Text("輸入你的 Discord App Client ID") },
             modifier = Modifier.fillMaxWidth(),
         )
     }

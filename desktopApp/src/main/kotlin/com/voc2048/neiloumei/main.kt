@@ -4,6 +4,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,6 +17,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
+import com.voc2048.neiloumei.platform.DEFAULT_DISCORD_APP_ID
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
 import com.voc2048.neiloumei.platform.DiscordIpcClient
 import com.voc2048.neiloumei.platform.SystemClock
@@ -25,10 +27,9 @@ import com.voc2048.neiloumei.tray.PetTray
 import com.voc2048.neiloumei.ui.CategoryPopupDialog
 import com.voc2048.neiloumei.ui.MenuCategory
 import com.voc2048.neiloumei.ui.OfflineSummaryDialog
+import com.voc2048.neiloumei.ui.PetHoverMenu
 import com.voc2048.neiloumei.ui.RenameDialog
-import com.voc2048.neiloumei.ui.StreamPetWindow
-import com.voc2048.neiloumei.window.HOST_HEIGHT_DP
-import com.voc2048.neiloumei.window.HOST_WIDTH_DP
+import com.voc2048.neiloumei.window.BASE_PET_SIZE_DP
 import com.voc2048.neiloumei.window.PetWindowHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -53,13 +54,14 @@ fun main() {
             }
         }
         var petState by remember { mutableStateOf(stateMachine.state) }
+        var petScale by remember { mutableFloatStateOf(1.0f) }
         var userVisible by remember { mutableStateOf(true) }
         var hiddenByFullscreen by remember { mutableStateOf(false) }
         var activePopupCategory by remember { mutableStateOf<MenuCategory?>(null) }
         var showRenameDialog by remember { mutableStateOf(false) }
-        var streamWindowOpen by remember { mutableStateOf(false) }
-        var discordEnabled by remember { mutableStateOf(false) }
-        var discordClientId by remember { mutableStateOf("") }
+        var discordEnabled by remember { mutableStateOf(true) }
+        var discordClientId by remember { mutableStateOf(DEFAULT_DISCORD_APP_ID) }
+        var discordStatus by remember { mutableStateOf(discordClient.statusText) }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
 
@@ -77,9 +79,21 @@ fun main() {
         }
 
         val windowState = rememberWindowState(
-            size = DpSize(HOST_WIDTH_DP.dp, HOST_HEIGHT_DP.dp),
+            size = DpSize(BASE_PET_SIZE_DP.dp, BASE_PET_SIZE_DP.dp),
             position = WindowPosition(Alignment.BottomEnd),
         )
+
+        LaunchedEffect(discordEnabled, discordClientId) {
+            if (discordEnabled) {
+                withContext(Dispatchers.IO) {
+                    discordClient.updatePresence(discordClientId, petState)
+                }
+                discordStatus = discordClient.statusText
+            } else {
+                discordClient.disconnect()
+                discordStatus = discordClient.statusText
+            }
+        }
 
         LaunchedEffect(Unit) {
             var probeTicks = 0
@@ -99,6 +113,7 @@ fun main() {
                     withContext(Dispatchers.IO) {
                         discordClient.updatePresence(discordClientId, petState)
                     }
+                    discordStatus = discordClient.statusText
                 }
                 if (probeTicks % 67 == 0) {
                     persistNow()
@@ -157,6 +172,7 @@ fun main() {
 
         PetWindowHost(
             visible = userVisible && !hiddenByFullscreen,
+            petScale = petScale,
             windowState = windowState,
             onWindowReady = { petWindowRef = it },
             onHoverChanged = { hovered -> petState = stateMachine.onHoverChanged(hovered) },
@@ -164,21 +180,25 @@ fun main() {
             onDragStart = { petState = stateMachine.startDrag() },
             onDragEnd = { petState = stateMachine.endDrag() },
             onCloseRequest = exitWithSave,
-        ) { showHoverMenu ->
-            App(
-                state = petState,
-                showHoverMenu = showHoverMenu,
-                onOpenCategory = { category -> activePopupCategory = category },
-            )
+            hoverMenuContent = { menuVisible ->
+                PetHoverMenu(
+                    visible = menuVisible,
+                    state = petState,
+                    onOpenCategory = { category -> activePopupCategory = category },
+                )
+            },
+        ) {
+            App(state = petState)
         }
 
         activePopupCategory?.let { category ->
             CategoryPopupDialog(
                 initialCategory = category,
                 state = petState,
-                streamWindowOpen = streamWindowOpen,
+                petScale = petScale,
                 discordEnabled = discordEnabled,
                 discordClientId = discordClientId,
+                discordStatus = discordStatus,
                 onStoke = doStoke,
                 onUseCharcoal = doUseCharcoal,
                 onBuyCharcoal = doBuyCharcoal,
@@ -193,25 +213,13 @@ fun main() {
                     petState = stateMachine.setAutoHeatEnabled(enabled)
                     persistNow()
                 },
-                onToggleStreamWindow = { streamWindowOpen = it },
-                onToggleDiscord = { enabled ->
-                    discordEnabled = enabled
-                    if (!enabled) {
-                        discordClient.disconnect()
-                    }
-                },
+                onChangePetScale = { newScale -> petScale = newScale.coerceIn(0.5f, 3.0f) },
+                onToggleDiscord = { enabled -> discordEnabled = enabled },
                 onUpdateDiscordClientId = { discordClientId = it },
                 onRename = doRename,
                 onHide = { userVisible = false },
                 onExit = exitWithSave,
                 onDismiss = { activePopupCategory = null },
-            )
-        }
-
-        if (streamWindowOpen) {
-            StreamPetWindow(
-                state = petState,
-                onCloseRequest = { streamWindowOpen = false },
             )
         }
 
