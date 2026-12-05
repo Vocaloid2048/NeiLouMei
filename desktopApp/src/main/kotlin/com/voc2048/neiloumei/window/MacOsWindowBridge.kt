@@ -59,6 +59,9 @@ internal object MacOsWindowBridge {
             lib.sel_registerName("setHasShadow:")?.let { sel ->
                 send.invokeVoid(arrayOf(nsWindow, sel, 0))
             }
+            lib.sel_registerName("setHidesOnDeactivate:")?.let { sel ->
+                send.invokeVoid(arrayOf(nsWindow, sel, 0))
+            }
             // NSFloatingWindowLevel = 3
             lib.sel_registerName("setLevel:")?.let { sel ->
                 send.invokeVoid(arrayOf(nsWindow, sel, 3L))
@@ -72,6 +75,15 @@ internal object MacOsWindowBridge {
         runCatching {
             val setSel = lib.sel_registerName("setIgnoresMouseEvents:") ?: return
             send.invokeVoid(arrayOf(nsWindow, setSel, if (ignore) 1 else 0))
+            if (!ignore) {
+                // 其他視窗為前景時，強制刷新 WindowServer 命中區域而不搶奪鍵盤焦點
+                lib.sel_registerName("setLevel:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 3L))
+                }
+                lib.sel_registerName("orderFrontRegardless")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel))
+                }
+            }
         }
     }
 }
