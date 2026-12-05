@@ -23,12 +23,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.awt.MouseInfo
 import java.awt.Window
+import kotlin.math.abs
 
 internal const val PET_WINDOW_TITLE = "NeiLouMei_Pet"
 
 /**
- * 透明無邊框置頂桌寵視窗容器，負責跨平台拖曳與點擊穿透。
- * Transparent undecorated always-on-top pet window host handling drag and click-through.
+ * 透明無邊框置頂桌寵視窗容器，負責跨平台拖曳、點擊穿透與移入／單擊事件回報。
+ * Transparent undecorated always-on-top pet window host handling drag, click-through, hover, and tap.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -36,6 +37,10 @@ internal fun PetWindowHost(
     visible: Boolean,
     windowState: WindowState,
     onWindowReady: (Window) -> Unit,
+    onHoverChanged: (Boolean) -> Unit,
+    onPoke: () -> Unit,
+    onDragStart: () -> Unit,
+    onDragEnd: () -> Unit,
     onCloseRequest: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -60,6 +65,15 @@ internal fun PetWindowHost(
             onWindowReady(window)
             if (DesktopOs.isWindows) {
                 applyWindowsPetHitShape(window)
+                var lastHover: Boolean? = null
+                while (isActive) {
+                    val hovered = isCursorInPetHitArea(window)
+                    if (hovered != lastHover) {
+                        onHoverChanged(hovered)
+                        lastHover = hovered
+                    }
+                    delay(80)
+                }
             } else if (DesktopOs.isMac) {
                 while ((window.width <= 10 || window.height <= 10) && isActive) {
                     delay(50)
@@ -74,8 +88,14 @@ internal fun PetWindowHost(
                 if (nsWindow != null) {
                     MacOsWindowBridge.configurePetWindow(nsWindow)
                     var lastIgnore: Boolean? = null
+                    var lastHover: Boolean? = null
                     while (isActive) {
-                        val shouldIgnore = !isDragging && !isCursorInPetHitArea(window)
+                        val inside = isCursorInPetHitArea(window)
+                        if (inside != lastHover) {
+                            onHoverChanged(inside)
+                            lastHover = inside
+                        }
+                        val shouldIgnore = !isDragging && !inside
                         if (shouldIgnore != lastIgnore) {
                             MacOsWindowBridge.setIgnoresMouseEvents(nsWindow, shouldIgnore)
                             lastIgnore = shouldIgnore
@@ -95,16 +115,32 @@ internal fun PetWindowHost(
                         val startMouse = MouseInfo.getPointerInfo()?.location ?: return@awaitEachGesture
                         val startWinX = window.x
                         val startWinY = window.y
+                        var moved = false
                         isDragging = true
                         try {
                             drag(down.id) { change ->
                                 change.consume()
                                 val curMouse = MouseInfo.getPointerInfo()?.location ?: return@drag
-                                val nextX = startWinX + (curMouse.x - startMouse.x)
-                                val nextY = startWinY + (curMouse.y - startMouse.y)
-                                window.setLocation(nextX, nextY)
-                                windowState.position = WindowPosition.Absolute(nextX.dp, nextY.dp)
+                                val dx = curMouse.x - startMouse.x
+                                val dy = curMouse.y - startMouse.y
+                                if (!moved && (abs(dx) >= 4 || abs(dy) >= 4)) {
+                                    moved = true
+                                    onDragStart()
+                                }
+                                if (moved) {
+                                    val nextX = startWinX + dx
+                                    val nextY = startWinY + dy
+                                    window.setLocation(nextX, nextY)
+                                    windowState.position = WindowPosition.Absolute(nextX.dp, nextY.dp)
+                                }
                             }
+                            if (moved) {
+                                onDragEnd()
+                            } else {
+                                onPoke()
+                            }
+                        } catch (_: Throwable) {
+                            if (moved) onDragEnd()
                         } finally {
                             isDragging = false
                         }

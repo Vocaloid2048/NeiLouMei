@@ -1,5 +1,6 @@
 package com.voc2048.neiloumei.core
 
+import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.core.model.TemperatureTier
@@ -71,5 +72,35 @@ class PetStateMachineTest {
         assertEquals(20.0, machine.state.temperature, 0.001)
         assertEquals(0, machine.state.charcoalCount)
         assertFalse(machine.useCharcoal())
+    }
+
+    @Test
+    fun pokeHoverDragDropAndSleepTransitions() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(clock)
+
+        machine.onHoverChanged(true)
+        assertEquals(PetAction.HOVER, machine.state.action)
+        machine.onHoverChanged(false)
+        assertEquals(PetAction.IDLE, machine.state.action)
+
+        val initialMood = machine.state.mood
+        machine.poke()
+        assertEquals(PetAction.POKE, machine.state.action)
+        assertEquals(initialMood + PetStateMachine.MOOD_POKE_GAIN, machine.state.mood)
+
+        clock.advanceMs(PetStateMachine.POKE_DURATION_MS)
+        assertEquals(PetAction.IDLE, machine.tick().action)
+
+        machine.startDrag()
+        assertEquals(PetAction.DRAG, machine.state.action)
+        machine.endDrag()
+        assertEquals(PetAction.DROP, machine.state.action)
+
+        clock.advanceMs(PetStateMachine.DROP_DURATION_MS)
+        assertEquals(PetAction.IDLE, machine.tick().action)
+
+        clock.advanceMs(PetStateMachine.SLEEP_IDLE_MS)
+        assertEquals(PetAction.SLEEP, machine.tick().action)
     }
 }

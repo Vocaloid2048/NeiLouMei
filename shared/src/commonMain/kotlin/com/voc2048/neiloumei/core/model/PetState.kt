@@ -11,10 +11,13 @@ data class PetState(
     val chilledThrough: Boolean = false,
     val presence: Presence = Presence.IN_POT,
     val action: PetAction = PetAction.IDLE,
+    val mood: Int = 60,
     val broth: Int = 30,
     val charcoalCount: Int = 1,
     val lastTickMs: Long = 0L,
     val lastStokeMs: Long = -1L,
+    val lastInteractionMs: Long = 0L,
+    val actionUntilMs: Long = 0L,
 ) {
     val temperatureTier: TemperatureTier
         get() = TemperatureTier.fromTemperature(temperature)

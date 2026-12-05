@@ -39,11 +39,15 @@ fun main() {
         )
 
         LaunchedEffect(Unit) {
+            var probeTicks = 0
             while (isActive) {
                 petState = stateMachine.tick()
-                idleSeconds = DesktopSystemProbe.getIdleSeconds()
-                hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
-                delay(1000)
+                if (probeTicks % 7 == 0) {
+                    idleSeconds = DesktopSystemProbe.getIdleSeconds()
+                    hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
+                }
+                probeTicks++
+                delay(150)
             }
         }
 
@@ -69,6 +73,10 @@ fun main() {
             visible = userVisible && !hiddenByFullscreen,
             windowState = windowState,
             onWindowReady = { petWindowRef = it },
+            onHoverChanged = { hovered -> petState = stateMachine.onHoverChanged(hovered) },
+            onPoke = { petState = stateMachine.poke() },
+            onDragStart = { petState = stateMachine.startDrag() },
+            onDragEnd = { petState = stateMachine.endDrag() },
             onCloseRequest = ::exitApplication,
         ) {
             App(state = petState)
