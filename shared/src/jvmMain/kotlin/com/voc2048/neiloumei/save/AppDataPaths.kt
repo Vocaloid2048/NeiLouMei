@@ -3,11 +3,11 @@ package com.voc2048.neiloumei.save
 import java.io.File
 
 /**
- * 依作業系統取得本機資料夾內的 SQLite 存檔路徑。
- * Resolves OS-specific local application data path for the SQLite save database.
+ * 依作業系統取得本機資料夾內的存檔路徑。
+ * Resolves OS-specific local application data paths.
  */
 object AppDataPaths {
-    fun defaultDbFile(): File {
+    private fun appDataDir(): File {
         val os = System.getProperty("os.name").lowercase()
         val baseDir = when {
             os.contains("win") -> {
@@ -22,6 +22,10 @@ object AppDataPaths {
             }
         }
         baseDir.mkdirs()
-        return File(baseDir, "neiloumei.db")
+        return baseDir
     }
+
+    fun defaultSaveFile(): File = File(appDataDir(), "neiloumei.dat")
+
+    fun defaultDbFile(): File = File(appDataDir(), "neiloumei.db")
 }

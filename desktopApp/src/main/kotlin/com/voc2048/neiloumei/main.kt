@@ -37,25 +37,42 @@ import com.voc2048.neiloumei.platform.DesktopSystemProbe
 import com.voc2048.neiloumei.platform.DiscordIpcClient
 import com.voc2048.neiloumei.platform.SystemClock
 import com.voc2048.neiloumei.save.AppDataPaths
-import com.voc2048.neiloumei.save.SqliteSaveRepository
+import com.voc2048.neiloumei.save.DatSaveRepository
 import com.voc2048.neiloumei.tray.PetTray
+import com.voc2048.neiloumei.tray.createPetBufferedImage
 import com.voc2048.neiloumei.ui.CategoryPopupDialog
 import com.voc2048.neiloumei.ui.MenuCategory
 import com.voc2048.neiloumei.ui.OfflineSummaryDialog
 import com.voc2048.neiloumei.ui.PetHoverMenu
 import com.voc2048.neiloumei.ui.RenameDialog
 import com.voc2048.neiloumei.window.BASE_PET_SIZE_DP
+import com.voc2048.neiloumei.window.DesktopOs
 import com.voc2048.neiloumei.window.PetWindowHost
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import java.awt.Taskbar
 import java.awt.Window
 
 fun main() {
-    // macOS: 不設 UIElement，確保 Discord / 系統視窗擷取能偵測到此應用程式視窗
+    // macOS: 不設 UIElement，並將 Dock 圖示設為阿茶、確保視窗可被 Discord 擷取
+    if (DesktopOs.isMac && Taskbar.isTaskbarSupported()) {
+        runCatching {
+            val tb = Taskbar.getTaskbar()
+            if (tb.isSupported(Taskbar.Feature.ICON_IMAGE)) {
+                tb.iconImage = createPetBufferedImage(128)
+            }
+        }
+    }
+
     application {
-        val saveRepo = remember { SqliteSaveRepository(AppDataPaths.defaultDbFile()) }
+        val saveRepo = remember {
+            DatSaveRepository(
+                saveFile = AppDataPaths.defaultSaveFile(),
+                legacyDbFile = AppDataPaths.defaultDbFile(),
+            )
+        }
         val discordClient = remember { DiscordIpcClient() }
         val inputCounter = remember { DesktopInputEdgeCounter() }
         var offlineSummary by remember { mutableStateOf<OfflineSummary?>(null) }
@@ -185,17 +202,14 @@ fun main() {
             petName = petState.petName,
             temperature = petState.temperature,
             broth = petState.broth,
-            charcoalCount = petState.charcoalCount,
             idleSeconds = idleSeconds,
             userVisible = userVisible,
+            onOpenCategory = { category -> activePopupCategory = category },
             onToggleVisible = { userVisible = !userVisible },
             onResetPosition = {
                 userVisible = true
                 windowState.position = WindowPosition(Alignment.BottomEnd)
             },
-            onStoke = doStoke,
-            onUseCharcoal = doUseCharcoal,
-            onRename = { showRenameDialog = true },
             onExit = exitWithSave,
         )
 

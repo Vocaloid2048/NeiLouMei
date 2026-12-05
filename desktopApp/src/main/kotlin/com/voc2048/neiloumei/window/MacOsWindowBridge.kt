@@ -95,13 +95,18 @@ internal object MacOsWindowBridge {
             val utf8Sel = lib.sel_registerName("UTF8String") ?: return null
 
             val count = send.invokeLong(arrayOf(windows, countSel))
+            var firstVisible: Pointer? = null
+            val isVisibleSel = lib.sel_registerName("isVisible")
             for (i in 0 until count) {
                 val win = send.invokePointer(arrayOf(windows, objectAtIndexSel, i)) ?: continue
+                if (firstVisible == null && isVisibleSel != null && send.invokeInt(arrayOf(win, isVisibleSel)) != 0) {
+                    firstVisible = win
+                }
                 val nsTitle = send.invokePointer(arrayOf(win, titleSel)) ?: continue
                 val cStr = send.invokeString(arrayOf(nsTitle, utf8Sel), false)
                 if (cStr == title) return win
             }
-            null
+            firstVisible
         }.getOrNull()
     }
 
@@ -123,6 +128,10 @@ internal object MacOsWindowBridge {
                 // NSWindowSharingReadOnly = 1：允許 macOS Discord / ScreenCaptureKit 擷取此視窗
                 lib.sel_registerName("setSharingType:")?.let { sel ->
                     send.invokeVoid(arrayOf(nsWindow, sel, 1L))
+                }
+                // 確保視窗出現在 macOS Window 清單與各桌面空間
+                lib.sel_registerName("setExcludedFromWindowsMenu:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 0))
                 }
                 // NSWindowCollectionBehaviorCanJoinAllSpaces (1) | FullScreenAuxiliary (256)
                 lib.sel_registerName("setCollectionBehavior:")?.let { sel ->
