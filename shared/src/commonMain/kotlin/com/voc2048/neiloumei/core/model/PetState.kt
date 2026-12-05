@@ -34,6 +34,7 @@ data class PetState(
     val activeSessionMs: Long = 0L,
     val sessionEarnedBroth: Int = 0,
     val inputCounter: Int = 0,
+    val totalInteractions: Long = 0L,
     val totalKeystrokes: Long = 0L,
     val keystrokeBrothRemainder: Int = 0,
     val pendingGifts: Int = 0,

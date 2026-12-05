@@ -232,7 +232,35 @@ class PetStateMachine(
         val now = clock.nowMs()
         val elapsed = (now - state.lastTickMs).coerceAtLeast(0L)
         tick(isOffline = true)
-        if (elapsed < OfflineAndPresenceRules.MIN_OFFLINE_CARD_MS) {
+
+        var refundNote = ""
+        val interrupted = state.activeExpedition
+        if (interrupted != null) {
+            if (interrupted.isActivity) {
+                state = state.copy(
+                    presence = Presence.IN_POT,
+                    action = PetAction.IDLE,
+                    activeExpedition = null,
+                )
+                refundNote = "（上次「${interrupted.displayTitle()}」中斷，已結算已得滷汁 +${interrupted.earnedBroth}）"
+            } else if (now >= interrupted.endsAtMs) {
+                val settled = checkExpeditionCompletion()
+                if (settled != null) {
+                    refundNote = "（上次出遊「${settled.locationTitle}」已完成，獲得 +${settled.earnedBroth} 滷汁）"
+                }
+            } else {
+                val refund = interrupted.location().costBroth
+                state = state.copy(
+                    broth = state.broth + refund,
+                    presence = Presence.IN_POT,
+                    action = PetAction.IDLE,
+                    activeExpedition = null,
+                )
+                refundNote = "（上次出遊「${interrupted.displayTitle()}」中斷，已退回費用 $refund 滷汁）"
+            }
+        }
+
+        if (elapsed < OfflineAndPresenceRules.MIN_OFFLINE_CARD_MS && refundNote.isEmpty()) {
             return null
         }
         val earned = OfflineAndPresenceRules.calculateOfflineBroth(elapsed)
@@ -243,7 +271,7 @@ class PetStateMachine(
             elapsedMs = elapsed,
             earnedBroth = earned,
             currentTemperature = state.temperature,
-            message = OfflineAndPresenceRules.offlineMessage(elapsed, state.temperature),
+            message = OfflineAndPresenceRules.offlineMessage(elapsed, state.temperature) + refundNote,
         )
     }
 
@@ -532,6 +560,7 @@ class PetStateMachine(
         }
         state = state.copy(
             inputCounter = nextCount,
+            totalInteractions = state.totalInteractions + count.toLong(),
             pendingGifts = nextGifts,
             lastGiftGeneratedMs = nextGiftMs,
         )

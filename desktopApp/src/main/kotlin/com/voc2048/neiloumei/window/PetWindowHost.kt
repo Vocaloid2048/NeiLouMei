@@ -81,15 +81,21 @@ internal fun PetWindowHost(
     val petIcon = remember { BitmapPainter(createPetWindowIcon(64)) }
 
     fun syncMenuPosition(win: Window) {
-        // 蛋頂位於 64x64 網格 y=16（0.25），距離改近為絕對 6px，並依寵物所在螢幕夾緊多螢幕邊界
+        // 蛋頂位於 64x64 網格 y=16（0.25），距離為絕對 6px；若上方空間不足則改為於阿茶下方展示
         val gapPx = 6
         val eggTopY = win.y + (win.height * 0.25f).roundToInt()
         val monitorBounds = win.graphicsConfiguration?.bounds ?: Rectangle(0, 0, 1920, 1080)
         val minX = monitorBounds.x + 4
         val maxX = (monitorBounds.x + monitorBounds.width - menuWInt - 4).coerceAtLeast(minX)
         val minY = monitorBounds.y + 4
+        val maxY = (monitorBounds.y + monitorBounds.height - menuHInt - 4).coerceAtLeast(minY)
         val targetX = (win.x + (win.width - menuWInt) / 2).coerceIn(minX, maxX)
-        val targetY = (eggTopY - menuHInt - gapPx).coerceAtLeast(minY)
+        val aboveY = eggTopY - menuHInt - gapPx
+        val targetY = if (aboveY >= minY) {
+            aboveY
+        } else {
+            (win.y + win.height + gapPx).coerceIn(minY, maxY)
+        }
         if (menuWindowState.size != DpSize(menuWidthDp, menuHeightDp)) {
             menuWindowState.size = DpSize(menuWidthDp, menuHeightDp)
         }

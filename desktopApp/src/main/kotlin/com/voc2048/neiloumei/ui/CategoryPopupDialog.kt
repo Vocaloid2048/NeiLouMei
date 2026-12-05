@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -348,7 +349,7 @@ private fun ColumnScope.SettingsPanel(
                 )
                 Button(
                     onClick = {
-                        val px = customSizeDraft.toIntOrNull()?.coerceIn(140, 840) ?: return@Button
+                        val px = customSizeDraft.toIntOrNull()?.coerceIn(140, 560) ?: return@Button
                         onChangePetScale(px / BASE_PET_SIZE_DP)
                     },
                     shape = RoundedCornerShape(8.dp),
@@ -358,20 +359,27 @@ private fun ColumnScope.SettingsPanel(
             }
         }
         Slider(
-            value = petScale,
+            value = petScale.coerceIn(0.5f, 2.0f),
             onValueChange = { raw ->
-                val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.5f, 3.0f)
+                val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.5f, 2.0f)
                 onChangePetScale(snapped)
             },
-            valueRange = 0.5f..3.0f,
-            steps = 4,
+            valueRange = 0.5f..2.0f,
+            steps = 2,
+            colors = SliderDefaults.colors(
+                thumbColor = Color(0xFF9E531A),
+                activeTrackColor = Color(0xFF9E531A),
+                inactiveTrackColor = Color(0xFFF0E3D5),
+                activeTickColor = Color(0xFFFFFBF5),
+                inactiveTickColor = Color(0xFF9E531A),
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            listOf(0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f).forEach { mark ->
+            listOf(0.5f, 1.0f, 1.5f, 2.0f).forEach { mark ->
                 val active = kotlin.math.abs(petScale - mark) < 0.06f
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -453,8 +461,8 @@ private fun ColumnScope.SettingsPanel(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("累計打字計數（每 100 字 +1 滷汁）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-        Text("${state.totalKeystrokes} 字", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9E531A))
+        Text("累計互動次數（每 100 字 +1 滷汁）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+        Text("${state.totalInteractions} 次", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9E531A))
     }
 
     Spacer(modifier = Modifier.weight(1f))
