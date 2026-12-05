@@ -13,11 +13,13 @@ import com.voc2048.neiloumei.ui.PetRoot
 fun App(
     state: PetState = PetState(),
     nowMs: Long = 0L,
+    onOpenGift: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     PetRoot(
         state = state,
         nowMs = nowMs,
+        onOpenGift = onOpenGift,
         modifier = modifier,
     )
 }

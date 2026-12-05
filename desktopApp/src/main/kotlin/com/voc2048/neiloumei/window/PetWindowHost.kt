@@ -191,7 +191,7 @@ internal fun PetWindowHost(
                 .fillMaxSize()
                 .pointerInput(window) {
                     awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown(requireUnconsumed = true)
                         val startMouse = MouseInfo.getPointerInfo()?.location ?: return@awaitEachGesture
                         val startWinX = window.x
                         val startWinY = window.y

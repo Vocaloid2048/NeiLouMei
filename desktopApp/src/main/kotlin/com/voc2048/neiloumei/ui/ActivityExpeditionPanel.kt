@@ -26,68 +26,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.voc2048.neiloumei.core.economy.GiftReward
-import com.voc2048.neiloumei.core.economy.GiftRules
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.model.PetState
 import kotlin.math.roundToInt
 
 /**
- * 活動與出遊分頁：含輸入計數禮物箱、涼透復活、出遊地點／時長選擇與返程預計溫度。
- * Activity & expedition tab with input-counter gift box, chilled revival, and expedition dispatch.
+ * 活動與出遊分頁：含涼透復活、出遊地點／時長選擇、返程預計溫度與提前召回。
+ * Activity & expedition tab with chilled revival, dispatch, estimated return temp, and early recall.
  */
 @Composable
 internal fun ActivityExpeditionPanel(
     state: PetState,
     nowMs: Long,
-    lastGiftMessage: String?,
-    onOpenGift: () -> Unit,
     onStartExpedition: (ExpeditionLocation, Int) -> Unit,
     onRecallExpedition: () -> Unit,
     onReviveWithBroth: () -> Unit,
 ) {
-    // 禮物箱進度卡
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                text = "互動禮物箱（待開啟：${state.pendingGifts} / ${GiftRules.activeCap}）",
-                color = Color(0xFF2B2118),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "累計互動 ${state.inputCounter} / ${GiftRules.INPUT_THRESHOLD}（每 1000 次得 1 份，CD 30 分鐘）",
-                color = Color(0xFF6B5544),
-                fontSize = 12.sp,
-            )
-            if (lastGiftMessage != null) {
-                Text(
-                    text = "最近開出：$lastGiftMessage",
-                    color = Color(0xFF9E531A),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-        Button(
-            onClick = onOpenGift,
-            enabled = state.pendingGifts > 0,
-            shape = RoundedCornerShape(8.dp),
-        ) {
-            Text("開啟禮物", fontWeight = FontWeight.Bold)
-        }
-    }
-
     if (state.chilledThrough) {
         val revivePct = ((state.naturalReviveProgressMs.toDouble() / ExpeditionRules.NATURAL_REVIVE_DURATION_MS) * 100.0)
             .roundToInt().coerceIn(0, 100)
