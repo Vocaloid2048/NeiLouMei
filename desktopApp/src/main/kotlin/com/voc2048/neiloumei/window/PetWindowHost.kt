@@ -29,6 +29,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.awt.MouseInfo
 import java.awt.Window
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -69,11 +71,22 @@ internal fun PetWindowHost(
     )
 
     LaunchedEffect(petScale) {
-        windowState.size = DpSize(petSizeDp, petSizeDp)
-        menuWindowState.size = DpSize(menuWidthDp, menuHeightDp)
+        val petPx = (BASE_PET_SIZE_DP * petScale).roundToInt()
+        val menuW = (BASE_MENU_WIDTH_DP * petScale).roundToInt()
+        val menuH = (BASE_MENU_HEIGHT_DP * petScale).roundToInt()
+        windowState.size = DpSize(petPx.dp, petPx.dp)
+        menuWindowState.size = DpSize(menuW.dp, menuH.dp)
         petWindow?.let { win ->
+            win.setSize(petPx, petPx)
             if (DesktopOs.isWindows) {
-                applyWindowsPetHitShape(win, (BASE_PET_SIZE_DP * petScale).toDouble())
+                applyWindowsPetHitShape(win, petPx.toDouble())
+            }
+            if (showHoverMenu) {
+                val targetX = win.x + (petPx - menuW) / 2
+                val targetY = (win.y - menuH - 4).coerceAtLeast(4)
+                menuWindowState.position = WindowPosition.Absolute(targetX.dp, targetY.dp)
+                menuWindow?.setLocation(targetX, targetY)
+                menuWindow?.setSize(menuW, menuH)
             }
         }
     }
@@ -96,6 +109,13 @@ internal fun PetWindowHost(
             if (DesktopOs.isWindows) {
                 hideWindowsTaskbarKeepAltTab(window)
                 applyWindowsPetHitShape(window, (BASE_PET_SIZE_DP * petScale).toDouble())
+                window.addComponentListener(
+                    object : ComponentAdapter() {
+                        override fun componentResized(e: ComponentEvent?) {
+                            applyWindowsPetHitShape(window)
+                        }
+                    },
+                )
             } else if (DesktopOs.isMac) {
                 while ((window.width <= 10 || window.height <= 10) && isActive) {
                     delay(50)
