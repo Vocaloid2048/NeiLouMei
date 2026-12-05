@@ -1,5 +1,6 @@
 package com.voc2048.neiloumei
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -16,6 +17,7 @@ import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
+import com.voc2048.neiloumei.platform.DiscordIpcClient
 import com.voc2048.neiloumei.platform.SystemClock
 import com.voc2048.neiloumei.save.AppDataPaths
 import com.voc2048.neiloumei.save.SqliteSaveRepository
@@ -24,11 +26,14 @@ import com.voc2048.neiloumei.ui.CategoryPopupDialog
 import com.voc2048.neiloumei.ui.MenuCategory
 import com.voc2048.neiloumei.ui.OfflineSummaryDialog
 import com.voc2048.neiloumei.ui.RenameDialog
+import com.voc2048.neiloumei.ui.StreamPetWindow
 import com.voc2048.neiloumei.window.HOST_HEIGHT_DP
 import com.voc2048.neiloumei.window.HOST_WIDTH_DP
 import com.voc2048.neiloumei.window.PetWindowHost
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import java.awt.Window
 
 fun main() {
@@ -37,6 +42,7 @@ fun main() {
 
     application {
         val saveRepo = remember { SqliteSaveRepository(AppDataPaths.defaultDbFile()) }
+        val discordClient = remember { DiscordIpcClient() }
         var offlineSummary by remember { mutableStateOf<OfflineSummary?>(null) }
         val stateMachine = remember {
             val loaded = saveRepo.load()
@@ -51,6 +57,9 @@ fun main() {
         var hiddenByFullscreen by remember { mutableStateOf(false) }
         var activePopupCategory by remember { mutableStateOf<MenuCategory?>(null) }
         var showRenameDialog by remember { mutableStateOf(false) }
+        var streamWindowOpen by remember { mutableStateOf(false) }
+        var discordEnabled by remember { mutableStateOf(false) }
+        var discordClientId by remember { mutableStateOf("") }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
 
@@ -59,7 +68,12 @@ fun main() {
         }
         val exitWithSave = {
             persistNow()
+            discordClient.disconnect()
             exitApplication()
+        }
+
+        DisposableEffect(Unit) {
+            onDispose { discordClient.disconnect() }
         }
 
         val windowState = rememberWindowState(
@@ -81,6 +95,11 @@ fun main() {
                     petState = stateMachine.state
                     hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
                 }
+                if (probeTicks % 33 == 0 && discordEnabled) {
+                    withContext(Dispatchers.IO) {
+                        discordClient.updatePresence(discordClientId, petState)
+                    }
+                }
                 if (probeTicks % 67 == 0) {
                     persistNow()
                 }
@@ -97,6 +116,18 @@ fun main() {
         }
         val doUseCharcoal = {
             if (stateMachine.useCharcoal()) {
+                petState = stateMachine.state
+                persistNow()
+            }
+        }
+        val doBuyCharcoal = {
+            if (stateMachine.buyCharcoal()) {
+                petState = stateMachine.state
+                persistNow()
+            }
+        }
+        val doFeedSnack = {
+            if (stateMachine.feedSnack()) {
                 petState = stateMachine.state
                 persistNow()
             }
@@ -145,8 +176,13 @@ fun main() {
             CategoryPopupDialog(
                 initialCategory = category,
                 state = petState,
+                streamWindowOpen = streamWindowOpen,
+                discordEnabled = discordEnabled,
+                discordClientId = discordClientId,
                 onStoke = doStoke,
                 onUseCharcoal = doUseCharcoal,
+                onBuyCharcoal = doBuyCharcoal,
+                onFeedSnack = doFeedSnack,
                 onUnlockAutoHeat = {
                     if (stateMachine.unlockAutoHeat()) {
                         petState = stateMachine.state
@@ -157,10 +193,25 @@ fun main() {
                     petState = stateMachine.setAutoHeatEnabled(enabled)
                     persistNow()
                 },
+                onToggleStreamWindow = { streamWindowOpen = it },
+                onToggleDiscord = { enabled ->
+                    discordEnabled = enabled
+                    if (!enabled) {
+                        discordClient.disconnect()
+                    }
+                },
+                onUpdateDiscordClientId = { discordClientId = it },
                 onRename = doRename,
                 onHide = { userVisible = false },
                 onExit = exitWithSave,
                 onDismiss = { activePopupCategory = null },
+            )
+        }
+
+        if (streamWindowOpen) {
+            StreamPetWindow(
+                state = petState,
+                onCloseRequest = { streamWindowOpen = false },
             )
         }
 

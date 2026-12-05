@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -43,10 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberDialogState
+import androidx.compose.ui.window.rememberWindowState
 import com.voc2048.neiloumei.core.economy.OfflineAndPresenceRules
+import com.voc2048.neiloumei.core.economy.ShopRules
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.state.TemperatureRules
 import kotlin.math.roundToInt
@@ -62,17 +66,25 @@ private val TeaLightColors = lightColorScheme(
 )
 
 /**
- * 側邊欄＋卡片式功能彈窗：暖茶頂欄與左側分類導覽，右側以 2 欄像素卡片呈現操作項目。
- * Sidebar + card-grid popup dialog with warm tea header, left navigation, and pixel item cards.
+ * 主功能視窗：預設 1080x720 可自由縮放，無系統標題列，改以內嵌可拖曳頂欄搭配左側導覽與雙欄商店卡片。
+ * Main feature window (default 1080x720, resizable, undecorated with embedded draggable bar).
  */
 @Composable
 internal fun CategoryPopupDialog(
     initialCategory: MenuCategory,
     state: PetState,
+    streamWindowOpen: Boolean,
+    discordEnabled: Boolean,
+    discordClientId: String,
     onStoke: () -> Unit,
     onUseCharcoal: () -> Unit,
+    onBuyCharcoal: () -> Unit,
+    onFeedSnack: () -> Unit,
     onUnlockAutoHeat: () -> Unit,
     onToggleAutoHeat: (Boolean) -> Unit,
+    onToggleStreamWindow: (Boolean) -> Unit,
+    onToggleDiscord: (Boolean) -> Unit,
+    onUpdateDiscordClientId: (String) -> Unit,
     onRename: (String) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
@@ -81,61 +93,85 @@ internal fun CategoryPopupDialog(
     var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
     var renameDraft by remember(state.petName) { mutableStateOf(state.petName) }
 
-    val dialogState = rememberDialogState(
-        size = DpSize(560.dp, 380.dp),
+    val windowState = rememberWindowState(
+        size = DpSize(1080.dp, 720.dp),
         position = WindowPosition(Alignment.Center),
     )
     val maxTemp = TemperatureRules.maxTemperature(state.cracks, state.chilledThrough).roundToInt()
 
-    DialogWindow(
+    Window(
         onCloseRequest = onDismiss,
-        state = dialogState,
-        title = "${state.petName} · ${selectedCategory.title}",
-        resizable = false,
-        alwaysOnTop = true,
+        state = windowState,
+        undecorated = true,
+        resizable = true,
     ) {
         MaterialTheme(colorScheme = TeaLightColors) {
-            Surface(modifier = Modifier.fillMaxSize()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .border(1.dp, Color(0xFFCBB49D)),
+            ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // 頂部暖茶狀態列
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xFF8C4A1C))
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Lv ${state.levelProgress.level} · ${state.petName}",
-                            color = Color(0xFFFFFBF5),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "滷汁 ${state.broth}   |   熱度 ${state.temperature.roundToInt()} / $maxTemp   |   炭 ${state.charcoalCount}",
-                            color = Color(0xFFFCE8D2),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                    // 內嵌可拖曳頂欄（無系統標題列）
+                    WindowDraggableArea {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF8C4A1C))
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Lv ${state.levelProgress.level} · ${state.petName}",
+                                    color = Color(0xFFFFFBF5),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = "滷汁 ${state.broth}   |   熱度 ${state.temperature.roundToInt()} / $maxTemp   |   心情 ${state.mood} / 100   |   炭 ${state.charcoalCount}",
+                                    color = Color(0xFFFCE8D2),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ChromeControlButton("—") { windowState.isMinimized = true }
+                                ChromeControlButton("□") {
+                                    windowState.placement = if (windowState.placement == WindowPlacement.Maximized) {
+                                        WindowPlacement.Floating
+                                    } else {
+                                        WindowPlacement.Maximized
+                                    }
+                                }
+                                ChromeControlButton("×", isClose = true, onClick = onDismiss)
+                            }
+                        }
                     }
 
                     Row(modifier = Modifier.fillMaxSize()) {
                         // 左側分類導覽欄
                         Column(
                             modifier = Modifier
-                                .width(114.dp)
+                                .width(156.dp)
                                 .fillMaxHeight()
                                 .background(Color(0xFFFFFDF9))
-                                .padding(vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .padding(vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
                                 text = "功能選單",
                                 color = Color(0xFF9E531A),
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
                             )
                             MenuCategory.entries.forEach { category ->
                                 val selected = selectedCategory == category
@@ -144,12 +180,12 @@ internal fun CategoryPopupDialog(
                                         .fillMaxWidth()
                                         .background(if (selected) Color(0xFF9E531A) else Color.Transparent)
                                         .clickable { selectedCategory = category }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        .padding(horizontal = 18.dp, vertical = 12.dp),
                                 ) {
                                     Text(
                                         text = category.title,
                                         color = if (selected) Color(0xFFFFFBF5) else Color(0xFF3A2B20),
-                                        fontSize = 14.sp,
+                                        fontSize = 15.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     )
                                 }
@@ -162,14 +198,17 @@ internal fun CategoryPopupDialog(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .background(Color(0xFFF6EFE6))
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             when (selectedCategory) {
                                 MenuCategory.FEED -> FeedCardsGrid(
                                     state = state,
                                     onStoke = onStoke,
                                     onUseCharcoal = onUseCharcoal,
+                                    onBuyCharcoal = onBuyCharcoal,
+                                    onFeedSnack = onFeedSnack,
                                 )
 
                                 MenuCategory.ACTIVITY -> ActivityOverview()
@@ -177,10 +216,16 @@ internal fun CategoryPopupDialog(
                                 MenuCategory.SETTINGS -> SettingsPanel(
                                     state = state,
                                     renameDraft = renameDraft,
+                                    streamWindowOpen = streamWindowOpen,
+                                    discordEnabled = discordEnabled,
+                                    discordClientId = discordClientId,
                                     onDraftChange = { if (it.length <= 16) renameDraft = it },
                                     onRename = { onRename(renameDraft) },
                                     onUnlockAutoHeat = onUnlockAutoHeat,
                                     onToggleAutoHeat = onToggleAutoHeat,
+                                    onToggleStreamWindow = onToggleStreamWindow,
+                                    onToggleDiscord = onToggleDiscord,
+                                    onUpdateDiscordClientId = onUpdateDiscordClientId,
                                     onHide = {
                                         onHide()
                                         onDismiss()
@@ -197,18 +242,50 @@ internal fun CategoryPopupDialog(
 }
 
 @Composable
+private fun ChromeControlButton(
+    symbol: String,
+    isClose: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(width = 30.dp, height = 24.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (isClose) Color(0xFFB84A39) else Color(0x33FFFFFF))
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = symbol,
+            color = Color(0xFFFFFBF5),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
 private fun FeedCardsGrid(
     state: PetState,
     onStoke: () -> Unit,
     onUseCharcoal: () -> Unit,
+    onBuyCharcoal: () -> Unit,
+    onFeedSnack: () -> Unit,
 ) {
+    Text(
+        text = "加熱與投餵商店",
+        color = Color(0xFF2B2118),
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         ItemActionCard(
             title = "添柴加熱",
-            costText = "8 滷汁",
+            costText = "${TemperatureRules.STOKE_BROTH_COST} 滷汁",
             effectText = "熱度 +12 · 冷卻 3 分鐘",
             buttonLabel = "添柴",
             enabled = state.broth >= TemperatureRules.STOKE_BROTH_COST,
@@ -224,6 +301,32 @@ private fun FeedCardsGrid(
             enabled = state.charcoalCount > 0,
             onClick = onUseCharcoal,
             icon = { CharcoalPixelIcon() },
+            modifier = Modifier.weight(1f),
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        ItemActionCard(
+            title = "購買木炭",
+            costText = "${ShopRules.CHARCOAL_PRICE} 滷汁",
+            effectText = "庫存木炭 +1 顆",
+            buttonLabel = "購買",
+            enabled = state.broth >= ShopRules.CHARCOAL_PRICE,
+            onClick = onBuyCharcoal,
+            icon = { CharcoalPixelIcon() },
+            modifier = Modifier.weight(1f),
+        )
+        ItemActionCard(
+            title = "滷味小點心",
+            costText = "${ShopRules.SNACK_PRICE} 滷汁",
+            effectText = "心情 +${ShopRules.SNACK_MOOD_GAIN}",
+            buttonLabel = "購買投餵",
+            enabled = state.broth >= ShopRules.SNACK_PRICE,
+            onClick = onFeedSnack,
+            icon = { SnackPixelIcon() },
             modifier = Modifier.weight(1f),
         )
     }
@@ -245,32 +348,32 @@ private fun ItemActionCard(
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFFFFFDF9))
             .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             text = title,
             color = Color(0xFF2B2118),
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             icon()
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = costText,
                     color = Color(0xFF9E531A),
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Button(
                     onClick = onClick,
                     enabled = enabled,
                     shape = RoundedCornerShape(7.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
                 ) {
                     Text(buttonLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
@@ -279,14 +382,14 @@ private fun ItemActionCard(
         Text(
             text = effectText,
             color = Color(0xFF6B5544),
-            fontSize = 12.sp,
+            fontSize = 13.sp,
         )
     }
 }
 
 @Composable
 private fun FirewoodPixelIcon() {
-    Canvas(modifier = Modifier.size(44.dp)) {
+    Canvas(modifier = Modifier.size(52.dp)) {
         val px = size.width / 12f
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
             drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
@@ -300,7 +403,7 @@ private fun FirewoodPixelIcon() {
 
 @Composable
 private fun CharcoalPixelIcon() {
-    Canvas(modifier = Modifier.size(44.dp)) {
+    Canvas(modifier = Modifier.size(52.dp)) {
         val px = size.width / 12f
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
             drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
@@ -313,6 +416,20 @@ private fun CharcoalPixelIcon() {
 }
 
 @Composable
+private fun SnackPixelIcon() {
+    Canvas(modifier = Modifier.size(52.dp)) {
+        val px = size.width / 12f
+        fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
+            drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
+        }
+        block(2, 6, 8, 3, Color(0xFFD9B89C))
+        block(3, 3, 6, 4, Color(0xFFB46927))
+        block(4, 4, 2, 2, Color(0xFF6B3E2E))
+        block(6, 5, 2, 1, Color(0xFF69AE49))
+    }
+}
+
+@Composable
 private fun ColumnScope.ActivityOverview() {
     Column(
         modifier = Modifier
@@ -320,20 +437,20 @@ private fun ColumnScope.ActivityOverview() {
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFFFFFDF9))
             .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = "出遊探索（即將推出）",
             color = Color(0xFF2B2118),
-            fontSize = 15.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "M2.2 將在此分頁開放「灶台邊 / 街市 / 老滷缸」三個探索地點，發派前可預覽返程預計溫度，出發後於上方進度條追蹤倒數。",
+            text = "後續將在此開放「灶台邊 / 街市 / 老滷缸」三個探索地點，發派前可預覽返程預計溫度，出發後於懸浮面板上方進度條追蹤倒數。",
             color = Color(0xFF5C4738),
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
+            fontSize = 14.sp,
+            lineHeight = 21.sp,
         )
     }
     Spacer(modifier = Modifier.weight(1f))
@@ -351,10 +468,16 @@ private fun ColumnScope.ActivityOverview() {
 private fun ColumnScope.SettingsPanel(
     state: PetState,
     renameDraft: String,
+    streamWindowOpen: Boolean,
+    discordEnabled: Boolean,
+    discordClientId: String,
     onDraftChange: (String) -> Unit,
     onRename: () -> Unit,
     onUnlockAutoHeat: () -> Unit,
     onToggleAutoHeat: (Boolean) -> Unit,
+    onToggleStreamWindow: (Boolean) -> Unit,
+    onToggleDiscord: (Boolean) -> Unit,
+    onUpdateDiscordClientId: (String) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
 ) {
@@ -364,13 +487,13 @@ private fun ColumnScope.SettingsPanel(
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFFFFFDF9))
             .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(12.dp),
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("寵物改名（免費無限次）", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4A382B))
+        Text("寵物改名（免費無限次）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4A382B))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
@@ -396,45 +519,83 @@ private fun ColumnScope.SettingsPanel(
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFFFFFDF9))
             .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
+            Text("自動購買燃料加熱", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
             Text(
-                text = "自動購買燃料加熱",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF2B2118),
-            )
-            Text(
-                text = "熱度低於 50 時自動花 8 滷汁添柴（今日存在感 ${state.presenceEarnedToday}/40）",
-                fontSize = 11.sp,
+                "熱度低於 50 時自動花 8 滷汁添柴（今日存在感 ${state.presenceEarnedToday}/40）",
+                fontSize = 12.sp,
                 color = Color(0xFF6B5544),
             )
         }
         if (state.autoHeatUnlocked) {
-            Switch(
-                checked = state.autoHeatEnabled,
-                onCheckedChange = onToggleAutoHeat,
-            )
+            Switch(checked = state.autoHeatEnabled, onCheckedChange = onToggleAutoHeat)
         } else {
             Button(
                 onClick = onUnlockAutoHeat,
                 enabled = state.broth >= OfflineAndPresenceRules.AUTO_HEAT_UNLOCK_COST,
                 shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Text("解鎖 (${OfflineAndPresenceRules.AUTO_HEAT_UNLOCK_COST})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("解鎖 (${OfflineAndPresenceRules.AUTO_HEAT_UNLOCK_COST})", fontWeight = FontWeight.Bold)
             }
         }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("直播專用視窗（OBS 擷取）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            Text("開啟獨立實底視窗供 OBS / Discord 畫面分享擷取，支援綠幕與深色背景", fontSize = 12.sp, color = Color(0xFF6B5544))
+        }
+        Switch(checked = streamWindowOpen, onCheckedChange = onToggleStreamWindow)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Discord 遊戲狀態 (Rich Presence)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                Text("向 Discord 展示等級、進行中的活動、心情與熱度", fontSize = 12.sp, color = Color(0xFF6B5544))
+            }
+            Switch(checked = discordEnabled, onCheckedChange = onToggleDiscord)
+        }
+        OutlinedTextField(
+            value = discordClientId,
+            onValueChange = onUpdateDiscordClientId,
+            singleLine = true,
+            label = { Text("Discord Application ID") },
+            placeholder = { Text("輸入你的 Discord App Client ID") },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     Spacer(modifier = Modifier.weight(1f))
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         OutlinedButton(
             onClick = onHide,
