@@ -32,6 +32,7 @@ object OfflineAndPresenceRules {
     const val MOOD_HEAT_DRAIN_THRESHOLD = 30.0
     const val MOOD_NEED_MEDICINE_THRESHOLD = -80
     const val AUTO_MOOD_TRIGGER = 0
+    const val KEYSTROKES_PER_BROTH = 100
 
     private const val MS_PER_HOUR = 3_600_000.0
     const val MS_PER_DAY = 86_400_000L

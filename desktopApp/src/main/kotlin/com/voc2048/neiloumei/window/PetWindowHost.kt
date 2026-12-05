@@ -5,14 +5,11 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingWindow
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
@@ -36,12 +32,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.awt.Dimension
 import java.awt.MouseInfo
-import java.awt.Toolkit
+import java.awt.Rectangle
 import java.awt.Window
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 internal const val PET_WINDOW_TITLE = "你滷味 - 阿茶"
@@ -58,6 +53,7 @@ private const val MENU_HIDE_GRACE_MS = 450L
 internal fun PetWindowHost(
     visible: Boolean,
     petScale: Float,
+    hasFourthBar: Boolean = false,
     windowState: WindowState,
     onWindowReady: (Window) -> Unit,
     onHoverChanged: (Boolean) -> Unit,
@@ -72,45 +68,43 @@ internal fun PetWindowHost(
     var showHoverMenu by remember { mutableStateOf(false) }
     var petWindow by remember { mutableStateOf<Window?>(null) }
     var menuWindow by remember { mutableStateOf<Window?>(null) }
-    var measuredMenuHeightPx by remember { mutableIntStateOf(0) }
-    val baseDensity = LocalDensity.current
 
     val petSizeDp = (BASE_PET_SIZE_DP * petScale).roundToInt().dp
-    val menuWidthDp = (BASE_MENU_WIDTH_DP * petScale).roundToInt().dp
-    val fallbackMenuHeightDp = (BASE_MENU_HEIGHT_DP * petScale).roundToInt()
-    val resolvedMenuHeightInt = if (measuredMenuHeightPx > 0) {
-        ceil(measuredMenuHeightPx / baseDensity.density).toInt().coerceAtLeast(80)
-    } else {
-        fallbackMenuHeightDp
-    }
-    val menuHeightDp = resolvedMenuHeightInt.dp
+    val menuBaseH = if (hasFourthBar) BASE_MENU_HEIGHT_4BAR_DP else BASE_MENU_HEIGHT_DP
+    val menuWInt = (BASE_MENU_WIDTH_DP * petScale).roundToInt()
+    val menuHInt = (menuBaseH * petScale).roundToInt()
+    val menuWidthDp = menuWInt.dp
+    val menuHeightDp = menuHInt.dp
     val menuWindowState = rememberWindowState(
         size = DpSize(menuWidthDp, menuHeightDp),
     )
     val petIcon = remember { BitmapPainter(createPetWindowIcon(64)) }
 
     fun syncMenuPosition(win: Window) {
-        val menuW = (BASE_MENU_WIDTH_DP * petScale).roundToInt()
-        val menuH = resolvedMenuHeightInt
-        // 距離縮減為原本的 3/4，水平置中於阿茶視窗並夾緊螢幕邊界，同步強制更新視窗尺寸
-        val fixedGap = 8
-        val eggTopY = win.y + (win.height * 0.20f).roundToInt()
-        val screenW = runCatching { Toolkit.getDefaultToolkit().screenSize.width }.getOrDefault(1920)
-        val targetX = (win.x + (win.width - menuW) / 2).coerceIn(4, (screenW - menuW - 4).coerceAtLeast(4))
-        val targetY = (eggTopY - menuH - fixedGap).coerceAtLeast(4)
-        menuWindowState.size = DpSize(menuW.dp, menuH.dp)
+        // 蛋頂位於 64x64 網格 y=16（0.25），距離改近為絕對 6px，並依寵物所在螢幕夾緊多螢幕邊界
+        val gapPx = 6
+        val eggTopY = win.y + (win.height * 0.25f).roundToInt()
+        val monitorBounds = win.graphicsConfiguration?.bounds ?: Rectangle(0, 0, 1920, 1080)
+        val minX = monitorBounds.x + 4
+        val maxX = (monitorBounds.x + monitorBounds.width - menuWInt - 4).coerceAtLeast(minX)
+        val minY = monitorBounds.y + 4
+        val targetX = (win.x + (win.width - menuWInt) / 2).coerceIn(minX, maxX)
+        val targetY = (eggTopY - menuHInt - gapPx).coerceAtLeast(minY)
+        if (menuWindowState.size != DpSize(menuWidthDp, menuHeightDp)) {
+            menuWindowState.size = DpSize(menuWidthDp, menuHeightDp)
+        }
         menuWindowState.position = WindowPosition.Absolute(targetX.dp, targetY.dp)
         menuWindow?.let { mw ->
-            if (mw.width != menuW || mw.height != menuH) {
-                mw.preferredSize = Dimension(menuW, menuH)
-                mw.setSize(menuW, menuH)
+            if (mw.width != menuWInt || mw.height != menuHInt) {
+                mw.preferredSize = Dimension(menuWInt, menuHInt)
+                mw.setSize(menuWInt, menuHInt)
                 mw.validate()
             }
             mw.setLocation(targetX, targetY)
         }
     }
 
-    LaunchedEffect(showHoverMenu, petScale, resolvedMenuHeightInt) {
+    LaunchedEffect(showHoverMenu, petScale, hasFourthBar) {
         windowState.size = DpSize(petSizeDp, petSizeDp)
         menuWindowState.size = DpSize(menuWidthDp, menuHeightDp)
         petWindow?.let { win ->
@@ -291,15 +285,10 @@ internal fun PetWindowHost(
             ),
         ) {
             Box(
+                contentAlignment = Alignment.TopCenter,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight(unbounded = true, align = Alignment.Top)
-                    .padding(2.dp)
-                    .onSizeChanged { size ->
-                        if (size.height > 0 && size.height != measuredMenuHeightPx) {
-                            measuredMenuHeightPx = size.height
-                        }
-                    },
+                    .fillMaxSize()
+                    .padding(2.dp),
             ) {
                 hoverMenuContent(true)
             }
