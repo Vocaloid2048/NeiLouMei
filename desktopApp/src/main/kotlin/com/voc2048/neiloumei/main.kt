@@ -119,12 +119,15 @@ fun main() {
             }
         }
 
-        // 30ms 誠實按鍵／滑鼠邊緣計數：按下瞬間更新、長按只算一次、滾輪不算
+        // 30ms 誠實按鍵／滑鼠邊緣計數：按下瞬間更新、長按只算一次、滾輪不算，打滿 100 字額外 +1 滷汁
         LaunchedEffect(Unit) {
             while (isActive) {
-                val presses = inputCounter.pollNewPresses()
-                if (presses > 0) {
-                    stateMachine.recordInputActivity(presses)
+                val counts = inputCounter.pollNewPresses()
+                if (counts.total > 0) {
+                    stateMachine.recordInputActivity(counts.total)
+                    if (counts.keyPresses > 0) {
+                        stateMachine.recordKeystrokes(counts.keyPresses)
+                    }
                     petState = stateMachine.state
                 }
                 delay(30)
@@ -198,9 +201,11 @@ fun main() {
             onExit = exitWithSave,
         )
 
+        val hasFourthBar = (petState.activeExpedition?.let { !it.isEndless } == true) || petState.chilledThrough
         PetWindowHost(
             visible = userVisible && !hiddenByFullscreen,
             petScale = petScale,
+            hasFourthBar = hasFourthBar,
             windowState = windowState,
             onWindowReady = { petWindowRef = it },
             onHoverChanged = { hovered -> petState = stateMachine.onHoverChanged(hovered) },

@@ -160,4 +160,17 @@ class GiftAndExpeditionTest {
         assertTrue(machine.state.mood > -10)
         assertTrue(machine.state.broth < 100)
     }
+
+    @Test
+    fun keystrokesGrantOneBrothPer100WithoutTouchingSessionOrCounter() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(clock, PetState(broth = 10, totalEarnedBroth = 10, lastTickMs = 0L))
+        assertEquals(0, machine.recordKeystrokes(60))
+        assertEquals(1, machine.recordKeystrokes(50))
+        assertEquals(11, machine.state.broth)
+        assertEquals(110L, machine.state.totalKeystrokes)
+        assertEquals(10, machine.state.keystrokeBrothRemainder)
+        assertEquals(0, machine.state.sessionEarnedBroth)
+        assertEquals(0, machine.state.inputCounter)
+    }
 }

@@ -443,6 +443,20 @@ private fun ColumnScope.SettingsPanel(
         Switch(checked = discordEnabled, onCheckedChange = onToggleDiscord)
     }
 
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("累計打字計數（每 100 字 +1 滷汁）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+        Text("${state.totalKeystrokes} 字", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9E531A))
+    }
+
     Spacer(modifier = Modifier.weight(1f))
 
     Row(

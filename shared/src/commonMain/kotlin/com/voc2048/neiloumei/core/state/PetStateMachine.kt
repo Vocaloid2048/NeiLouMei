@@ -498,6 +498,20 @@ class PetStateMachine(
         return state
     }
 
+    fun recordKeystrokes(count: Int): Int {
+        if (count <= 0) return 0
+        val totalRem = state.keystrokeBrothRemainder + count
+        val gained = totalRem / OfflineAndPresenceRules.KEYSTROKES_PER_BROTH
+        val nextRem = totalRem % OfflineAndPresenceRules.KEYSTROKES_PER_BROTH
+        state = state.copy(
+            totalKeystrokes = state.totalKeystrokes + count.toLong(),
+            keystrokeBrothRemainder = nextRem,
+            broth = state.broth + gained,
+            totalEarnedBroth = state.totalEarnedBroth + gained,
+        )
+        return gained
+    }
+
     fun recordInputActivity(count: Int): Boolean {
         if (count <= 0) return false
         val now = clock.nowMs()
