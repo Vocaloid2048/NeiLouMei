@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.core.model.TemperatureTier
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -46,9 +47,10 @@ fun PetLayersCanvas(
     val effectivePhase = if (tier == TemperatureTier.CHILLED) 0f else animPhase
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        val px = minOf(size.width, size.height) / GRID_SIZE
-        val ox = (size.width - GRID_SIZE * px) / 2f
-        val oy = (size.height - GRID_SIZE * px) / 2f
+        // 鎖定為整數實體像素，避免 280dp/64 非整除導致相鄰方格錯位或半格偏移
+        val px = floor(minOf(size.width, size.height) / GRID_SIZE).coerceAtLeast(1f)
+        val ox = ((size.width - GRID_SIZE * px) / 2f).roundToInt().toFloat()
+        val oy = ((size.height - GRID_SIZE * px) / 2f).roundToInt().toFloat()
         val grid = PixelGridScope(this, px, ox, oy)
 
         grid.drawPotBack()
