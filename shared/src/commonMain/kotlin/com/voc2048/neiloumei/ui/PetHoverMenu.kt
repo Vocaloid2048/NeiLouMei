@@ -128,11 +128,18 @@ fun PetHoverMenu(
                 barColor = tempColor,
             )
 
+            val moodColor = when {
+                state.mood <= -80 -> Color(0xFF8C2D19)
+                state.mood <= 0 -> Color(0xFFD97925)
+                else -> Color(0xFF69AE49)
+            }
+            val moodText = if (state.mood <= 0) "${state.mood} / 100 · ${state.moodStatusLabel}" else "${state.mood} / 100"
             StripedProgressRow(
                 label = "心情",
-                value = state.mood,
+                value = state.mood.coerceAtLeast(0),
                 max = 100,
-                barColor = Color(0xFF69AE49),
+                displayText = moodText,
+                barColor = moodColor,
             )
 
             val activeExp = state.activeExpedition
@@ -231,6 +238,7 @@ private fun StripedProgressRow(
     value: Int,
     max: Int,
     barColor: Color,
+    displayText: String? = null,
 ) {
     val ratio = if (max > 0) (value.toFloat() / max.toFloat()).coerceIn(0f, 1f) else 0f
     val stripeColor = Color(0x2EFFFFFF)
@@ -276,7 +284,7 @@ private fun StripedProgressRow(
                 }
             }
             Text(
-                text = "$value / $max",
+                text = displayText ?: "$value / $max",
                 color = if (ratio > 0.52f) Color(0xFFFFFFFF) else Color(0xFF2B2118),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,

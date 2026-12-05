@@ -49,6 +49,10 @@ class PetStateMachine(
     fun tick(isOffline: Boolean = false): PetState {
         val now = clock.nowMs()
         val elapsed = (now - state.lastTickMs).coerceAtLeast(0L)
+        if (state.isDead) {
+            state = state.copy(lastTickMs = now, action = PetAction.SAD)
+            return state
+        }
         val maxTemp = TemperatureRules.maxTemperature(state.cracks, state.chilledThrough)
         val nextTemp = TemperatureRules.applyDecay(
             currentTemp = state.temperature,
@@ -61,26 +65,6 @@ class PetStateMachine(
         var nextAction = state.action
         if (nextAction in TRANSIENT_ACTIONS && now >= state.actionUntilMs) {
             nextAction = PetAction.IDLE
-        }
-        if (nextAction == PetAction.IDLE &&
-            state.presence == Presence.IN_POT &&
-            now - state.lastInteractionMs >= SLEEP_IDLE_MS
-        ) {
-            nextAction = PetAction.SLEEP
-        }
-
-        var nextReviveMs = state.naturalReviveProgressMs
-        var nextChilled = state.chilledThrough
-        var nextFailMarks = state.failMarks
-        var nextCracks = state.cracks
-        if (!isOffline && nextChilled && nextTemp >= ExpeditionRules.NATURAL_REVIVE_TEMP) {
-            nextReviveMs += elapsed
-            if (nextReviveMs >= ExpeditionRules.NATURAL_REVIVE_DURATION_MS) {
-                nextChilled = false
-                nextFailMarks = 0
-                nextCracks = (nextCracks - 1).coerceAtLeast(0)
-                nextReviveMs = 0L
-            }
         }
 
         var nextMood = state.mood
@@ -96,7 +80,10 @@ class PetStateMachine(
 
                 val moodDrainTotal = ActivityRules.moodCostPerMin(act, nextExp.multiplier) * mins + nextExp.moodRemainder
                 val wholeMoodDrain = moodDrainTotal.toInt()
-                nextMood = (nextMood - wholeMoodDrain).coerceIn(0, 100)
+                nextMood = (nextMood - wholeMoodDrain).coerceIn(
+                    OfflineAndPresenceRules.MOOD_MIN,
+                    OfflineAndPresenceRules.MOOD_MAX,
+                )
                 val nextMoodRem = (moodDrainTotal - wholeMoodDrain).coerceAtLeast(0.0)
 
                 val brothGainTotal = ActivityRules.brothPerMin(act, nextExp.multiplier) * mins + nextExp.brothRemainder
@@ -109,12 +96,63 @@ class PetStateMachine(
                     heatRemainder = 0.0,
                     moodRemainder = nextMoodRem,
                 )
+                if (nextAction !in TRANSIENT_ACTIONS) {
+                    nextAction = act.petAction
+                }
+            }
+        }
+
+        // 熱度低於 30 後會持續扣減心情，直至心情 -100 死亡（出遊期間不扣至死亡）
+        var nextMoodDrainRem = state.moodDrainRemainder
+        if (!isOffline &&
+            state.presence == Presence.IN_POT &&
+            nextTempAfterActivity < OfflineAndPresenceRules.MOOD_HEAT_DRAIN_THRESHOLD &&
+            elapsed > 0L
+        ) {
+            val ratePerMin = if (nextTempAfterActivity < 15.0) 1.0 else 0.5
+            val drainTotal = ratePerMin * (elapsed / 60_000.0) + nextMoodDrainRem
+            val wholeDrain = drainTotal.toInt()
+            nextMood = (nextMood - wholeDrain).coerceIn(
+                OfflineAndPresenceRules.MOOD_MIN,
+                OfflineAndPresenceRules.MOOD_MAX,
+            )
+            nextMoodDrainRem = (drainTotal - wholeDrain).coerceAtLeast(0.0)
+        }
+
+        val diedNow = nextMood <= OfflineAndPresenceRules.MOOD_MIN
+        if (diedNow) {
+            nextAction = PetAction.SAD
+            nextExp = null
+        } else if (nextMood < 0 && nextAction !in TRANSIENT_ACTIONS && nextExp?.isActivity != true) {
+            nextAction = PetAction.SAD
+        } else if (nextAction == PetAction.IDLE &&
+            state.presence == Presence.IN_POT &&
+            nextExp == null &&
+            now - state.lastInteractionMs >= SLEEP_IDLE_MS
+        ) {
+            nextAction = PetAction.SLEEP
+        }
+
+        var nextReviveMs = state.naturalReviveProgressMs
+        var nextChilled = state.chilledThrough
+        var nextFailMarks = state.failMarks
+        var nextCracks = state.cracks
+        if (!isOffline && !diedNow && nextChilled && nextTempAfterActivity >= ExpeditionRules.NATURAL_REVIVE_TEMP) {
+            nextReviveMs += elapsed
+            if (nextReviveMs >= ExpeditionRules.NATURAL_REVIVE_DURATION_MS) {
+                nextChilled = false
+                nextFailMarks = 0
+                nextCracks = (nextCracks - 1).coerceAtLeast(0)
+                nextReviveMs = 0L
             }
         }
 
         state = state.copy(
             temperature = nextTempAfterActivity,
             mood = nextMood,
+            moodDrainRemainder = nextMoodDrainRem,
+            isDead = state.isDead || diedNow,
+            presence = if (diedNow) Presence.IN_POT else state.presence,
             action = nextAction,
             activeSessionMs = if (!isOffline) state.activeSessionMs + elapsed else state.activeSessionMs,
             activeExpedition = nextExp,
@@ -128,38 +166,57 @@ class PetStateMachine(
             earnBroth(accruedBroth)
         }
 
-        if (!isOffline &&
+        // 熱度 < 40 時自動加熱／優先購買浪費最少且最實惠的燃料
+        if (!isOffline && !state.isDead &&
             state.autoHeatEnabled &&
             state.temperature < OfflineAndPresenceRules.AUTO_HEAT_TRIGGER_TEMP
         ) {
-            when {
-                state.itemCount(ShopCatalog.WOOD_ID) > 0 -> useItem(ShopCatalog.WOOD_ID, 1)
-                state.itemCount(ShopCatalog.CHARCOAL_ID) > 0 -> useItem(ShopCatalog.CHARCOAL_ID, 1)
-                state.autoBuyNecessitiesEnabled -> {
-                    if (buyItem(ShopCatalog.WOOD_ID, 1)) {
-                        useItem(ShopCatalog.WOOD_ID, 1)
-                    } else {
-                        performStoke(now)
+            val deficit = (maxTemp - state.temperature).coerceAtLeast(1.0)
+            val bestOwnedHeat = ShopCatalog.items
+                .filter { it.tempDelta > 0 && state.itemCount(it.id) > 0 }
+                .minByOrNull { (it.tempDelta - deficit).coerceAtLeast(0.0) * 100.0 + it.price }
+            if (bestOwnedHeat != null) {
+                useItem(bestOwnedHeat.id, 1)
+            } else if (state.autoBuyNecessitiesEnabled) {
+                val bestBuyHeat = ShopCatalog.items
+                    .filter { it.tempDelta > 0 && state.broth >= it.price }
+                    .maxByOrNull { item ->
+                        val effectiveGain = item.tempDelta.coerceAtMost(deficit)
+                        val waste = (item.tempDelta - deficit).coerceAtLeast(0.0)
+                        (effectiveGain / item.price.toDouble()) - (waste * 0.02)
                     }
+                if (bestBuyHeat != null && buyItem(bestBuyHeat.id, 1)) {
+                    useItem(bestBuyHeat.id, 1)
+                } else {
+                    performStoke(now)
                 }
             }
         }
 
-        if (!isOffline && state.mood < OfflineAndPresenceRules.AUTO_MOOD_TRIGGER) {
+        // 心情 < 0 需禮物，<= -80 需吃藥（補品）
+        if (!isOffline && !state.isDead && state.mood < OfflineAndPresenceRules.AUTO_MOOD_TRIGGER) {
+            val needMedicine = state.mood <= OfflineAndPresenceRules.MOOD_NEED_MEDICINE_THRESHOLD
             if (state.autoHeatEnabled) {
-                val ownedMoodItem = ShopCatalog.items.firstOrNull {
-                    it.moodDelta > 0 && state.itemCount(it.id) > 0
+                val ownedItem = if (needMedicine) {
+                    ShopCatalog.items.firstOrNull { it.category == ShopCategory.TONIC && state.itemCount(it.id) > 0 }
+                        ?: ShopCatalog.items.firstOrNull { it.moodDelta > 0 && state.itemCount(it.id) > 0 }
+                } else {
+                    ShopCatalog.items.firstOrNull { it.moodDelta > 0 && state.itemCount(it.id) > 0 }
                 }
-                if (ownedMoodItem != null) {
-                    useItem(ownedMoodItem.id, 1)
+                if (ownedItem != null) {
+                    useItem(ownedItem.id, 1)
                 }
             }
             if (state.mood < OfflineAndPresenceRules.AUTO_MOOD_TRIGGER && state.autoBuyGiftEnabled) {
-                val affordableGift = ShopCatalog.items
-                    .filter { it.category == ShopCategory.GIFT && state.broth >= it.price }
+                val targetCat = if (needMedicine) ShopCategory.TONIC else ShopCategory.GIFT
+                val affordable = ShopCatalog.items
+                    .filter { it.category == targetCat && state.broth >= it.price }
                     .maxByOrNull { it.moodDelta }
-                if (affordableGift != null && buyItem(affordableGift.id, 1)) {
-                    useItem(affordableGift.id, 1)
+                    ?: ShopCatalog.items
+                        .filter { it.moodDelta > 0 && state.broth >= it.price }
+                        .maxByOrNull { it.moodDelta.toDouble() / it.price.toDouble() }
+                if (affordable != null && buyItem(affordable.id, 1)) {
+                    useItem(affordable.id, 1)
                 }
             }
         }
@@ -293,7 +350,10 @@ class PetStateMachine(
 
         state = state.copy(
             temperature = (state.temperature + item.tempDelta * count).coerceIn(0.0, maxTemp),
-            mood = (state.mood + item.moodDelta * count).coerceIn(0, 100),
+            mood = (state.mood + item.moodDelta * count).coerceIn(
+                OfflineAndPresenceRules.MOOD_MIN,
+                OfflineAndPresenceRules.MOOD_MAX,
+            ),
             inventory = nextInv,
             charcoalCount = if (itemId == ShopCatalog.CHARCOAL_ID) remaining else state.charcoalCount,
             lastInteractionMs = now,
@@ -492,14 +552,14 @@ class PetStateMachine(
 
     fun startActivity(activity: ActivityType, durationMinutes: Int, multiplier: Int): Boolean {
         tick()
-        if (state.chilledThrough || state.activeExpedition != null) return false
+        if (state.isDead || state.chilledThrough || state.activeExpedition != null) return false
         val maxMul = ActivityRules.maxMultiplier(state.levelProgress.level)
         val clampedMul = multiplier.coerceIn(1, maxMul)
         val durationMs = if (activity.isEndless) 0L else durationMinutes.coerceAtLeast(1) * 60_000L
         val now = clock.nowMs()
         state = state.copy(
-            presence = Presence.EXPEDITION,
-            action = PetAction.ROLL,
+            presence = Presence.IN_POT,
+            action = activity.petAction,
             activeExpedition = ActiveExpedition(
                 locationId = ExpeditionLocation.STOVE_EDGE.id,
                 startedAtMs = now,
@@ -625,13 +685,18 @@ class PetStateMachine(
     }
 
     fun reviveWithBroth(): Boolean {
-        if (!state.chilledThrough || state.broth < ExpeditionRules.REVIVE_BROTH_COST) return false
+        if ((!state.chilledThrough && !state.isDead) || state.broth < ExpeditionRules.REVIVE_BROTH_COST) return false
         state = state.copy(
             broth = state.broth - ExpeditionRules.REVIVE_BROTH_COST,
             chilledThrough = false,
+            isDead = false,
+            mood = if (state.mood <= 0) 50 else state.mood,
+            temperature = state.temperature.coerceAtLeast(60.0),
             failMarks = 0,
+            moodDrainRemainder = 0.0,
             naturalReviveProgressMs = 0L,
             cracks = (state.cracks - 1).coerceAtLeast(0),
+            action = PetAction.HAPPY,
         )
         return true
     }

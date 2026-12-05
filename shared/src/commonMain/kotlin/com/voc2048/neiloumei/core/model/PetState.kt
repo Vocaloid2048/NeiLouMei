@@ -38,6 +38,8 @@ data class PetState(
     val lastGiftGeneratedMs: Long = -1L,
     val unlockedSkins: Set<String> = setOf("tea_egg"),
     val failMarks: Int = 0,
+    val isDead: Boolean = false,
+    val moodDrainRemainder: Double = 0.0,
     val naturalReviveProgressMs: Long = 0L,
     val activeExpedition: ActiveExpedition? = null,
     val lastTickMs: Long = 0L,
@@ -50,6 +52,15 @@ data class PetState(
 
     val levelProgress: LevelProgress
         get() = LevelCurve.progressFor(totalEarnedBroth)
+
+    val moodStatusLabel: String
+        get() = when {
+            isDead || mood <= -100 -> "已死亡"
+            mood <= -80 -> "需吃藥"
+            mood < 0 -> "需禮物"
+            mood == 0 -> "不太開心"
+            else -> "正常"
+        }
 
     fun itemCount(itemId: String): Int = inventory[itemId] ?: 0
 }

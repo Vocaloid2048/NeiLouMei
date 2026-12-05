@@ -98,7 +98,7 @@ internal fun FeedShopPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("自動餵食", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            Text("自動加熱", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
             Switch(checked = state.autoHeatEnabled, onCheckedChange = onToggleAutoFeed)
         }
         Row(

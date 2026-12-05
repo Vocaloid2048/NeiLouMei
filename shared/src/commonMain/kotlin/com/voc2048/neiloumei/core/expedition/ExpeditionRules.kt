@@ -1,12 +1,13 @@
 package com.voc2048.neiloumei.core.expedition
 
+import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.state.TemperatureRules
 import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /**
- * 9 種活動類型：各自有不同的每分鐘滷汁產出、基礎熱度／心情消耗（≤ 5），以及無盡模式。
- * 9 activity types with distinct broth/min, base heat/mood drain (<= 5), and endless option.
+ * 9 種活動類型：各自有不同的每分鐘滷汁產出、基礎熱度／心情消耗（≤ 5）、對應動畫與無盡模式。
+ * 9 activity types with distinct broth/min, base heat/mood drain (<= 5), pet animation, and endless option.
  */
 enum class ActivityType(
     val id: String,
@@ -14,17 +15,18 @@ enum class ActivityType(
     val brothPerMin: Double,
     val baseHeatCostPerMin: Double,
     val baseMoodCostPerMin: Double,
+    val petAction: PetAction,
     val isEndless: Boolean = false,
 ) {
-    STUDY("study", "讀書", 1.6, 1.8, 2.2),
-    SLACK("slack", "摸魚", 1.0, 1.0, 0.6),
-    CODING("coding", "編程", 2.4, 2.6, 3.0),
-    GAMING("gaming", "打機", 1.4, 2.2, 0.8),
-    DRAWING("drawing", "畫畫", 1.8, 1.6, 1.4),
-    SINGING("singing", "唱歌", 1.7, 2.4, 1.0),
-    ROLLING("rolling", "翻滾", 1.5, 3.2, 1.2),
-    WORKOUT("workout", "操肌", 2.8, 4.2, 3.4),
-    ENDLESS("endless", "無盡", 2.0, 2.4, 2.0, isEndless = true),
+    STUDY("study", "讀書", 1.6, 1.8, 2.2, PetAction.THINK),
+    SLACK("slack", "摸魚", 1.0, 1.0, 0.6, PetAction.IDLE),
+    CODING("coding", "編程", 2.4, 2.6, 3.0, PetAction.THINK),
+    GAMING("gaming", "打機", 1.4, 2.2, 0.8, PetAction.HAPPY),
+    DRAWING("drawing", "畫畫", 1.8, 1.6, 1.4, PetAction.THINK),
+    SINGING("singing", "唱歌", 1.7, 2.4, 1.0, PetAction.TALK),
+    ROLLING("rolling", "翻滾", 1.5, 3.2, 1.2, PetAction.ROLL),
+    WORKOUT("workout", "操肌", 2.8, 4.2, 3.4, PetAction.SPECIAL),
+    ENDLESS("endless", "無盡", 2.0, 2.4, 2.0, PetAction.SPECIAL, isEndless = true),
 }
 
 object ActivityRules {
