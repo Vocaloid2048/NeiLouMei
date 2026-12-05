@@ -16,6 +16,10 @@ data class SaveSnapshot(
     val broth: Int,
     val totalEarnedBroth: Int,
     val charcoalCount: Int,
+    val presenceDay: Long = 0L,
+    val presenceEarnedToday: Int = 0,
+    val autoHeatUnlocked: Boolean = false,
+    val autoHeatEnabled: Boolean = false,
     val lastSavedAtMs: Long,
     val lastStokeMs: Long,
 ) {
@@ -28,13 +32,17 @@ data class SaveSnapshot(
         broth = broth,
         totalEarnedBroth = totalEarnedBroth,
         charcoalCount = charcoalCount,
+        presenceDay = presenceDay,
+        presenceEarnedToday = presenceEarnedToday,
+        autoHeatUnlocked = autoHeatUnlocked,
+        autoHeatEnabled = autoHeatEnabled,
         lastTickMs = lastSavedAtMs,
         lastStokeMs = lastStokeMs,
         lastInteractionMs = lastSavedAtMs,
     )
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
 
         fun fromPetState(state: PetState, savedAtMs: Long): SaveSnapshot = SaveSnapshot(
             schemaVersion = CURRENT_SCHEMA_VERSION,
@@ -46,6 +54,10 @@ data class SaveSnapshot(
             broth = state.broth,
             totalEarnedBroth = state.totalEarnedBroth,
             charcoalCount = state.charcoalCount,
+            presenceDay = state.presenceDay,
+            presenceEarnedToday = state.presenceEarnedToday,
+            autoHeatUnlocked = state.autoHeatUnlocked,
+            autoHeatEnabled = state.autoHeatEnabled,
             lastSavedAtMs = savedAtMs,
             lastStokeMs = state.lastStokeMs,
         )

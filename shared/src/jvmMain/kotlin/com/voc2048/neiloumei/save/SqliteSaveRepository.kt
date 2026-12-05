@@ -33,12 +33,40 @@ class SqliteSaveRepository(
                         broth INTEGER NOT NULL,
                         total_earned_broth INTEGER NOT NULL,
                         charcoal_count INTEGER NOT NULL,
+                        presence_day INTEGER NOT NULL DEFAULT 0,
+                        presence_earned_today INTEGER NOT NULL DEFAULT 0,
+                        auto_heat_unlocked INTEGER NOT NULL DEFAULT 0,
+                        auto_heat_enabled INTEGER NOT NULL DEFAULT 0,
                         last_saved_at_ms INTEGER NOT NULL,
                         last_stoke_ms INTEGER NOT NULL,
                         crc32 INTEGER NOT NULL
                     )
                     """.trimIndent(),
                 )
+            }
+            ensureColumn(conn, "presence_day", "INTEGER NOT NULL DEFAULT 0")
+            ensureColumn(conn, "presence_earned_today", "INTEGER NOT NULL DEFAULT 0")
+            ensureColumn(conn, "auto_heat_unlocked", "INTEGER NOT NULL DEFAULT 0")
+            ensureColumn(conn, "auto_heat_enabled", "INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    private fun ensureColumn(conn: Connection, columnName: String, columnDef: String) {
+        val exists = conn.createStatement().use { stmt ->
+            stmt.executeQuery("PRAGMA table_info(pet_save)").use { rs ->
+                var found = false
+                while (rs.next()) {
+                    if (rs.getString("name") == columnName) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
+        }
+        if (!exists) {
+            conn.createStatement().use { stmt ->
+                stmt.executeUpdate("ALTER TABLE pet_save ADD COLUMN $columnName $columnDef")
             }
         }
     }
@@ -50,6 +78,7 @@ class SqliteSaveRepository(
                     """
                     SELECT schema_version, pet_name, temperature, cracks, chilled_through,
                            mood, broth, total_earned_broth, charcoal_count,
+                           presence_day, presence_earned_today, auto_heat_unlocked, auto_heat_enabled,
                            last_saved_at_ms, last_stoke_ms, crc32
                     FROM pet_save WHERE id = 1
                     """.trimIndent(),
@@ -66,10 +95,14 @@ class SqliteSaveRepository(
                             broth = rs.getInt(7),
                             totalEarnedBroth = rs.getInt(8),
                             charcoalCount = rs.getInt(9),
-                            lastSavedAtMs = rs.getLong(10),
-                            lastStokeMs = rs.getLong(11),
+                            presenceDay = rs.getLong(10),
+                            presenceEarnedToday = rs.getInt(11),
+                            autoHeatUnlocked = rs.getInt(12) != 0,
+                            autoHeatEnabled = rs.getInt(13) != 0,
+                            lastSavedAtMs = rs.getLong(14),
+                            lastStokeMs = rs.getLong(15),
                         )
-                        val storedCrc = rs.getLong(12)
+                        val storedCrc = rs.getLong(16)
                         val expectedCrc = computeCrc32(snapshot)
                         if (storedCrc != expectedCrc) null else snapshot
                     }
@@ -86,8 +119,9 @@ class SqliteSaveRepository(
                 INSERT INTO pet_save (
                     id, schema_version, pet_name, temperature, cracks, chilled_through,
                     mood, broth, total_earned_broth, charcoal_count,
+                    presence_day, presence_earned_today, auto_heat_unlocked, auto_heat_enabled,
                     last_saved_at_ms, last_stoke_ms, crc32
-                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     schema_version = excluded.schema_version,
                     pet_name = excluded.pet_name,
@@ -98,6 +132,10 @@ class SqliteSaveRepository(
                     broth = excluded.broth,
                     total_earned_broth = excluded.total_earned_broth,
                     charcoal_count = excluded.charcoal_count,
+                    presence_day = excluded.presence_day,
+                    presence_earned_today = excluded.presence_earned_today,
+                    auto_heat_unlocked = excluded.auto_heat_unlocked,
+                    auto_heat_enabled = excluded.auto_heat_enabled,
                     last_saved_at_ms = excluded.last_saved_at_ms,
                     last_stoke_ms = excluded.last_stoke_ms,
                     crc32 = excluded.crc32
@@ -112,9 +150,13 @@ class SqliteSaveRepository(
                 ps.setInt(7, snapshot.broth)
                 ps.setInt(8, snapshot.totalEarnedBroth)
                 ps.setInt(9, snapshot.charcoalCount)
-                ps.setLong(10, snapshot.lastSavedAtMs)
-                ps.setLong(11, snapshot.lastStokeMs)
-                ps.setLong(12, crc)
+                ps.setLong(10, snapshot.presenceDay)
+                ps.setInt(11, snapshot.presenceEarnedToday)
+                ps.setInt(12, if (snapshot.autoHeatUnlocked) 1 else 0)
+                ps.setInt(13, if (snapshot.autoHeatEnabled) 1 else 0)
+                ps.setLong(14, snapshot.lastSavedAtMs)
+                ps.setLong(15, snapshot.lastStokeMs)
+                ps.setLong(16, crc)
                 ps.executeUpdate()
             }
         }
@@ -138,6 +180,10 @@ class SqliteSaveRepository(
                 snapshot.broth.toString(),
                 snapshot.totalEarnedBroth.toString(),
                 snapshot.charcoalCount.toString(),
+                snapshot.presenceDay.toString(),
+                snapshot.presenceEarnedToday.toString(),
+                if (snapshot.autoHeatUnlocked) "1" else "0",
+                if (snapshot.autoHeatEnabled) "1" else "0",
                 snapshot.lastSavedAtMs.toString(),
                 snapshot.lastStokeMs.toString(),
                 CRC_SALT,

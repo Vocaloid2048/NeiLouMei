@@ -1,6 +1,8 @@
 package com.voc2048.neiloumei.core.state
 
 import com.voc2048.neiloumei.core.clock.Clock
+import com.voc2048.neiloumei.core.economy.OfflineAndPresenceRules
+import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
@@ -61,6 +63,90 @@ class PetStateMachine(
             action = nextAction,
             lastTickMs = now,
         )
+
+        if (!isOffline &&
+            state.autoHeatUnlocked &&
+            state.autoHeatEnabled &&
+            state.temperature < OfflineAndPresenceRules.AUTO_HEAT_TRIGGER_TEMP
+        ) {
+            performStoke(now)
+        }
+
+        return state
+    }
+
+    /**
+     * 啟動時結算離線期間的降溫與滷汁收益。
+     * Settles offline temperature decay and broth earned while the app was closed.
+     */
+    fun settleOfflineSession(): OfflineSummary? {
+        val now = clock.nowMs()
+        val elapsed = (now - state.lastTickMs).coerceAtLeast(0L)
+        tick(isOffline = true)
+        if (elapsed < OfflineAndPresenceRules.MIN_OFFLINE_CARD_MS) {
+            return null
+        }
+        val earned = OfflineAndPresenceRules.calculateOfflineBroth(elapsed)
+        if (earned > 0) {
+            earnBroth(earned)
+        }
+        return OfflineSummary(
+            elapsedMs = elapsed,
+            earnedBroth = earned,
+            currentTemperature = state.temperature,
+            message = OfflineAndPresenceRules.offlineMessage(elapsed, state.temperature),
+        )
+    }
+
+    /**
+     * 依作業系統閒置秒數累積「存在感獎勵」（每小時 +8，每日上限 40）。
+     * Accumulates presence broth (+8/hr, daily cap 40) when OS idle seconds is below threshold.
+     */
+    fun recordPresenceTick(idleSeconds: Double, elapsedMs: Long): Int {
+        if (elapsedMs <= 0L) return 0
+        val today = clock.nowMs() / OfflineAndPresenceRules.MS_PER_DAY
+        if (state.presenceDay != today) {
+            state = state.copy(
+                presenceDay = today,
+                presenceEarnedToday = 0,
+                presenceRemainderProgress = 0.0,
+            )
+        }
+        if (idleSeconds >= OfflineAndPresenceRules.PRESENCE_ACTIVE_IDLE_THRESHOLD_SEC) return 0
+        if (state.presenceEarnedToday >= OfflineAndPresenceRules.PRESENCE_DAILY_CAP) return 0
+
+        val gain = (elapsedMs / 3_600_000.0) * OfflineAndPresenceRules.PRESENCE_BROTH_PER_HOUR
+        val totalProgress = state.presenceRemainderProgress + gain
+        val whole = totalProgress.toInt()
+        val remainingCap = OfflineAndPresenceRules.PRESENCE_DAILY_CAP - state.presenceEarnedToday
+        val granted = whole.coerceAtMost(remainingCap)
+        val leftover = (totalProgress - whole).coerceAtLeast(0.0)
+
+        state = state.copy(
+            presenceEarnedToday = state.presenceEarnedToday + granted,
+            presenceRemainderProgress = if (granted < remainingCap) leftover else 0.0,
+        )
+        if (granted > 0) {
+            earnBroth(granted)
+        }
+        return granted
+    }
+
+    fun unlockAutoHeat(): Boolean {
+        if (state.autoHeatUnlocked) return true
+        if (state.broth < OfflineAndPresenceRules.AUTO_HEAT_UNLOCK_COST) return false
+        state = state.copy(
+            broth = state.broth - OfflineAndPresenceRules.AUTO_HEAT_UNLOCK_COST,
+            autoHeatUnlocked = true,
+            autoHeatEnabled = true,
+        )
+        return true
+    }
+
+    fun setAutoHeatEnabled(enabled: Boolean): PetState {
+        if (state.autoHeatUnlocked) {
+            state = state.copy(autoHeatEnabled = enabled)
+        }
         return state
     }
 
@@ -111,7 +197,10 @@ class PetStateMachine(
 
     fun stoke(): Boolean {
         tick()
-        val now = clock.nowMs()
+        return performStoke(clock.nowMs())
+    }
+
+    private fun performStoke(now: Long): Boolean {
         if (state.broth < TemperatureRules.STOKE_BROTH_COST) return false
         if (state.lastStokeMs >= 0L && now - state.lastStokeMs < TemperatureRules.STOKE_COOLDOWN_MS) {
             return false
