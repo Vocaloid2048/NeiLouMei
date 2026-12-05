@@ -19,15 +19,29 @@ asset-spec.md
 .DS_Store
 Thumbs.db
 *.swp
+*.iml
 .idea/
 .vscode/
+local.properties
+captures
 
 # Kotlin / Gradle / JVM (cmp branch)
-.gradle/
-build/
+.kotlin
+.gradle
+**/build/
+!src/**/build/
 out/
-*.iml
-local.properties
+
+# Android / iOS
+xcuserdata
+.externalNativeBuild
+.cxx
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
 
 # Rust / Tauri / Node (tauri2 branch)
 node_modules/
