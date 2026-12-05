@@ -10,9 +10,9 @@ internal object DesktopOs {
 }
 
 internal const val HOST_WIDTH_DP = 300
-internal const val HOST_HEIGHT_DP = 370
+internal const val HOST_HEIGHT_DP = 384
 private const val PET_AREA_DP = 280.0
-private const val MENU_MAX_Y_DP = 158.0
+private const val MENU_MAX_Y_DP = 172.0
 
 /**
  * 判斷目前螢幕游標是否落在底部 280x280 的蛋／鍋範圍，或（展開時的）上方懸浮選單範圍內。
