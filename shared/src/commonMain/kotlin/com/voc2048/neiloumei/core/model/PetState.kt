@@ -2,13 +2,17 @@ package com.voc2048.neiloumei.core.model
 
 import com.voc2048.neiloumei.core.economy.LevelCurve
 import com.voc2048.neiloumei.core.economy.LevelProgress
+import com.voc2048.neiloumei.core.economy.ShopCatalog
+import com.voc2048.neiloumei.core.expedition.ActiveExpedition
 
 /**
- * 阿茶與滷水鍋的不可變核心狀態快照。
- * Immutable core state snapshot of A-Cha and the lou mei pot.
+ * 阿茶與滷水鍋的不可變核心狀態快照（區分寵物本體 characterId 與承載物 containerId）。
+ * Immutable core state snapshot separating pet characterId and containerId.
  */
 data class PetState(
     val petName: String = "阿茶",
+    val characterId: String = "tea_egg",
+    val containerId: String = "lou_mei_pot",
     val temperature: Double = 80.0,
     val cracks: Int = 0,
     val chilledThrough: Boolean = false,
@@ -18,11 +22,23 @@ data class PetState(
     val broth: Int = 30,
     val totalEarnedBroth: Int = 30,
     val charcoalCount: Int = 1,
+    val inventory: Map<String, Int> = mapOf(ShopCatalog.CHARCOAL_ID to 1),
+    val starredItemIds: Set<String> = emptySet(),
     val presenceDay: Long = 0L,
     val presenceEarnedToday: Int = 0,
     val presenceRemainderProgress: Double = 0.0,
-    val autoHeatUnlocked: Boolean = false,
+    val autoHeatUnlocked: Boolean = true,
     val autoHeatEnabled: Boolean = false,
+    val autoBuyEnabled: Boolean = false,
+    val activeSessionMs: Long = 0L,
+    val sessionEarnedBroth: Int = 0,
+    val inputCounter: Int = 0,
+    val pendingGifts: Int = 0,
+    val lastGiftGeneratedMs: Long = -1L,
+    val unlockedSkins: Set<String> = setOf("tea_egg"),
+    val failMarks: Int = 0,
+    val naturalReviveProgressMs: Long = 0L,
+    val activeExpedition: ActiveExpedition? = null,
     val lastTickMs: Long = 0L,
     val lastStokeMs: Long = -1L,
     val lastInteractionMs: Long = 0L,
@@ -33,4 +49,6 @@ data class PetState(
 
     val levelProgress: LevelProgress
         get() = LevelCurve.progressFor(totalEarnedBroth)
+
+    fun itemCount(itemId: String): Int = inventory[itemId] ?: 0
 }

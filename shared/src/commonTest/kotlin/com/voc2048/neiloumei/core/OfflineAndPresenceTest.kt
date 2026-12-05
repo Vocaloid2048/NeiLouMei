@@ -45,22 +45,21 @@ class OfflineAndPresenceTest {
     }
 
     @Test
-    fun autoHeatUnlocksAndBuysFuelWhenBelowThreshold() {
+    fun autoHeatAndAutoBuyFuelWhenBelowThreshold() {
         val clock = FakeClock(1_000_000L)
         val machine = PetStateMachine(
             clock,
-            PetState(temperature = 45.0, broth = 130, totalEarnedBroth = 130, lastTickMs = 1_000_000L),
+            PetState(temperature = 45.0, broth = 20, totalEarnedBroth = 20, inventory = emptyMap(), lastTickMs = 1_000_000L),
         )
 
-        assertTrue(machine.unlockAutoHeat())
-        assertTrue(machine.state.autoHeatUnlocked)
-        assertEquals(10, machine.state.broth)
+        machine.setAutoHeatEnabled(true)
+        machine.setAutoBuyEnabled(true)
 
         // tick 時溫度 < 50 且滷汁 >= 8，自動添柴 (+12, 花費 8 滷汁)
         clock.advanceMs(1_000L)
         machine.tick()
         assertTrue(machine.state.temperature > 55.0)
-        assertEquals(2, machine.state.broth)
+        assertEquals(12, machine.state.broth)
 
         // 關閉開關後不再自動添柴
         machine.setAutoHeatEnabled(false)
