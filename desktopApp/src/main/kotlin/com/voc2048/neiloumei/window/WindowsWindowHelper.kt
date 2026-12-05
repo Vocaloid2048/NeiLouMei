@@ -19,27 +19,27 @@ import java.awt.geom.RoundRectangle2D
  * 並設定蛋與鍋體的點擊穿透形狀區域。
  * Windows helper: hides taskbar button via ITaskbarList (keeping Alt+Tab) and sets hit shape.
  */
-internal fun applyWindowsPetHitShape(window: Window, fallbackSizeDp: Double = 280.0) {
+internal fun applyWindowsPetHitShape(window: Window, sizeDp: Double = 280.0) {
     if (!DesktopOs.isWindows) return
-    val w = window.width.toDouble().takeIf { it > 0 } ?: fallbackSizeDp
-    val h = window.height.toDouble().takeIf { it > 0 } ?: fallbackSizeDp
+    val w = window.width.toDouble().takeIf { it > 0 } ?: sizeDp
+    val h = window.height.toDouble().takeIf { it > 0 } ?: sizeDp
     val unit = minOf(w, h) / 32.0
     val ox = (w - 32.0 * unit) / 2.0
     val oy = (h - 32.0 * unit) / 2.0
 
     val eggShape = RoundRectangle2D.Double(
-        ox + 10.0 * unit,
-        oy + 5.0 * unit,
-        12.0 * unit,
-        14.0 * unit,
+        ox + 10.5 * unit,
+        oy + 5.5 * unit,
+        11.0 * unit,
+        13.0 * unit,
         4.0 * unit,
         4.0 * unit,
     )
     val potShape = RoundRectangle2D.Double(
-        ox + 3.0 * unit,
-        oy + 13.5 * unit,
-        26.0 * unit,
-        15.5 * unit,
+        ox + 3.5 * unit,
+        oy + 14.0 * unit,
+        25.0 * unit,
+        14.5 * unit,
         4.0 * unit,
         4.0 * unit,
     )

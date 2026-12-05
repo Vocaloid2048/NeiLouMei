@@ -74,25 +74,32 @@ internal fun ApplicationScope.PetTray(
     )
 }
 
-private fun createPlaceholderTrayIcon(): ImageBitmap {
-    val size = 16
+internal fun createPetWindowIcon(size: Int = 64): ImageBitmap {
     val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
-    val egg = Color(0xFFD8B894).toArgb()
-    val pot = Color(0xFF47413D).toArgb()
-    val eye = Color(0xFF231F20).toArgb()
+    val scale = (size / 16).coerceAtLeast(1)
+    val egg = Color(0xFFE0C097).toArgb()
+    val broth = Color(0xFFB86B25).toArgb()
+    val pot = Color(0xFF3E3A37).toArgb()
+    val eye = Color(0xFF1E1B1A).toArgb()
 
-    for (y in 2..9) {
-        for (x in 4..11) {
-            img.setRGB(x, y, egg)
+    fun fillPixel(gx: Int, gy: Int, argb: Int) {
+        val sx = gx * scale
+        val sy = gy * scale
+        for (dy in 0 until scale) {
+            for (dx in 0 until scale) {
+                if (sx + dx < size && sy + dy < size) {
+                    img.setRGB(sx + dx, sy + dy, argb)
+                }
+            }
         }
     }
-    img.setRGB(6, 5, eye)
-    img.setRGB(9, 5, eye)
 
-    for (y in 9..13) {
-        for (x in 3..12) {
-            img.setRGB(x, y, pot)
-        }
-    }
+    for (y in 2..9) for (x in 5..10) fillPixel(x, y, egg)
+    fillPixel(6, 5, eye)
+    fillPixel(9, 5, eye)
+    for (x in 3..12) fillPixel(x, 9, broth)
+    for (y in 10..13) for (x in 2..13) fillPixel(x, y, pot)
     return img.toComposeImageBitmap()
 }
+
+private fun createPlaceholderTrayIcon(): ImageBitmap = createPetWindowIcon(16)
