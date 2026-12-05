@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberDialogState
+import com.voc2048.neiloumei.core.economy.OfflineAndPresenceRules
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.state.TemperatureRules
 import kotlin.math.roundToInt
@@ -69,6 +71,8 @@ internal fun CategoryPopupDialog(
     state: PetState,
     onStoke: () -> Unit,
     onUseCharcoal: () -> Unit,
+    onUnlockAutoHeat: () -> Unit,
+    onToggleAutoHeat: (Boolean) -> Unit,
     onRename: (String) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
@@ -78,7 +82,7 @@ internal fun CategoryPopupDialog(
     var renameDraft by remember(state.petName) { mutableStateOf(state.petName) }
 
     val dialogState = rememberDialogState(
-        size = DpSize(540.dp, 340.dp),
+        size = DpSize(560.dp, 380.dp),
         position = WindowPosition(Alignment.Center),
     )
     val maxTemp = TemperatureRules.maxTemperature(state.cracks, state.chilledThrough).roundToInt()
@@ -175,6 +179,8 @@ internal fun CategoryPopupDialog(
                                     renameDraft = renameDraft,
                                     onDraftChange = { if (it.length <= 16) renameDraft = it },
                                     onRename = { onRename(renameDraft) },
+                                    onUnlockAutoHeat = onUnlockAutoHeat,
+                                    onToggleAutoHeat = onToggleAutoHeat,
                                     onHide = {
                                         onHide()
                                         onDismiss()
@@ -347,6 +353,8 @@ private fun ColumnScope.SettingsPanel(
     renameDraft: String,
     onDraftChange: (String) -> Unit,
     onRename: () -> Unit,
+    onUnlockAutoHeat: () -> Unit,
+    onToggleAutoHeat: (Boolean) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
 ) {
@@ -378,6 +386,46 @@ private fun ColumnScope.SettingsPanel(
                 shape = RoundedCornerShape(8.dp),
             ) {
                 Text("儲存", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "自動購買燃料加熱",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF2B2118),
+            )
+            Text(
+                text = "熱度低於 50 時自動花 8 滷汁添柴（今日存在感 ${state.presenceEarnedToday}/40）",
+                fontSize = 11.sp,
+                color = Color(0xFF6B5544),
+            )
+        }
+        if (state.autoHeatUnlocked) {
+            Switch(
+                checked = state.autoHeatEnabled,
+                onCheckedChange = onToggleAutoHeat,
+            )
+        } else {
+            Button(
+                onClick = onUnlockAutoHeat,
+                enabled = state.broth >= OfflineAndPresenceRules.AUTO_HEAT_UNLOCK_COST,
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text("解鎖 (${OfflineAndPresenceRules.AUTO_HEAT_UNLOCK_COST})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

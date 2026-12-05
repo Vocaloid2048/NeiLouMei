@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
@@ -21,6 +22,7 @@ import com.voc2048.neiloumei.save.SqliteSaveRepository
 import com.voc2048.neiloumei.tray.PetTray
 import com.voc2048.neiloumei.ui.CategoryPopupDialog
 import com.voc2048.neiloumei.ui.MenuCategory
+import com.voc2048.neiloumei.ui.OfflineSummaryDialog
 import com.voc2048.neiloumei.ui.RenameDialog
 import com.voc2048.neiloumei.window.HOST_HEIGHT_DP
 import com.voc2048.neiloumei.window.HOST_WIDTH_DP
@@ -35,11 +37,12 @@ fun main() {
 
     application {
         val saveRepo = remember { SqliteSaveRepository(AppDataPaths.defaultDbFile()) }
+        var offlineSummary by remember { mutableStateOf<OfflineSummary?>(null) }
         val stateMachine = remember {
             val loaded = saveRepo.load()
-            PetStateMachine(SystemClock, loaded?.toPetState()).also {
+            PetStateMachine(SystemClock, loaded?.toPetState()).also { machine ->
                 if (loaded != null) {
-                    it.tick(isOffline = true)
+                    offlineSummary = machine.settleOfflineSession()
                 }
             }
         }
@@ -66,10 +69,16 @@ fun main() {
 
         LaunchedEffect(Unit) {
             var probeTicks = 0
+            var lastPresenceCheckMs = SystemClock.nowMs()
             while (isActive) {
                 petState = stateMachine.tick()
                 if (probeTicks % 7 == 0) {
+                    val now = SystemClock.nowMs()
+                    val elapsedPresenceMs = (now - lastPresenceCheckMs).coerceAtLeast(0L)
+                    lastPresenceCheckMs = now
                     idleSeconds = DesktopSystemProbe.getIdleSeconds()
+                    stateMachine.recordPresenceTick(idleSeconds, elapsedPresenceMs)
+                    petState = stateMachine.state
                     hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
                 }
                 if (probeTicks % 67 == 0) {
@@ -138,10 +147,28 @@ fun main() {
                 state = petState,
                 onStoke = doStoke,
                 onUseCharcoal = doUseCharcoal,
+                onUnlockAutoHeat = {
+                    if (stateMachine.unlockAutoHeat()) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+                onToggleAutoHeat = { enabled ->
+                    petState = stateMachine.setAutoHeatEnabled(enabled)
+                    persistNow()
+                },
                 onRename = doRename,
                 onHide = { userVisible = false },
                 onExit = exitWithSave,
                 onDismiss = { activePopupCategory = null },
+            )
+        }
+
+        offlineSummary?.let { summary ->
+            OfflineSummaryDialog(
+                petName = petState.petName,
+                summary = summary,
+                onDismiss = { offlineSummary = null },
             )
         }
 
