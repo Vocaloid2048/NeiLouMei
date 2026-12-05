@@ -2,32 +2,39 @@ package com.voc2048.neiloumei.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberDialogState
+import androidx.compose.ui.window.rememberWindowState
 import com.voc2048.neiloumei.core.economy.OfflineSummary
+import com.voc2048.neiloumei.tray.createPetWindowIcon
 import kotlin.math.roundToInt
 
 private val OfflineCardColors = lightColorScheme(
@@ -38,8 +45,8 @@ private val OfflineCardColors = lightColorScheme(
 )
 
 /**
- * 啟動時顯示的單頁離線收益結算卡片。
- * Single-page offline summary dialog shown once on startup.
+ * 啟動／重開結算彈窗：統一暖茶 32dp 圓角風格，固定大小且不可隱藏。
+ * Startup/restart offline summary popup with unified 32dp rounded tea style (non-resizable, non-hideable).
  */
 @Composable
 internal fun OfflineSummaryDialog(
@@ -47,64 +54,105 @@ internal fun OfflineSummaryDialog(
     summary: OfflineSummary,
     onDismiss: () -> Unit,
 ) {
-    val dialogState = rememberDialogState(
-        size = DpSize(340.dp, 240.dp),
+    val windowState = rememberWindowState(
+        size = DpSize(380.dp, 280.dp),
         position = WindowPosition(Alignment.Center),
     )
+    val petIcon = remember { BitmapPainter(createPetWindowIcon(64)) }
 
-    DialogWindow(
+    Window(
         onCloseRequest = onDismiss,
-        state = dialogState,
+        state = windowState,
         title = "$petName · 離線結算",
+        icon = petIcon,
+        transparent = true,
+        undecorated = true,
         resizable = false,
         alwaysOnTop = true,
     ) {
+        val windowShape = RoundedCornerShape(32.dp)
         MaterialTheme(colorScheme = OfflineCardColors) {
-            Surface(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = "歡迎回來，你離開了 ${formatDuration(summary.elapsedMs)}",
-                        color = Color(0xFF2B2118),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFF6EFE6))
-                            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("離線熬煮", fontSize = 11.sp, color = Color(0xFF755D4B))
-                            Text("+${summary.earnedBroth} 滷汁", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9E531A))
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("目前熱度", fontSize = 11.sp, color = Color(0xFF755D4B))
-                            Text("${summary.currentTemperature.roundToInt()} / 100", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            Surface(
+                shape = windowShape,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(windowShape)
+                    .border(1.5.dp, Color(0xFFCBB49D), windowShape),
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    WindowDraggableArea {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF8C4A1C))
+                                .padding(horizontal = 24.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "$petName · 歡迎回來",
+                                color = Color(0xFFFFFBF5),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFFB84A39))
+                                    .clickable(onClick = onDismiss),
+                            ) {
+                                Text("×", color = Color(0xFFFFFBF5), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
 
-                    Text(
-                        text = "「${summary.message}」",
-                        color = Color(0xFF5C4738),
-                        fontSize = 13.sp,
-                    )
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    Button(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("收下滷汁", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "你離開了 ${formatDuration(summary.elapsedMs)}",
+                            color = Color(0xFF2B2118),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFF6EFE6))
+                                .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("離線熬煮", fontSize = 11.sp, color = Color(0xFF755D4B))
+                                Text("+${summary.earnedBroth} 滷汁", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9E531A))
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("目前熱度", fontSize = 11.sp, color = Color(0xFF755D4B))
+                                Text("${summary.currentTemperature.roundToInt()} / 100", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                            }
+                        }
+
+                        Text(
+                            text = "「${summary.message}」",
+                            color = Color(0xFF5C4738),
+                            fontSize = 13.sp,
+                        )
+
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        Button(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("收下滷汁", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

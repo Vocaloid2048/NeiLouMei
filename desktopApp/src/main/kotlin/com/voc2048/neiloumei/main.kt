@@ -1,5 +1,12 @@
 package com.voc2048.neiloumei
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,8 +17,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -67,6 +80,14 @@ fun main() {
         var discordStatus by remember { mutableStateOf(discordClient.statusText) }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
+        var giftToastText by remember { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(giftToastText) {
+            if (giftToastText != null) {
+                delay(3_200L)
+                giftToastText = null
+            }
+        }
 
         val persistNow = {
             saveRepo.save(SaveSnapshot.fromPetState(stateMachine.state, SystemClock.nowMs()))
@@ -197,8 +218,10 @@ fun main() {
                     nowMs = nowMs,
                     onOpenCategory = { category -> activePopupCategory = category },
                     onOpenGift = {
-                        if (stateMachine.openGift(seed = (nowMs % 1000).toInt()) != null) {
+                        val reward = stateMachine.openGift(seed = (nowMs % 1000).toInt())
+                        if (reward != null) {
                             petState = stateMachine.state
+                            giftToastText = "獲得禮物：${reward.label}"
                             persistNow()
                         }
                     },
@@ -289,6 +312,41 @@ fun main() {
                 summary = summary,
                 onDismiss = { offlineSummary = null },
             )
+        }
+
+        giftToastText?.let { toast ->
+            val toastState = rememberWindowState(
+                size = DpSize(300.dp, 54.dp),
+                position = WindowPosition(Alignment.TopCenter),
+            )
+            Window(
+                onCloseRequest = { giftToastText = null },
+                state = toastState,
+                title = "禮物獎勵",
+                undecorated = true,
+                transparent = true,
+                alwaysOnTop = true,
+                focusable = false,
+                resizable = false,
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xEB8C4A1C))
+                        .border(1.dp, Color(0xFFFFD180), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = toast,
+                        color = Color(0xFFFFFBF5),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
 
         if (showRenameDialog) {
