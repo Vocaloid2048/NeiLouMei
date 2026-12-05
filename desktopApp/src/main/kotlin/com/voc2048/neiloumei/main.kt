@@ -1,13 +1,77 @@
 package com.voc2048.neiloumei
 
-import androidx.compose.ui.window.Window
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.core.state.PetStateMachine
+import com.voc2048.neiloumei.platform.DesktopSystemProbe
+import com.voc2048.neiloumei.platform.SystemClock
+import com.voc2048.neiloumei.tray.PetTray
+import com.voc2048.neiloumei.window.PetWindowHost
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import java.awt.Window
 
-fun main() = application {
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "NeiLouMei",
-    ) {
-        App()
+fun main() {
+    // macOS: 隱藏 Dock 圖示，僅保留選單列托盤 (必須在 AWT 初始化前設定)
+    System.setProperty("apple.awt.UIElement", "true")
+
+    application {
+        val stateMachine = remember { PetStateMachine(SystemClock) }
+        var petState by remember { mutableStateOf(stateMachine.state) }
+        var userVisible by remember { mutableStateOf(true) }
+        var hiddenByFullscreen by remember { mutableStateOf(false) }
+        var idleSeconds by remember { mutableDoubleStateOf(0.0) }
+        var petWindowRef by remember { mutableStateOf<Window?>(null) }
+
+        val windowState = rememberWindowState(
+            size = DpSize(280.dp, 280.dp),
+            position = WindowPosition(Alignment.BottomEnd),
+        )
+
+        LaunchedEffect(Unit) {
+            while (isActive) {
+                petState = stateMachine.tick()
+                idleSeconds = DesktopSystemProbe.getIdleSeconds()
+                hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
+                delay(1000)
+            }
+        }
+
+        PetTray(
+            petName = petState.petName,
+            temperature = petState.temperature,
+            idleSeconds = idleSeconds,
+            userVisible = userVisible,
+            onToggleVisible = { userVisible = !userVisible },
+            onResetPosition = {
+                userVisible = true
+                windowState.position = WindowPosition(Alignment.BottomEnd)
+            },
+            onStoke = {
+                if (stateMachine.stoke()) {
+                    petState = stateMachine.state
+                }
+            },
+            onExit = ::exitApplication,
+        )
+
+        PetWindowHost(
+            visible = userVisible && !hiddenByFullscreen,
+            windowState = windowState,
+            onWindowReady = { petWindowRef = it },
+            onCloseRequest = ::exitApplication,
+        ) {
+            App(state = petState)
+        }
     }
 }

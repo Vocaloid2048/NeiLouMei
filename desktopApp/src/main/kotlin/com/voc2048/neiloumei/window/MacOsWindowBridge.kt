@@ -1,0 +1,77 @@
+package com.voc2048.neiloumei.window
+
+import com.sun.jna.Function
+import com.sun.jna.Library
+import com.sun.jna.Native
+import com.sun.jna.Pointer
+
+/**
+ * macOS Objective-C Runtime 橋接：取得對應 NSWindow，動態切換點擊穿透與視窗層級。
+ * macOS Objective-C runtime bridge to toggle NSWindow.ignoresMouseEvents and floating level.
+ */
+internal object MacOsWindowBridge {
+    private interface ObjCLib : Library {
+        fun objc_getClass(name: String): Pointer?
+        fun sel_registerName(name: String): Pointer?
+    }
+
+    private val objc: ObjCLib? by lazy {
+        if (!DesktopOs.isMac) null
+        else runCatching { Native.load("objc", ObjCLib::class.java) }.getOrNull()
+    }
+
+    private val msgSend: Function? by lazy {
+        if (!DesktopOs.isMac) null
+        else runCatching { Function.getFunction("objc", "objc_msgSend") }.getOrNull()
+    }
+
+    fun findNsWindowByTitle(title: String): Pointer? {
+        val lib = objc ?: return null
+        val send = msgSend ?: return null
+        return runCatching {
+            val nsAppCls = lib.objc_getClass("NSApplication") ?: return null
+            val sharedAppSel = lib.sel_registerName("sharedApplication") ?: return null
+            val nsApp = send.invokePointer(arrayOf(nsAppCls, sharedAppSel)) ?: return null
+
+            val windowsSel = lib.sel_registerName("windows") ?: return null
+            val windows = send.invokePointer(arrayOf(nsApp, windowsSel)) ?: return null
+
+            val countSel = lib.sel_registerName("count") ?: return null
+            val objectAtIndexSel = lib.sel_registerName("objectAtIndex:") ?: return null
+            val titleSel = lib.sel_registerName("title") ?: return null
+            val utf8Sel = lib.sel_registerName("UTF8String") ?: return null
+
+            val count = send.invokeLong(arrayOf(windows, countSel))
+            for (i in 0 until count) {
+                val win = send.invokePointer(arrayOf(windows, objectAtIndexSel, i)) ?: continue
+                val nsTitle = send.invokePointer(arrayOf(win, titleSel)) ?: continue
+                val cStr = send.invokeString(arrayOf(nsTitle, utf8Sel), false)
+                if (cStr == title) return win
+            }
+            null
+        }.getOrNull()
+    }
+
+    fun configurePetWindow(nsWindow: Pointer) {
+        val lib = objc ?: return
+        val send = msgSend ?: return
+        runCatching {
+            lib.sel_registerName("setHasShadow:")?.let { sel ->
+                send.invokeVoid(arrayOf(nsWindow, sel, 0))
+            }
+            // NSFloatingWindowLevel = 3
+            lib.sel_registerName("setLevel:")?.let { sel ->
+                send.invokeVoid(arrayOf(nsWindow, sel, 3L))
+            }
+        }
+    }
+
+    fun setIgnoresMouseEvents(nsWindow: Pointer, ignore: Boolean) {
+        val lib = objc ?: return
+        val send = msgSend ?: return
+        runCatching {
+            val setSel = lib.sel_registerName("setIgnoresMouseEvents:") ?: return
+            send.invokeVoid(arrayOf(nsWindow, setSel, if (ignore) 1 else 0))
+        }
+    }
+}
