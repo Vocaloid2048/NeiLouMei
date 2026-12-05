@@ -161,4 +161,13 @@ class PetStateMachine(
         }
         return state
     }
+
+    fun earnBroth(amount: Int): PetState {
+        if (amount <= 0) return state
+        state = state.copy(
+            broth = state.broth + amount,
+            totalEarnedBroth = state.totalEarnedBroth + amount,
+        )
+        return state
+    }
 }

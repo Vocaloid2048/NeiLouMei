@@ -1,5 +1,8 @@
 package com.voc2048.neiloumei.core.model
 
+import com.voc2048.neiloumei.core.economy.LevelCurve
+import com.voc2048.neiloumei.core.economy.LevelProgress
+
 /**
  * 阿茶與滷水鍋的不可變核心狀態快照。
  * Immutable core state snapshot of A-Cha and the lou mei pot.
@@ -13,6 +16,7 @@ data class PetState(
     val action: PetAction = PetAction.IDLE,
     val mood: Int = 60,
     val broth: Int = 30,
+    val totalEarnedBroth: Int = 30,
     val charcoalCount: Int = 1,
     val lastTickMs: Long = 0L,
     val lastStokeMs: Long = -1L,
@@ -21,4 +25,7 @@ data class PetState(
 ) {
     val temperatureTier: TemperatureTier
         get() = TemperatureTier.fromTemperature(temperature)
+
+    val levelProgress: LevelProgress
+        get() = LevelCurve.progressFor(totalEarnedBroth)
 }
