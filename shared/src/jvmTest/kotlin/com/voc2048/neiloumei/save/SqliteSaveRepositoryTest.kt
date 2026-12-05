@@ -27,6 +27,10 @@ class SqliteSaveRepositoryTest {
             broth = 120,
             totalEarnedBroth = 520,
             charcoalCount = 2,
+            presenceDay = 19675L,
+            presenceEarnedToday = 24,
+            autoHeatUnlocked = true,
+            autoHeatEnabled = true,
             lastSavedAtMs = 1_700_000_000_000L,
             lastStokeMs = 1_699_999_000_000L,
         )
