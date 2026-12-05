@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voc2048.neiloumei.core.economy.GiftRules
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.TemperatureTier
@@ -35,8 +40,8 @@ import com.voc2048.neiloumei.core.state.TemperatureRules
 import kotlin.math.roundToInt
 
 /**
- * 懸浮狀態面板：暖茶色調、高對比斜紋進度條與「投餵／活動／設定」分組按鈕。
- * Floating status panel with warm tea palette, high-contrast striped bars, and category buttons.
+ * 懸浮狀態面板：暖茶色調、高對比斜紋進度條、獎勵水平禮物列與「投餵／活動／設定」分組按鈕。
+ * Floating status panel with warm tea palette, striped bars, horizontal gift scrolllist, and category buttons.
  */
 @Composable
 fun PetHoverMenu(
@@ -44,6 +49,7 @@ fun PetHoverMenu(
     state: PetState,
     nowMs: Long = 0L,
     onOpenCategory: (MenuCategory) -> Unit,
+    onOpenGift: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -64,6 +70,7 @@ fun PetHoverMenu(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .wrapContentHeight()
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFAFFFDF9))
                 .border(1.5.dp, Color(0xFFD4BEA7), RoundedCornerShape(12.dp))
@@ -129,11 +136,11 @@ fun PetHoverMenu(
             )
 
             val activeExp = state.activeExpedition
-            if (activeExp != null && nowMs > 0L) {
+            if (activeExp != null && nowMs > 0L && !activeExp.isEndless) {
                 val elapsedMin = ((nowMs - activeExp.startedAtMs).coerceAtLeast(0L) / 60_000L).toInt()
                 val totalMin = (activeExp.durationMs / 60_000L).toInt().coerceAtLeast(1)
                 StripedProgressRow(
-                    label = "出遊",
+                    label = activeExp.displayTitle().take(2),
                     value = elapsedMin.coerceAtMost(totalMin),
                     max = totalMin,
                     barColor = Color(0xFF9E531A),
@@ -147,6 +154,55 @@ fun PetHoverMenu(
                     max = totalReviveMin,
                     barColor = Color(0xFFB84A39),
                 )
+            }
+
+            // 禮物獎勵水平捲動列（24dp x 24dp）與 CD 倒數
+            val cdRemainingMs = if (state.lastGiftGeneratedMs >= 0L && nowMs > 0L) {
+                (GiftRules.COOLDOWN_MS - (nowMs - state.lastGiftGeneratedMs)).coerceAtLeast(0L)
+            } else {
+                0L
+            }
+            val cdText = if (cdRemainingMs > 0L) {
+                val sec = (cdRemainingMs / 1000L).toInt()
+                "CD ${(sec / 60).toString().padStart(2, '0')}:${(sec % 60).toString().padStart(2, '0')}"
+            } else {
+                "CD 就緒"
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "獎勵禮物 (${state.pendingGifts}/${GiftRules.activeCap})",
+                        color = Color(0xFF5C4738),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = cdText,
+                        color = Color(0xFF9E4F16),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (state.pendingGifts > 0) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(state.pendingGifts) {
+                            PixelGiftBoxButton(onClick = onOpenGift)
+                        }
+                    }
+                }
             }
 
             Row(
@@ -247,5 +303,26 @@ private fun CategoryButton(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+private fun PixelGiftBoxButton(onClick: () -> Unit) {
+    Canvas(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick),
+    ) {
+        val px = size.width / 8f
+        fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
+            drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
+        }
+        block(1, 2, 6, 5, Color(0xFFD97925))
+        block(0, 2, 8, 2, Color(0xFFE8913A))
+        block(3, 2, 2, 5, Color(0xFFFFD180))
+        block(0, 4, 8, 1, Color(0xFFFFD180))
+        block(2, 1, 1, 1, Color(0xFFFFD180))
+        block(5, 1, 1, 1, Color(0xFFFFD180))
     }
 }

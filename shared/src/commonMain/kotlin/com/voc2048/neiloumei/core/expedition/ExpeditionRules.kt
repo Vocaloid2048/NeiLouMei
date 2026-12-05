@@ -1,7 +1,57 @@
 package com.voc2048.neiloumei.core.expedition
 
 import com.voc2048.neiloumei.core.state.TemperatureRules
+import kotlin.math.exp
 import kotlin.math.roundToInt
+
+/**
+ * 9 種活動類型：各自有不同的每分鐘滷汁產出、基礎熱度／心情消耗（≤ 5），以及無盡模式。
+ * 9 activity types with distinct broth/min, base heat/mood drain (<= 5), and endless option.
+ */
+enum class ActivityType(
+    val id: String,
+    val title: String,
+    val brothPerMin: Double,
+    val baseHeatCostPerMin: Double,
+    val baseMoodCostPerMin: Double,
+    val isEndless: Boolean = false,
+) {
+    STUDY("study", "讀書", 1.6, 1.8, 2.2),
+    SLACK("slack", "摸魚", 1.0, 1.0, 0.6),
+    CODING("coding", "編程", 2.4, 2.6, 3.0),
+    GAMING("gaming", "打機", 1.4, 2.2, 0.8),
+    DRAWING("drawing", "畫畫", 1.8, 1.6, 1.4),
+    SINGING("singing", "唱歌", 1.7, 2.4, 1.0),
+    ROLLING("rolling", "翻滾", 1.5, 3.2, 1.2),
+    WORKOUT("workout", "操肌", 2.8, 4.2, 3.4),
+    ENDLESS("endless", "無盡", 2.0, 2.4, 2.0, isEndless = true),
+}
+
+object ActivityRules {
+    val DURATION_OPTIONS_MINUTES: List<Int> = listOf(15, 30, 60, 120, 240)
+    private const val CURVE_ASYMPTOTE_GAIN = 1.6
+    private const val CURVE_DECAY_RATE = 0.35
+
+    fun maxMultiplier(level: Int): Int = 1 + (level / 10).coerceAtLeast(0)
+
+    /**
+     * 倍率對應消耗係數：base * (1 + 1.6 * (1 - e^(-0.35 * (m - 1))))，呈中等上升但邊際遞減。
+     * Diminishing-returns cost multiplier using gentle 1 - e^(-kx) saturation.
+     */
+    fun costFactor(multiplier: Int): Double {
+        val x = (multiplier - 1).coerceAtLeast(0).toDouble()
+        return 1.0 + CURVE_ASYMPTOTE_GAIN * (1.0 - exp(-CURVE_DECAY_RATE * x))
+    }
+
+    fun brothPerMin(activity: ActivityType, multiplier: Int): Double =
+        activity.brothPerMin * multiplier.coerceAtLeast(1)
+
+    fun heatCostPerMin(activity: ActivityType, multiplier: Int): Double =
+        activity.baseHeatCostPerMin * costFactor(multiplier)
+
+    fun moodCostPerMin(activity: ActivityType, multiplier: Int): Double =
+        activity.baseMoodCostPerMin * costFactor(multiplier)
+}
 
 enum class ExpeditionLocation(
     val id: String,
@@ -23,8 +73,23 @@ data class ActiveExpedition(
     val locationId: String,
     val startedAtMs: Long,
     val durationMs: Long,
+    val activityId: String? = null,
+    val multiplier: Int = 1,
+    val earnedBroth: Int = 0,
+    val brothRemainder: Double = 0.0,
+    val heatRemainder: Double = 0.0,
+    val moodRemainder: Double = 0.0,
 ) {
     val endsAtMs: Long get() = startedAtMs + durationMs
+
+    val isActivity: Boolean get() = activityId != null
+
+    val isEndless: Boolean get() = activity()?.isEndless == true
+
+    fun activity(): ActivityType? =
+        activityId?.let { id -> ActivityType.entries.firstOrNull { it.id == id } }
+
+    fun displayTitle(): String = activity()?.title ?: location().title
 
     fun location(): ExpeditionLocation =
         ExpeditionLocation.entries.firstOrNull { it.id == locationId } ?: ExpeditionLocation.STOVE_EDGE

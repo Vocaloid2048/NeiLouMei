@@ -1,6 +1,8 @@
 package com.voc2048.neiloumei.core
 
 import com.voc2048.neiloumei.core.economy.GiftRules
+import com.voc2048.neiloumei.core.expedition.ActivityRules
+import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.model.PetState
@@ -10,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GiftAndExpeditionTest {
@@ -91,5 +94,53 @@ class GiftAndExpeditionTest {
         assertTrue(machine.state.chilledThrough)
         assertTrue(machine.reviveWithBroth())
         assertFalse(machine.state.chilledThrough)
+    }
+
+    @Test
+    fun activityCurveMultiplierAndEndlessStopWork() {
+        assertEquals(1, ActivityRules.maxMultiplier(1))
+        assertEquals(2, ActivityRules.maxMultiplier(10))
+        assertEquals(3, ActivityRules.maxMultiplier(25))
+
+        val d1 = ActivityRules.costFactor(2) - ActivityRules.costFactor(1)
+        val d2 = ActivityRules.costFactor(3) - ActivityRules.costFactor(2)
+        assertTrue(d1 > 0.0 && d2 > 0.0 && d2 < d1)
+
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(temperature = 90.0, mood = 80, broth = 50, totalEarnedBroth = 50, lastTickMs = 0L),
+        )
+        assertTrue(machine.startActivity(ActivityType.ENDLESS, 30, multiplier = 1))
+        clock.advanceMs(5 * 60_000L)
+        machine.tick()
+        assertNull(machine.checkExpeditionCompletion())
+        assertTrue((machine.state.activeExpedition?.earnedBroth ?: 0) >= 10)
+        assertTrue(machine.state.temperature < 90.0)
+        assertTrue(machine.state.mood < 80)
+
+        val stopped = machine.recallExpeditionEarly()
+        assertNotNull(stopped)
+        assertNull(machine.state.activeExpedition)
+        assertEquals(Presence.IN_POT, machine.state.presence)
+    }
+
+    @Test
+    fun autoBuyGiftTriggersWhenMoodLow() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(
+                mood = 30,
+                broth = 100,
+                totalEarnedBroth = 100,
+                autoBuyGiftEnabled = true,
+                lastTickMs = 0L,
+            ),
+        )
+        clock.advanceMs(1_000L)
+        machine.tick()
+        assertTrue(machine.state.mood > 30)
+        assertTrue(machine.state.broth < 100)
     }
 }
