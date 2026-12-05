@@ -81,8 +81,9 @@ internal fun PetWindowHost(
         val eggTopY = win.y + (win.height * 0.24f).roundToInt()
         val targetX = win.x + (win.width - menuW) / 2
         val targetY = (eggTopY - menuH - fixedGap).coerceAtLeast(4)
+        menuWindowState.size = DpSize(menuW.dp, menuH.dp)
         menuWindowState.position = WindowPosition.Absolute(targetX.dp, targetY.dp)
-        menuWindow?.setBounds(targetX, targetY, menuW, menuH)
+        menuWindow?.setLocation(targetX, targetY)
     }
 
     LaunchedEffect(petScale) {
