@@ -98,21 +98,21 @@ fun PetRoot(
             }
         }
 
-        // 2. 鍋底安全區內（bottom >= 35dp，避免被 Windows potShape 裁切）：僅顯示剩餘計數（無進度條）
+        // 2. 鍋底安全區內（bottom >= 34dp，避免被 Windows potShape 裁切）：僅顯示剩餘計數（無進度條，字體放大 1.6x）
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 35.dp)
-                .clip(RoundedCornerShape(7.dp))
+                .padding(bottom = 34.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .background(Color(0x661E1B1A))
-                .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(7.dp))
-                .padding(horizontal = 10.dp, vertical = 2.dp),
+                .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
             Text(
                 text = "互動 ${state.inputCounter} 次",
                 color = Color(0xFFFFFFFF),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
             )
         }
     }
