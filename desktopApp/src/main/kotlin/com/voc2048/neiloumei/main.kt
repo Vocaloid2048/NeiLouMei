@@ -12,9 +12,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
 import com.voc2048.neiloumei.platform.SystemClock
+import com.voc2048.neiloumei.save.AppDataPaths
+import com.voc2048.neiloumei.save.SqliteSaveRepository
 import com.voc2048.neiloumei.tray.PetTray
 import com.voc2048.neiloumei.ui.RenameDialog
 import com.voc2048.neiloumei.window.HOST_HEIGHT_DP
@@ -29,13 +32,29 @@ fun main() {
     System.setProperty("apple.awt.UIElement", "true")
 
     application {
-        val stateMachine = remember { PetStateMachine(SystemClock) }
+        val saveRepo = remember { SqliteSaveRepository(AppDataPaths.defaultDbFile()) }
+        val stateMachine = remember {
+            val loaded = saveRepo.load()
+            PetStateMachine(SystemClock, loaded?.toPetState()).also {
+                if (loaded != null) {
+                    it.tick(isOffline = true)
+                }
+            }
+        }
         var petState by remember { mutableStateOf(stateMachine.state) }
         var userVisible by remember { mutableStateOf(true) }
         var hiddenByFullscreen by remember { mutableStateOf(false) }
         var showRenameDialog by remember { mutableStateOf(false) }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
+
+        val persistNow = {
+            saveRepo.save(SaveSnapshot.fromPetState(stateMachine.state, SystemClock.nowMs()))
+        }
+        val exitWithSave = {
+            persistNow()
+            exitApplication()
+        }
 
         val windowState = rememberWindowState(
             size = DpSize(HOST_WIDTH_DP.dp, HOST_HEIGHT_DP.dp),
@@ -50,6 +69,9 @@ fun main() {
                     idleSeconds = DesktopSystemProbe.getIdleSeconds()
                     hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
                 }
+                if (probeTicks % 67 == 0) {
+                    persistNow()
+                }
                 probeTicks++
                 delay(150)
             }
@@ -58,11 +80,13 @@ fun main() {
         val doStoke = {
             if (stateMachine.stoke()) {
                 petState = stateMachine.state
+                persistNow()
             }
         }
         val doUseCharcoal = {
             if (stateMachine.useCharcoal()) {
                 petState = stateMachine.state
+                persistNow()
             }
         }
 
@@ -81,7 +105,7 @@ fun main() {
             onStoke = doStoke,
             onUseCharcoal = doUseCharcoal,
             onRename = { showRenameDialog = true },
-            onExit = ::exitApplication,
+            onExit = exitWithSave,
         )
 
         PetWindowHost(
@@ -92,7 +116,7 @@ fun main() {
             onPoke = { petState = stateMachine.poke() },
             onDragStart = { petState = stateMachine.startDrag() },
             onDragEnd = { petState = stateMachine.endDrag() },
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = exitWithSave,
         ) { showHoverMenu ->
             App(
                 state = petState,
@@ -109,6 +133,7 @@ fun main() {
                 currentName = petState.petName,
                 onConfirm = { newName ->
                     petState = stateMachine.rename(newName)
+                    persistNow()
                     showRenameDialog = false
                 },
                 onDismiss = { showRenameDialog = false },
