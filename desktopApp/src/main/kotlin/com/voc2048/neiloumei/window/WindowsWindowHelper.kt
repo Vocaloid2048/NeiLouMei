@@ -1,32 +1,43 @@
 package com.voc2048.neiloumei.window
 
+import com.sun.jna.Function
+import com.sun.jna.Native
+import com.sun.jna.Pointer
+import com.sun.jna.platform.win32.COM.COMUtils
+import com.sun.jna.platform.win32.Guid.CLSID
+import com.sun.jna.platform.win32.Guid.GUID
+import com.sun.jna.platform.win32.Ole32
+import com.sun.jna.platform.win32.WTypes
+import com.sun.jna.platform.win32.WinDef.HWND
+import com.sun.jna.ptr.PointerByReference
 import java.awt.Window
 import java.awt.geom.Area
 import java.awt.geom.RoundRectangle2D
 
 /**
- * Windows: 設定視窗形狀區域，使蛋、鍋與（展開時的）懸浮選單以外的透明區域穿透點擊。
- * Windows: sets AWT window shape to bottom pet + top hover menu bounds for click-through.
+ * Windows 視窗輔助：透過 ITaskbarList.DeleteTab 隱藏工作列圖示（同時保留在 Alt+Tab 中），
+ * 並設定蛋與鍋體的點擊穿透形狀區域。
+ * Windows helper: hides taskbar button via ITaskbarList (keeping Alt+Tab) and sets hit shape.
  */
-internal fun applyWindowsPetHitShape(window: Window, includeMenu: Boolean = false) {
+internal fun applyWindowsPetHitShape(window: Window, sizeDp: Double = 280.0) {
     if (!DesktopOs.isWindows) return
-    val w = window.width.toDouble().takeIf { it > 0 } ?: HOST_WIDTH_DP.toDouble()
-    val h = window.height.toDouble().takeIf { it > 0 } ?: HOST_HEIGHT_DP.toDouble()
-    val petOx = (w - 280.0) / 2.0
-    val petOy = h - 280.0
-    val unit = 280.0 / 32.0
+    val w = window.width.toDouble().takeIf { it > 0 } ?: sizeDp
+    val h = window.height.toDouble().takeIf { it > 0 } ?: sizeDp
+    val unit = minOf(w, h) / 32.0
+    val ox = (w - 32.0 * unit) / 2.0
+    val oy = (h - 32.0 * unit) / 2.0
 
     val eggShape = RoundRectangle2D.Double(
-        petOx + 10.5 * unit,
-        petOy + 5.5 * unit,
+        ox + 10.5 * unit,
+        oy + 5.5 * unit,
         11.0 * unit,
         13.0 * unit,
         4.0 * unit,
         4.0 * unit,
     )
     val potShape = RoundRectangle2D.Double(
-        petOx + 3.5 * unit,
-        petOy + 14.0 * unit,
+        ox + 3.5 * unit,
+        oy + 14.0 * unit,
         25.0 * unit,
         14.5 * unit,
         4.0 * unit,
@@ -34,16 +45,39 @@ internal fun applyWindowsPetHitShape(window: Window, includeMenu: Boolean = fals
     )
 
     val hitArea = Area(eggShape).apply { add(Area(potShape)) }
-    if (includeMenu) {
-        val menuShape = RoundRectangle2D.Double(
-            4.0,
-            2.0,
-            w - 8.0,
-            168.0,
-            12.0,
-            12.0,
-        )
-        hitArea.add(Area(menuShape))
-    }
     runCatching { window.shape = hitArea }
+}
+
+/**
+ * 透過 Win32 ITaskbarList::DeleteTab 移除工作列按鈕，但保留 Alt+Tab 切換與視窗擷取能力。
+ * Removes the Windows taskbar button via COM ITaskbarList::DeleteTab while keeping Alt+Tab visibility.
+ */
+internal fun hideWindowsTaskbarKeepAltTab(window: Window) {
+    if (!DesktopOs.isWindows) return
+    runCatching {
+        val hwndPtr = Native.getWindowPointer(window) ?: return
+        val hwnd = HWND(hwndPtr)
+        Ole32.INSTANCE.CoInitializeEx(Pointer.NULL, Ole32.COINIT_APARTMENTTHREADED)
+        val clsidTaskbarList = CLSID("56FDF344-FD6D-11d0-958A-006097C9A090")
+        val iidTaskbarList = GUID("56FDF342-FD6D-11d0-958A-006097C9A090")
+        val ppv = PointerByReference()
+        val hr = Ole32.INSTANCE.CoCreateInstance(
+            clsidTaskbarList,
+            null,
+            WTypes.CLSCTX_INPROC_SERVER,
+            iidTaskbarList,
+            ppv,
+        )
+        if (!COMUtils.SUCCEEDED(hr)) return
+        val taskbarPtr = ppv.value ?: return
+        val vtable = taskbarPtr.getPointer(0)
+        val ptrSize = Native.POINTER_SIZE.toLong()
+        // ITaskbarList vtable: 0=QI, 1=AddRef, 2=Release, 3=HrInit, 4=AddTab, 5=DeleteTab
+        val hrInit = Function.getFunction(vtable.getPointer(3L * ptrSize), Function.ALT_CONVENTION)
+        val deleteTab = Function.getFunction(vtable.getPointer(5L * ptrSize), Function.ALT_CONVENTION)
+        val release = Function.getFunction(vtable.getPointer(2L * ptrSize), Function.ALT_CONVENTION)
+        hrInit.invokeInt(arrayOf(taskbarPtr))
+        deleteTab.invokeInt(arrayOf(taskbarPtr, hwnd))
+        release.invokeInt(arrayOf(taskbarPtr))
+    }
 }
