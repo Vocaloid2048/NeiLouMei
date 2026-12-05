@@ -15,6 +15,8 @@ import java.nio.charset.StandardCharsets
 import java.util.UUID
 import kotlin.math.roundToInt
 
+internal const val DEFAULT_DISCORD_APP_ID = "1568217404968931328"
+
 /**
  * 輕量級 Discord Rich Presence (IPC) 客戶端：無需外部原生函式庫，
  * 透過 Windows Named Pipe 或 macOS/Linux Unix Domain Socket 傳送等級、活動、心情與熱度。
@@ -27,14 +29,14 @@ internal class DiscordIpcClient {
     private var connectedClientId: String? = null
     private val startEpochSec: Long = System.currentTimeMillis() / 1000L
 
-    fun updatePresence(clientId: String, state: PetState) {
-        val trimmedId = clientId.trim()
-        if (trimmedId.isEmpty()) {
-            disconnect()
-            return
-        }
+    var statusText: String = "未連線"
+        private set
 
-        if (!ensureConnected(trimmedId)) return
+    fun updatePresence(clientId: String, state: PetState): Boolean {
+        val trimmedId = clientId.trim().ifEmpty { DEFAULT_DISCORD_APP_ID }
+        if (!ensureConnected(trimmedId)) {
+            return false
+        }
 
         val activityLabel = when (state.presence) {
             Presence.EXPEDITION -> "出遊探索中"
@@ -58,35 +60,51 @@ internal class DiscordIpcClient {
         """.trimIndent()
 
         if (!sendFrame(op = 1, json = payload)) {
-            disconnect()
+            disconnect("傳送失敗，已中斷")
+            return false
         }
+        val reply = readFrameString()
+        if (reply != null && reply.contains("\"evt\":\"ERROR\"")) {
+            disconnect("Discord 回傳錯誤（請確認 Application ID）")
+            return false
+        }
+        statusText = "已連線 Discord"
+        return true
     }
 
-    fun disconnect() {
+    fun disconnect(reason: String = "已停用") {
         runCatching { pipe?.close() }
         runCatching { unixChannel?.close() }
         pipe = null
         unixChannel = null
         connectedClientId = null
+        statusText = reason
     }
 
     private fun ensureConnected(clientId: String): Boolean {
         if ((pipe != null || unixChannel != null) && connectedClientId == clientId) {
             return true
         }
-        disconnect()
+        disconnect("連線中...")
 
         val opened = if (DesktopOs.isWindows) openWindowsPipe() else openUnixSocket()
-        if (!opened) return false
+        if (!opened) {
+            statusText = "未偵測到本機 Discord 桌面端"
+            return false
+        }
 
         val handshake = """{"v":1,"client_id":"${escapeJson(clientId)}"}"""
         if (!sendFrame(op = 0, json = handshake)) {
-            disconnect()
+            disconnect("Handshake 傳送失敗")
             return false
         }
-        // 讀取 handshake 回應，避免緩衝區阻塞
-        readFrameDiscard()
+        val reply = readFrameString()
+        if (reply == null || reply.contains("\"evt\":\"ERROR\"")) {
+            disconnect("Handshake 被拒（請確認 Application ID）")
+            return false
+        }
         connectedClientId = clientId
+        statusText = "已連線 Discord"
         return true
     }
 
@@ -149,8 +167,8 @@ internal class DiscordIpcClient {
         }.getOrDefault(false)
     }
 
-    private fun readFrameDiscard() {
-        runCatching {
+    private fun readFrameString(): String? {
+        return runCatching {
             val header = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
             val p = pipe
             val ch = unixChannel
@@ -160,18 +178,21 @@ internal class DiscordIpcClient {
                 header.put(hdrBytes).flip()
                 header.int // op
                 val len = header.int.coerceIn(0, 65536)
-                if (len > 0) p.readFully(ByteArray(len))
+                val body = ByteArray(len)
+                if (len > 0) p.readFully(body)
+                String(body, StandardCharsets.UTF_8)
             } else if (ch != null) {
                 while (header.hasRemaining()) ch.read(header)
                 header.flip()
                 header.int // op
                 val len = header.int.coerceIn(0, 65536)
-                if (len > 0) {
-                    val body = ByteBuffer.allocate(len)
-                    while (body.hasRemaining()) ch.read(body)
-                }
+                val body = ByteBuffer.allocate(len)
+                while (body.hasRemaining()) ch.read(body)
+                String(body.array(), StandardCharsets.UTF_8)
+            } else {
+                null
             }
-        }
+        }.getOrNull()
     }
 
     private fun escapeJson(value: String): String {
