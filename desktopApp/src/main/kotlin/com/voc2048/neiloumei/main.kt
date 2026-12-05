@@ -19,6 +19,7 @@ import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
 import com.voc2048.neiloumei.platform.DEFAULT_DISCORD_APP_ID
+import com.voc2048.neiloumei.platform.DesktopInputEdgeCounter
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
 import com.voc2048.neiloumei.platform.DiscordIpcClient
 import com.voc2048.neiloumei.platform.SystemClock
@@ -45,6 +46,7 @@ fun main() {
     application {
         val saveRepo = remember { SqliteSaveRepository(AppDataPaths.defaultDbFile()) }
         val discordClient = remember { DiscordIpcClient() }
+        val inputCounter = remember { DesktopInputEdgeCounter() }
         var offlineSummary by remember { mutableStateOf<OfflineSummary?>(null) }
         val stateMachine = remember {
             val loaded = saveRepo.load()
@@ -61,7 +63,6 @@ fun main() {
         var hiddenByFullscreen by remember { mutableStateOf(false) }
         var activePopupCategory by remember { mutableStateOf<MenuCategory?>(null) }
         var showRenameDialog by remember { mutableStateOf(false) }
-        var lastGiftMessage by remember { mutableStateOf<String?>(null) }
         var discordEnabled by remember { mutableStateOf(true) }
         var discordStatus by remember { mutableStateOf(discordClient.statusText) }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
@@ -97,6 +98,18 @@ fun main() {
             }
         }
 
+        // 30ms 誠實按鍵／滑鼠邊緣計數：按下瞬間更新、長按只算一次、滾輪不算
+        LaunchedEffect(Unit) {
+            while (isActive) {
+                val presses = inputCounter.pollNewPresses()
+                if (presses > 0) {
+                    stateMachine.recordInputActivity(presses)
+                    petState = stateMachine.state
+                }
+                delay(30)
+            }
+        }
+
         LaunchedEffect(Unit) {
             var probeTicks = 0
             var lastPresenceCheckMs = SystemClock.nowMs()
@@ -112,10 +125,6 @@ fun main() {
                     lastPresenceCheckMs = nowMs
                     idleSeconds = DesktopSystemProbe.getIdleSeconds()
                     stateMachine.recordPresenceTick(idleSeconds, elapsedPresenceMs)
-                    // 僅依 OS 閒置時間（< 5 秒代表電腦前活躍中）計數互動次數，不監聽鍵鼠事件
-                    if (idleSeconds < 5.0) {
-                        stateMachine.recordInputActivity(3)
-                    }
                     petState = stateMachine.state
                     hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
                 }
@@ -176,7 +185,6 @@ fun main() {
             onHoverChanged = { hovered -> petState = stateMachine.onHoverChanged(hovered) },
             onPoke = {
                 stateMachine.poke()
-                stateMachine.recordInputActivity(1)
                 petState = stateMachine.state
             },
             onDragStart = { petState = stateMachine.startDrag() },
@@ -191,7 +199,16 @@ fun main() {
                 )
             },
         ) {
-            App(state = petState, nowMs = nowMs)
+            App(
+                state = petState,
+                nowMs = nowMs,
+                onOpenGift = {
+                    if (stateMachine.openGift(seed = (nowMs % 1000).toInt()) != null) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+            )
         }
 
         activePopupCategory?.let { category ->
@@ -202,7 +219,6 @@ fun main() {
                 petScale = petScale,
                 discordEnabled = discordEnabled,
                 discordStatus = discordStatus,
-                lastGiftMessage = lastGiftMessage,
                 onToggleAutoFeed = { enabled ->
                     petState = stateMachine.setAutoHeatEnabled(enabled)
                     persistNow()
@@ -222,14 +238,6 @@ fun main() {
                 },
                 onUseItem = { itemId, qty ->
                     if (stateMachine.useItem(itemId, qty) > 0) {
-                        petState = stateMachine.state
-                        persistNow()
-                    }
-                },
-                onOpenGift = {
-                    val reward = stateMachine.openGift(seed = (nowMs % 1000).toInt())
-                    if (reward != null) {
-                        lastGiftMessage = reward.label
                         petState = stateMachine.state
                         persistNow()
                     }
