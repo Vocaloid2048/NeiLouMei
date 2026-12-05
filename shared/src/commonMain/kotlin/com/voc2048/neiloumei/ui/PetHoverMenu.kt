@@ -34,8 +34,8 @@ import com.voc2048.neiloumei.core.state.TemperatureRules
 import kotlin.math.roundToInt
 
 /**
- * 懸浮狀態面板：顯示 Lv 文字、經驗／熱度／心情斜紋進度條與「投餵／活動／設定」彈窗入口。
- * Floating status panel showing level text, striped XP/heat/mood bars, and popup triggers.
+ * 懸浮狀態面板：暖茶色調、高對比斜紋進度條與「投餵／活動／設定」分組按鈕。
+ * Floating status panel with warm tea palette, high-contrast striped bars, and category buttons.
  */
 @Composable
 fun PetHoverMenu(
@@ -53,36 +53,55 @@ fun PetHoverMenu(
         val levelInfo = state.levelProgress
         val maxTemp = TemperatureRules.maxTemperature(state.cracks, state.chilledThrough)
         val tempColor = when (state.temperatureTier) {
-            TemperatureTier.BOILING -> Color(0xFFD97724)
-            TemperatureTier.COOLING -> Color(0xFF4B9CD3)
-            TemperatureTier.CHILLED -> Color(0xFF7D8590)
+            TemperatureTier.BOILING -> Color(0xFFD97925)
+            TemperatureTier.COOLING -> Color(0xFF5B9BD5)
+            TemperatureTier.CHILLED -> Color(0xFF8A9099)
         }
 
         Column(
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xF5FAF6F0))
-                .border(1.5.dp, Color(0xFF8C5A3C), RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFAFFFDF9))
+                .border(1.5.dp, Color(0xFFD4BEA7), RoundedCornerShape(12.dp))
+                .padding(horizontal = 11.dp, vertical = 9.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Lv ${levelInfo.level}  ${state.petName}",
-                    color = Color(0xFF2B2725),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Lv ${levelInfo.level}",
+                        color = Color(0xFF7A3E15),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFFF3E4D2))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                    Text(
+                        text = state.petName,
+                        color = Color(0xFF2B2118),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Text(
                     text = "滷汁 ${state.broth}",
-                    color = Color(0xFF9E531A),
+                    color = Color(0xFF9E4F16),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xFFF7EDE1))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
                 )
             }
 
@@ -90,7 +109,7 @@ fun PetHoverMenu(
                 label = "經驗",
                 value = levelInfo.currentInLevel,
                 max = levelInfo.requiredForNext,
-                barColor = Color(0xFF4A90E2),
+                barColor = Color(0xFF4D8FD6),
             )
 
             StripedProgressRow(
@@ -104,12 +123,12 @@ fun PetHoverMenu(
                 label = "心情",
                 value = state.mood,
                 max = 100,
-                barColor = Color(0xFF74B743),
+                barColor = Color(0xFF69AE49),
             )
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 MenuCategory.entries.forEach { category ->
                     CategoryButton(
@@ -131,16 +150,16 @@ private fun StripedProgressRow(
     barColor: Color,
 ) {
     val ratio = if (max > 0) (value.toFloat() / max.toFloat()).coerceIn(0f, 1f) else 0f
-    val stripeColor = Color(0x33FFFFFF)
+    val stripeColor = Color(0x2EFFFFFF)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Text(
             text = label,
-            color = Color(0xFF3A3532),
+            color = Color(0xFF4A382B),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.width(34.dp),
@@ -149,9 +168,10 @@ private fun StripedProgressRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
-                .height(17.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color(0xFFE5DED4)),
+                .height(18.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color(0xFFEDE4D8))
+                .border(0.75.dp, Color(0xFFD9CBB9), RoundedCornerShape(5.dp)),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val fillW = size.width * ratio
@@ -160,7 +180,6 @@ private fun StripedProgressRow(
                         color = barColor,
                         size = Size(fillW, size.height),
                     )
-                    // 斜紋進度條紋理
                     var sx = -size.height
                     while (sx < fillW) {
                         drawLine(
@@ -175,7 +194,7 @@ private fun StripedProgressRow(
             }
             Text(
                 text = "$value / $max",
-                color = if (ratio > 0.45f) Color(0xFFFFFFFF) else Color(0xFF2B2725),
+                color = if (ratio > 0.52f) Color(0xFFFFFFFF) else Color(0xFF2B2118),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -192,14 +211,15 @@ private fun CategoryButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(Color(0xFF5A534F))
+            .clip(RoundedCornerShape(7.dp))
+            .background(Color(0xFFF1E6D8))
+            .border(1.dp, Color(0xFFD3BCA4), RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 5.dp),
     ) {
         Text(
             text = label,
-            color = Color(0xFFFFFBF5),
+            color = Color(0xFF473222),
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
