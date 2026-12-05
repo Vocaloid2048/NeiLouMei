@@ -62,10 +62,10 @@ fun PetHoverMenu(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(32.dp))
                 .background(Color(0xFAFFFDF9))
-                .border(1.5.dp, Color(0xFFD4BEA7), RoundedCornerShape(12.dp))
-                .padding(horizontal = 11.dp, vertical = 9.dp),
+                .border(1.5.dp, Color(0xFFD4BEA7), RoundedCornerShape(32.dp))
+                .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

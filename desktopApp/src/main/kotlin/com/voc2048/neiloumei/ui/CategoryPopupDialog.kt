@@ -81,7 +81,6 @@ internal fun CategoryPopupDialog(
     state: PetState,
     petScale: Float,
     discordEnabled: Boolean,
-    discordClientId: String,
     discordStatus: String,
     onStoke: () -> Unit,
     onUseCharcoal: () -> Unit,
@@ -91,7 +90,6 @@ internal fun CategoryPopupDialog(
     onToggleAutoHeat: (Boolean) -> Unit,
     onChangePetScale: (Float) -> Unit,
     onToggleDiscord: (Boolean) -> Unit,
-    onUpdateDiscordClientId: (String) -> Unit,
     onRename: (String) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
@@ -230,7 +228,6 @@ internal fun CategoryPopupDialog(
                                         renameDraft = renameDraft,
                                         petScale = petScale,
                                         discordEnabled = discordEnabled,
-                                        discordClientId = discordClientId,
                                         discordStatus = discordStatus,
                                         onDraftChange = { if (it.length <= 16) renameDraft = it },
                                         onRename = { onRename(renameDraft) },
@@ -238,7 +235,6 @@ internal fun CategoryPopupDialog(
                                         onToggleAutoHeat = onToggleAutoHeat,
                                         onChangePetScale = onChangePetScale,
                                         onToggleDiscord = onToggleDiscord,
-                                        onUpdateDiscordClientId = onUpdateDiscordClientId,
                                         onHide = {
                                             onHide()
                                             onDismiss()
@@ -491,7 +487,6 @@ private fun ColumnScope.SettingsPanel(
     renameDraft: String,
     petScale: Float,
     discordEnabled: Boolean,
-    discordClientId: String,
     discordStatus: String,
     onDraftChange: (String) -> Unit,
     onRename: () -> Unit,
@@ -499,7 +494,6 @@ private fun ColumnScope.SettingsPanel(
     onToggleAutoHeat: (Boolean) -> Unit,
     onChangePetScale: (Float) -> Unit,
     onToggleDiscord: (Boolean) -> Unit,
-    onUpdateDiscordClientId: (String) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
 ) {
@@ -651,33 +645,21 @@ private fun ColumnScope.SettingsPanel(
         }
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFFFFFDF9))
             .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Discord 遊戲狀態 (Rich Presence)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-                Text("狀態：$discordStatus", fontSize = 12.sp, color = Color(0xFF9E531A), fontWeight = FontWeight.Medium)
-            }
-            Switch(checked = discordEnabled, onCheckedChange = onToggleDiscord)
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Discord 遊戲狀態 (Rich Presence)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            Text("狀態：$discordStatus（展示等級、活動、心情與熱度）", fontSize = 12.sp, color = Color(0xFF9E531A), fontWeight = FontWeight.Medium)
         }
-        OutlinedTextField(
-            value = discordClientId,
-            onValueChange = onUpdateDiscordClientId,
-            singleLine = true,
-            label = { Text("Discord Application ID") },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Switch(checked = discordEnabled, onCheckedChange = onToggleDiscord)
     }
 
     Spacer(modifier = Modifier.weight(1f))

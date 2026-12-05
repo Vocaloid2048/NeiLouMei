@@ -60,7 +60,6 @@ fun main() {
         var activePopupCategory by remember { mutableStateOf<MenuCategory?>(null) }
         var showRenameDialog by remember { mutableStateOf(false) }
         var discordEnabled by remember { mutableStateOf(true) }
-        var discordClientId by remember { mutableStateOf(DEFAULT_DISCORD_APP_ID) }
         var discordStatus by remember { mutableStateOf(discordClient.statusText) }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
@@ -83,10 +82,10 @@ fun main() {
             position = WindowPosition(Alignment.BottomEnd),
         )
 
-        LaunchedEffect(discordEnabled, discordClientId) {
+        LaunchedEffect(discordEnabled) {
             if (discordEnabled) {
                 withContext(Dispatchers.IO) {
-                    discordClient.updatePresence(discordClientId, petState)
+                    discordClient.updatePresence(DEFAULT_DISCORD_APP_ID, petState)
                 }
                 discordStatus = discordClient.statusText
             } else {
@@ -111,7 +110,7 @@ fun main() {
                 }
                 if (probeTicks % 33 == 0 && discordEnabled) {
                     withContext(Dispatchers.IO) {
-                        discordClient.updatePresence(discordClientId, petState)
+                        discordClient.updatePresence(DEFAULT_DISCORD_APP_ID, petState)
                     }
                     discordStatus = discordClient.statusText
                 }
@@ -197,7 +196,6 @@ fun main() {
                 state = petState,
                 petScale = petScale,
                 discordEnabled = discordEnabled,
-                discordClientId = discordClientId,
                 discordStatus = discordStatus,
                 onStoke = doStoke,
                 onUseCharcoal = doUseCharcoal,
@@ -215,7 +213,6 @@ fun main() {
                 },
                 onChangePetScale = { newScale -> petScale = newScale.coerceIn(0.5f, 3.0f) },
                 onToggleDiscord = { enabled -> discordEnabled = enabled },
-                onUpdateDiscordClientId = { discordClientId = it },
                 onRename = doRename,
                 onHide = { userVisible = false },
                 onExit = exitWithSave,
