@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingWindow
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowDecoration
@@ -39,6 +40,7 @@ internal fun PetWindowHost(
     onWindowReady: (Window) -> Unit,
     onHoverChanged: (Boolean) -> Unit,
     onPoke: () -> Unit,
+    onContextMenu: (localX: Int, localY: Int) -> Unit,
     onDragStart: () -> Unit,
     onDragEnd: () -> Unit,
     onCloseRequest: () -> Unit,
@@ -112,6 +114,14 @@ internal fun PetWindowHost(
                 .pointerInput(window) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        if (currentEvent.buttons.isSecondaryPressed) {
+                            down.consume()
+                            onContextMenu(
+                                down.position.x.toInt(),
+                                down.position.y.toInt(),
+                            )
+                            return@awaitEachGesture
+                        }
                         val startMouse = MouseInfo.getPointerInfo()?.location ?: return@awaitEachGesture
                         val startWinX = window.x
                         val startWinY = window.y

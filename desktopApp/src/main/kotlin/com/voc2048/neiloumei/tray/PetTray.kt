@@ -20,11 +20,15 @@ import kotlin.math.roundToInt
 internal fun ApplicationScope.PetTray(
     petName: String,
     temperature: Double,
+    broth: Int,
+    charcoalCount: Int,
     idleSeconds: Double,
     userVisible: Boolean,
     onToggleVisible: () -> Unit,
     onResetPosition: () -> Unit,
     onStoke: () -> Unit,
+    onUseCharcoal: () -> Unit,
+    onRename: () -> Unit,
     onExit: () -> Unit,
 ) {
     val trayIcon = remember { BitmapPainter(createPlaceholderTrayIcon()) }
@@ -34,7 +38,7 @@ internal fun ApplicationScope.PetTray(
         tooltip = "你滷味 / $petName",
         menu = {
             Item(
-                text = "$petName · 溫度 ${temperature.roundToInt()}° · 閒置 ${idleSeconds.roundToInt()}s",
+                text = "$petName · ${temperature.roundToInt()}° · 滷汁 $broth · 閒置 ${idleSeconds.roundToInt()}s",
                 enabled = false,
                 onClick = {},
             )
@@ -43,6 +47,16 @@ internal fun ApplicationScope.PetTray(
                 text = "添柴 (+12° / 8 滷汁)",
                 onClick = onStoke,
             )
+            Item(
+                text = "使用炭 (+30° / 剩 $charcoalCount)",
+                enabled = charcoalCount > 0,
+                onClick = onUseCharcoal,
+            )
+            Item(
+                text = "改名",
+                onClick = onRename,
+            )
+            Separator()
             Item(
                 text = if (userVisible) "隱藏$petName" else "顯示$petName",
                 onClick = onToggleVisible,
