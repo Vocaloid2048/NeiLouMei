@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingWindow
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -25,6 +26,7 @@ import androidx.compose.ui.window.WindowDecoration
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.tray.createPetWindowIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.awt.MouseInfo
@@ -69,24 +71,30 @@ internal fun PetWindowHost(
     val menuWindowState = rememberWindowState(
         size = DpSize(menuWidthDp, menuHeightDp),
     )
+    val petIcon = remember { BitmapPainter(createPetWindowIcon(64)) }
 
-    LaunchedEffect(petScale) {
-        val petPx = (BASE_PET_SIZE_DP * petScale).roundToInt()
+    fun syncMenuPosition(win: Window) {
         val menuW = (BASE_MENU_WIDTH_DP * petScale).roundToInt()
         val menuH = (BASE_MENU_HEIGHT_DP * petScale).roundToInt()
-        windowState.size = DpSize(petPx.dp, petPx.dp)
-        menuWindowState.size = DpSize(menuW.dp, menuH.dp)
+        val gap = (8f * petScale).roundToInt()
+        // 蛋頂位於畫布 y=16/64 (25%) 處，懸浮卡片對齊於蛋頂正上方等比距離
+        val eggTopY = win.y + (win.height * 0.25f).roundToInt()
+        val targetX = win.x + (win.width - menuW) / 2
+        val targetY = (eggTopY - menuH - gap).coerceAtLeast(4)
+        menuWindowState.position = WindowPosition.Absolute(targetX.dp, targetY.dp)
+        menuWindow?.setLocation(targetX, targetY)
+    }
+
+    LaunchedEffect(petScale) {
+        windowState.size = DpSize(petSizeDp, petSizeDp)
+        menuWindowState.size = DpSize(menuWidthDp, menuHeightDp)
         petWindow?.let { win ->
-            win.setSize(petPx, petPx)
             if (DesktopOs.isWindows) {
-                applyWindowsPetHitShape(win, petPx.toDouble())
+                delay(30)
+                applyWindowsPetHitShape(win)
             }
             if (showHoverMenu) {
-                val targetX = win.x + (petPx - menuW) / 2
-                val targetY = (win.y - menuH - 4).coerceAtLeast(4)
-                menuWindowState.position = WindowPosition.Absolute(targetX.dp, targetY.dp)
-                menuWindow?.setLocation(targetX, targetY)
-                menuWindow?.setSize(menuW, menuH)
+                syncMenuPosition(win)
             }
         }
     }
@@ -96,6 +104,7 @@ internal fun PetWindowHost(
         visible = visible,
         state = windowState,
         title = PET_WINDOW_TITLE,
+        icon = petIcon,
         decoration = WindowDecoration.Undecorated(),
         transparent = true,
         alwaysOnTop = true,
@@ -108,7 +117,7 @@ internal fun PetWindowHost(
             var nsWindow: com.sun.jna.Pointer? = null
             if (DesktopOs.isWindows) {
                 hideWindowsTaskbarKeepAltTab(window)
-                applyWindowsPetHitShape(window, (BASE_PET_SIZE_DP * petScale).toDouble())
+                applyWindowsPetHitShape(window)
                 window.addComponentListener(
                     object : ComponentAdapter() {
                         override fun componentResized(e: ComponentEvent?) {
@@ -154,11 +163,10 @@ internal fun PetWindowHost(
                 if (nextShowMenu != showHoverMenu) {
                     showHoverMenu = nextShowMenu
                     if (nextShowMenu) {
-                        val targetX = window.x + (window.width - (BASE_MENU_WIDTH_DP * petScale).roundToInt()) / 2
-                        val targetY = (window.y - (BASE_MENU_HEIGHT_DP * petScale).roundToInt() - 4).coerceAtLeast(4)
-                        menuWindowState.position = WindowPosition.Absolute(targetX.dp, targetY.dp)
-                        menuWindow?.setLocation(targetX, targetY)
+                        syncMenuPosition(window)
                     }
+                } else if (showHoverMenu) {
+                    syncMenuPosition(window)
                 }
 
                 if (insidePet != lastHover) {

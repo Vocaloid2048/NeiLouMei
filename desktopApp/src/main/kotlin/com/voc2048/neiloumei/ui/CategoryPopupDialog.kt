@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,7 @@ import com.voc2048.neiloumei.core.economy.OfflineAndPresenceRules
 import com.voc2048.neiloumei.core.economy.ShopRules
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.state.TemperatureRules
+import com.voc2048.neiloumei.tray.createPetWindowIcon
 import com.voc2048.neiloumei.window.BASE_PET_SIZE_DP
 import kotlin.math.roundToInt
 
@@ -103,18 +105,25 @@ internal fun CategoryPopupDialog(
         position = WindowPosition(Alignment.Center),
     )
     val maxTemp = TemperatureRules.maxTemperature(state.cracks, state.chilledThrough).roundToInt()
+    val petIcon = remember { BitmapPainter(createPetWindowIcon(64)) }
 
     Window(
         onCloseRequest = onDismiss,
         state = windowState,
+        title = "${state.petName} · ${selectedCategory.title}",
+        icon = petIcon,
+        transparent = true,
         undecorated = true,
         resizable = true,
     ) {
+        val windowShape = RoundedCornerShape(32.dp)
         MaterialTheme(colorScheme = TeaLightColors) {
             Surface(
+                shape = windowShape,
                 modifier = Modifier
                     .fillMaxSize()
-                    .border(1.dp, Color(0xFFCBB49D)),
+                    .clip(windowShape)
+                    .border(1.5.dp, Color(0xFFCBB49D), windowShape),
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // 內嵌可拖曳頂欄（無系統標題列）
@@ -657,7 +666,7 @@ private fun ColumnScope.SettingsPanel(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text("Discord 遊戲狀態 (Rich Presence)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-            Text("狀態：$discordStatus（展示等級、活動、心情與熱度）", fontSize = 12.sp, color = Color(0xFF9E531A), fontWeight = FontWeight.Medium)
+            Text("狀態：$discordStatus", fontSize = 12.sp, color = Color(0xFF9E531A), fontWeight = FontWeight.Medium)
         }
         Switch(checked = discordEnabled, onCheckedChange = onToggleDiscord)
     }
