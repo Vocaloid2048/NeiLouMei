@@ -12,7 +12,20 @@ import com.voc2048.neiloumei.ui.PetRoot
 @Composable
 fun App(
     state: PetState = PetState(),
+    showHoverMenu: Boolean = false,
+    onStoke: () -> Unit = {},
+    onUseCharcoal: () -> Unit = {},
+    onRename: () -> Unit = {},
+    onHide: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    PetRoot(state = state, modifier = modifier)
+    PetRoot(
+        state = state,
+        showHoverMenu = showHoverMenu,
+        onStoke = onStoke,
+        onUseCharcoal = onUseCharcoal,
+        onRename = onRename,
+        onHide = onHide,
+        modifier = modifier,
+    )
 }

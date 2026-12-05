@@ -16,8 +16,9 @@ import com.voc2048.neiloumei.core.state.PetStateMachine
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
 import com.voc2048.neiloumei.platform.SystemClock
 import com.voc2048.neiloumei.tray.PetTray
-import com.voc2048.neiloumei.tray.showPetContextMenu
 import com.voc2048.neiloumei.ui.RenameDialog
+import com.voc2048.neiloumei.window.HOST_HEIGHT_DP
+import com.voc2048.neiloumei.window.HOST_WIDTH_DP
 import com.voc2048.neiloumei.window.PetWindowHost
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -37,7 +38,7 @@ fun main() {
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
 
         val windowState = rememberWindowState(
-            size = DpSize(280.dp, 280.dp),
+            size = DpSize(HOST_WIDTH_DP.dp, HOST_HEIGHT_DP.dp),
             position = WindowPosition(Alignment.BottomEnd),
         )
 
@@ -89,25 +90,18 @@ fun main() {
             onWindowReady = { petWindowRef = it },
             onHoverChanged = { hovered -> petState = stateMachine.onHoverChanged(hovered) },
             onPoke = { petState = stateMachine.poke() },
-            onContextMenu = { localX, localY ->
-                val win = petWindowRef ?: return@PetWindowHost
-                showPetContextMenu(
-                    owner = win,
-                    localX = localX,
-                    localY = localY,
-                    state = petState,
-                    onStoke = doStoke,
-                    onUseCharcoal = doUseCharcoal,
-                    onRename = { showRenameDialog = true },
-                    onHide = { userVisible = false },
-                    onExit = ::exitApplication,
-                )
-            },
             onDragStart = { petState = stateMachine.startDrag() },
             onDragEnd = { petState = stateMachine.endDrag() },
             onCloseRequest = ::exitApplication,
-        ) {
-            App(state = petState)
+        ) { showHoverMenu ->
+            App(
+                state = petState,
+                showHoverMenu = showHoverMenu,
+                onStoke = doStoke,
+                onUseCharcoal = doUseCharcoal,
+                onRename = { showRenameDialog = true },
+                onHide = { userVisible = false },
+            )
         }
 
         if (showRenameDialog) {

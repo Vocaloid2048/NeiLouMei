@@ -38,17 +38,17 @@ internal fun ApplicationScope.PetTray(
         tooltip = "你滷味 / $petName",
         menu = {
             Item(
-                text = "$petName · ${temperature.roundToInt()}° · 滷汁 $broth · 閒置 ${idleSeconds.roundToInt()}s",
+                text = "$petName · 熱度 ${temperature.roundToInt()} · 滷汁 $broth · 閒置 ${idleSeconds.roundToInt()}s",
                 enabled = false,
                 onClick = {},
             )
             Separator()
             Item(
-                text = "添柴 (+12° / 8 滷汁)",
+                text = "添柴 (+12 / 8 滷汁)",
                 onClick = onStoke,
             )
             Item(
-                text = "使用炭 (+30° / 剩 $charcoalCount)",
+                text = "使用炭 (+30 / 剩 $charcoalCount)",
                 enabled = charcoalCount > 0,
                 onClick = onUseCharcoal,
             )
