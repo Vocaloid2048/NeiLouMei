@@ -19,10 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,24 +33,17 @@ import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.state.TemperatureRules
 import kotlin.math.roundToInt
 
-private enum class MenuCategory { FEED, ACTIVITY, SETTINGS }
-
 /**
- * 懸浮狀態與操作面板：顯示 Lv 文字、經驗／熱度／心情斜紋進度條與「投餵／活動／設定」分組選單。
- * Floating status and action panel with level text, striped XP/heat/mood bars, and grouped menus.
+ * 懸浮狀態面板：顯示 Lv 文字、經驗／熱度／心情斜紋進度條與「投餵／活動／設定」彈窗入口。
+ * Floating status panel showing level text, striped XP/heat/mood bars, and popup triggers.
  */
 @Composable
 fun PetHoverMenu(
     visible: Boolean,
     state: PetState,
-    onStoke: () -> Unit,
-    onUseCharcoal: () -> Unit,
-    onRename: () -> Unit,
-    onHide: () -> Unit,
+    onOpenCategory: (MenuCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var activeCategory by remember { mutableStateOf<MenuCategory?>(null) }
-
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
@@ -118,69 +107,17 @@ fun PetHoverMenu(
                 barColor = Color(0xFF74B743),
             )
 
-            when (activeCategory) {
-                MenuCategory.FEED -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        MenuActionButton("添柴", true, onStoke, Modifier.weight(1f))
-                        MenuActionButton(
-                            "炭(${state.charcoalCount})",
-                            state.charcoalCount > 0,
-                            onUseCharcoal,
-                            Modifier.weight(1f),
-                        )
-                    }
-                }
-                MenuCategory.ACTIVITY -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        MenuActionButton("出遊 (即將推出)", false, {}, Modifier.weight(1f))
-                    }
-                }
-                MenuCategory.SETTINGS -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        MenuActionButton("改名", true, onRename, Modifier.weight(1f))
-                        MenuActionButton("隱藏", true, onHide, Modifier.weight(1f))
-                    }
-                }
-                null -> Unit
-            }
-
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                CategoryTabButton(
-                    label = "投餵",
-                    selected = activeCategory == MenuCategory.FEED,
-                    onClick = {
-                        activeCategory = if (activeCategory == MenuCategory.FEED) null else MenuCategory.FEED
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                CategoryTabButton(
-                    label = "活動",
-                    selected = activeCategory == MenuCategory.ACTIVITY,
-                    onClick = {
-                        activeCategory = if (activeCategory == MenuCategory.ACTIVITY) null else MenuCategory.ACTIVITY
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                CategoryTabButton(
-                    label = "設定",
-                    selected = activeCategory == MenuCategory.SETTINGS,
-                    onClick = {
-                        activeCategory = if (activeCategory == MenuCategory.SETTINGS) null else MenuCategory.SETTINGS
-                    },
-                    modifier = Modifier.weight(1f),
-                )
+                MenuCategory.entries.forEach { category ->
+                    CategoryButton(
+                        label = category.title,
+                        onClick = { onOpenCategory(category) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -247,9 +184,8 @@ private fun StripedProgressRow(
 }
 
 @Composable
-private fun CategoryTabButton(
+private fun CategoryButton(
     label: String,
-    selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -257,7 +193,7 @@ private fun CategoryTabButton(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (selected) Color(0xFF8C5A3C) else Color(0xFF5A534F))
+            .background(Color(0xFF5A534F))
             .clickable(onClick = onClick)
             .padding(vertical = 5.dp),
     ) {
@@ -266,31 +202,6 @@ private fun CategoryTabButton(
             color = Color(0xFFFFFBF5),
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun MenuActionButton(
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (enabled) Color(0xFF6F6660) else Color(0xFFC9C1B8))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 5.dp),
-    ) {
-        Text(
-            text = label,
-            color = if (enabled) Color(0xFFFFFBF5) else Color(0xFF7C746D),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
     }

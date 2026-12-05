@@ -3,6 +3,7 @@ package com.voc2048.neiloumei
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.voc2048.neiloumei.core.model.PetState
+import com.voc2048.neiloumei.ui.MenuCategory
 import com.voc2048.neiloumei.ui.PetRoot
 
 /**
@@ -13,19 +14,13 @@ import com.voc2048.neiloumei.ui.PetRoot
 fun App(
     state: PetState = PetState(),
     showHoverMenu: Boolean = false,
-    onStoke: () -> Unit = {},
-    onUseCharcoal: () -> Unit = {},
-    onRename: () -> Unit = {},
-    onHide: () -> Unit = {},
+    onOpenCategory: (MenuCategory) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     PetRoot(
         state = state,
         showHoverMenu = showHoverMenu,
-        onStoke = onStoke,
-        onUseCharcoal = onUseCharcoal,
-        onRename = onRename,
-        onHide = onHide,
+        onOpenCategory = onOpenCategory,
         modifier = modifier,
     )
 }

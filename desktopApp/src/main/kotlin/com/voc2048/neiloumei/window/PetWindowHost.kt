@@ -133,7 +133,7 @@ internal fun PetWindowHost(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         // 若點擊在上方懸浮選單區域，交由按鈕處理，不觸發拖曳或關閉選單
-                        if (showHoverMenu && down.position.y < 196.dp.toPx()) {
+                        if (showHoverMenu && down.position.y < 158.dp.toPx()) {
                             return@awaitEachGesture
                         }
                         val startMouse = MouseInfo.getPointerInfo()?.location ?: return@awaitEachGesture
