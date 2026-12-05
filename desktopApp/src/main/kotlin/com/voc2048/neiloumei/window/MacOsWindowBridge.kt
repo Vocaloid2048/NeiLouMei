@@ -4,6 +4,7 @@ import com.sun.jna.Callback
 import com.sun.jna.Function
 import com.sun.jna.Library
 import com.sun.jna.Native
+import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 
 /**
@@ -20,6 +21,46 @@ internal object MacOsWindowBridge {
 
     private interface AcceptsFirstMouseCallback : Callback {
         fun invoke(self: Pointer, sel: Pointer, event: Pointer?): Int
+    }
+
+    private interface DispatchWorkCallback : Callback {
+        fun invoke(context: Pointer?)
+    }
+
+    private val dispatchMainQueue: Pointer? by lazy {
+        if (!DesktopOs.isMac) null
+        else runCatching {
+            NativeLibrary.getInstance("System").getGlobalVariableAddress("_dispatch_main_q")
+        }.getOrNull()
+    }
+
+    private val dispatchAsyncF: Function? by lazy {
+        if (!DesktopOs.isMac) null
+        else runCatching { Function.getFunction("System", "dispatch_async_f") }.getOrNull()
+    }
+
+    // 保留進行中的主執行緒任務參考，避免被 GC 提前回收
+    private val pendingMainCallbacks = java.util.Collections.synchronizedSet(mutableSetOf<DispatchWorkCallback>())
+
+    private fun runOnMainThread(block: () -> Unit) {
+        val queue = dispatchMainQueue
+        val asyncF = dispatchAsyncF
+        if (queue == null || asyncF == null) {
+            block()
+            return
+        }
+        lateinit var cb: DispatchWorkCallback
+        cb = object : DispatchWorkCallback {
+            override fun invoke(context: Pointer?) {
+                try {
+                    block()
+                } finally {
+                    pendingMainCallbacks.remove(cb)
+                }
+            }
+        }
+        pendingMainCallbacks.add(cb)
+        asyncF.invokeVoid(arrayOf(queue, null, cb))
     }
 
     // 保留強引用避免 JNA Callback 被 GC 回收
@@ -67,25 +108,27 @@ internal object MacOsWindowBridge {
     fun configurePetWindow(nsWindow: Pointer) {
         val lib = objc ?: return
         val send = msgSend ?: return
-        runCatching {
-            lib.sel_registerName("setHasShadow:")?.let { sel ->
-                send.invokeVoid(arrayOf(nsWindow, sel, 0))
-            }
-            lib.sel_registerName("setHidesOnDeactivate:")?.let { sel ->
-                send.invokeVoid(arrayOf(nsWindow, sel, 0))
-            }
-            // NSFloatingWindowLevel = 3
-            lib.sel_registerName("setLevel:")?.let { sel ->
-                send.invokeVoid(arrayOf(nsWindow, sel, 3L))
-            }
-            // 讓 AWTView 在 App 處於背景（其他視窗為前景）時仍接收第一次 mouseDown 與拖曳
-            lib.sel_registerName("contentView")?.let { contentViewSel ->
-                val contentView = send.invokePointer(arrayOf(nsWindow, contentViewSel))
-                if (contentView != null) {
-                    val viewCls = lib.object_getClass(contentView)
-                    val acceptsSel = lib.sel_registerName("acceptsFirstMouse:")
-                    if (viewCls != null && acceptsSel != null) {
-                        lib.class_replaceMethod(viewCls, acceptsSel, acceptsFirstMouseCb, "c@:@")
+        runOnMainThread {
+            runCatching {
+                lib.sel_registerName("setHasShadow:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 0))
+                }
+                lib.sel_registerName("setHidesOnDeactivate:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 0))
+                }
+                // NSFloatingWindowLevel = 3
+                lib.sel_registerName("setLevel:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 3L))
+                }
+                // 讓 AWTView 在 App 處於背景（其他視窗為前景）時仍接收第一次 mouseDown 與拖曳
+                lib.sel_registerName("contentView")?.let { contentViewSel ->
+                    val contentView = send.invokePointer(arrayOf(nsWindow, contentViewSel))
+                    if (contentView != null) {
+                        val viewCls = lib.object_getClass(contentView)
+                        val acceptsSel = lib.sel_registerName("acceptsFirstMouse:")
+                        if (viewCls != null && acceptsSel != null) {
+                            lib.class_replaceMethod(viewCls, acceptsSel, acceptsFirstMouseCb, "c@:@")
+                        }
                     }
                 }
             }
@@ -95,20 +138,21 @@ internal object MacOsWindowBridge {
     fun setIgnoresMouseEvents(nsWindow: Pointer, ignore: Boolean): Boolean {
         val lib = objc ?: return false
         val send = msgSend ?: return false
-        return runCatching {
-            val setSel = lib.sel_registerName("setIgnoresMouseEvents:") ?: return false
-            send.invokeVoid(arrayOf(nsWindow, setSel, if (ignore) 1 else 0))
-            if (!ignore) {
-                // 其他視窗為前景時，強制刷新 WindowServer 命中區域而不搶奪鍵盤焦點
-                lib.sel_registerName("setLevel:")?.let { sel ->
-                    send.invokeVoid(arrayOf(nsWindow, sel, 3L))
-                }
-                lib.sel_registerName("orderFrontRegardless")?.let { sel ->
-                    send.invokeVoid(arrayOf(nsWindow, sel))
+        runOnMainThread {
+            runCatching {
+                val setSel = lib.sel_registerName("setIgnoresMouseEvents:") ?: return@runOnMainThread
+                send.invokeVoid(arrayOf(nsWindow, setSel, if (ignore) 1 else 0))
+                if (!ignore) {
+                    // 其他視窗為前景時，在 AppKit 主執行緒強制刷新 WindowServer 命中區域
+                    lib.sel_registerName("setLevel:")?.let { sel ->
+                        send.invokeVoid(arrayOf(nsWindow, sel, 3L))
+                    }
+                    lib.sel_registerName("orderFrontRegardless")?.let { sel ->
+                        send.invokeVoid(arrayOf(nsWindow, sel))
+                    }
                 }
             }
-            val getSel = lib.sel_registerName("ignoresMouseEvents") ?: return ignore
-            (send.invokeInt(arrayOf(nsWindow, getSel)) and 0xFF) != 0
-        }.getOrDefault(ignore)
+        }
+        return ignore
     }
 }
