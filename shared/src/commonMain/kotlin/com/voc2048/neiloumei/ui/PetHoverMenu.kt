@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.state.TemperatureRules
@@ -41,6 +42,7 @@ import kotlin.math.roundToInt
 fun PetHoverMenu(
     visible: Boolean,
     state: PetState,
+    nowMs: Long = 0L,
     onOpenCategory: (MenuCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -62,10 +64,10 @@ fun PetHoverMenu(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(32.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFAFFFDF9))
-                .border(1.5.dp, Color(0xFFD4BEA7), RoundedCornerShape(32.dp))
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .border(1.5.dp, Color(0xFFD4BEA7), RoundedCornerShape(12.dp))
+                .padding(horizontal = 11.dp, vertical = 9.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -125,6 +127,27 @@ fun PetHoverMenu(
                 max = 100,
                 barColor = Color(0xFF69AE49),
             )
+
+            val activeExp = state.activeExpedition
+            if (activeExp != null && nowMs > 0L) {
+                val elapsedMin = ((nowMs - activeExp.startedAtMs).coerceAtLeast(0L) / 60_000L).toInt()
+                val totalMin = (activeExp.durationMs / 60_000L).toInt().coerceAtLeast(1)
+                StripedProgressRow(
+                    label = "出遊",
+                    value = elapsedMin.coerceAtMost(totalMin),
+                    max = totalMin,
+                    barColor = Color(0xFF9E531A),
+                )
+            } else if (state.chilledThrough) {
+                val reviveMin = (state.naturalReviveProgressMs / 60_000L).toInt()
+                val totalReviveMin = (ExpeditionRules.NATURAL_REVIVE_DURATION_MS / 60_000L).toInt()
+                StripedProgressRow(
+                    label = "回暖",
+                    value = reviveMin.coerceAtMost(totalReviveMin),
+                    max = totalReviveMin,
+                    barColor = Color(0xFFB84A39),
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 1.dp),

@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,11 +55,13 @@ fun main() {
             }
         }
         var petState by remember { mutableStateOf(stateMachine.state) }
+        var nowMs by remember { mutableLongStateOf(SystemClock.nowMs()) }
         var petScale by remember { mutableFloatStateOf(1.0f) }
         var userVisible by remember { mutableStateOf(true) }
         var hiddenByFullscreen by remember { mutableStateOf(false) }
         var activePopupCategory by remember { mutableStateOf<MenuCategory?>(null) }
         var showRenameDialog by remember { mutableStateOf(false) }
+        var lastGiftMessage by remember { mutableStateOf<String?>(null) }
         var discordEnabled by remember { mutableStateOf(true) }
         var discordStatus by remember { mutableStateOf(discordClient.statusText) }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
@@ -98,13 +101,21 @@ fun main() {
             var probeTicks = 0
             var lastPresenceCheckMs = SystemClock.nowMs()
             while (isActive) {
+                nowMs = SystemClock.nowMs()
                 petState = stateMachine.tick()
+                stateMachine.checkExpeditionCompletion(rollFraction = ((nowMs % 100) / 100.0))?.let {
+                    petState = stateMachine.state
+                    persistNow()
+                }
                 if (probeTicks % 7 == 0) {
-                    val now = SystemClock.nowMs()
-                    val elapsedPresenceMs = (now - lastPresenceCheckMs).coerceAtLeast(0L)
-                    lastPresenceCheckMs = now
+                    val elapsedPresenceMs = (nowMs - lastPresenceCheckMs).coerceAtLeast(0L)
+                    lastPresenceCheckMs = nowMs
                     idleSeconds = DesktopSystemProbe.getIdleSeconds()
                     stateMachine.recordPresenceTick(idleSeconds, elapsedPresenceMs)
+                    // 僅依 OS 閒置時間（< 5 秒代表電腦前活躍中）計數互動次數，不監聽鍵鼠事件
+                    if (idleSeconds < 5.0) {
+                        stateMachine.recordInputActivity(3)
+                    }
                     petState = stateMachine.state
                     hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
                 }
@@ -130,18 +141,6 @@ fun main() {
         }
         val doUseCharcoal = {
             if (stateMachine.useCharcoal()) {
-                petState = stateMachine.state
-                persistNow()
-            }
-        }
-        val doBuyCharcoal = {
-            if (stateMachine.buyCharcoal()) {
-                petState = stateMachine.state
-                persistNow()
-            }
-        }
-        val doFeedSnack = {
-            if (stateMachine.feedSnack()) {
                 petState = stateMachine.state
                 persistNow()
             }
@@ -175,7 +174,11 @@ fun main() {
             windowState = windowState,
             onWindowReady = { petWindowRef = it },
             onHoverChanged = { hovered -> petState = stateMachine.onHoverChanged(hovered) },
-            onPoke = { petState = stateMachine.poke() },
+            onPoke = {
+                stateMachine.poke()
+                stateMachine.recordInputActivity(1)
+                petState = stateMachine.state
+            },
             onDragStart = { petState = stateMachine.startDrag() },
             onDragEnd = { petState = stateMachine.endDrag() },
             onCloseRequest = exitWithSave,
@@ -183,33 +186,70 @@ fun main() {
                 PetHoverMenu(
                     visible = menuVisible,
                     state = petState,
+                    nowMs = nowMs,
                     onOpenCategory = { category -> activePopupCategory = category },
                 )
             },
         ) {
-            App(state = petState)
+            App(state = petState, nowMs = nowMs)
         }
 
         activePopupCategory?.let { category ->
             CategoryPopupDialog(
                 initialCategory = category,
                 state = petState,
+                nowMs = nowMs,
                 petScale = petScale,
                 discordEnabled = discordEnabled,
                 discordStatus = discordStatus,
-                onStoke = doStoke,
-                onUseCharcoal = doUseCharcoal,
-                onBuyCharcoal = doBuyCharcoal,
-                onFeedSnack = doFeedSnack,
-                onUnlockAutoHeat = {
-                    if (stateMachine.unlockAutoHeat()) {
+                lastGiftMessage = lastGiftMessage,
+                onToggleAutoFeed = { enabled ->
+                    petState = stateMachine.setAutoHeatEnabled(enabled)
+                    persistNow()
+                },
+                onToggleAutoBuy = { enabled ->
+                    petState = stateMachine.setAutoBuyEnabled(enabled)
+                    persistNow()
+                },
+                onToggleStar = { itemId ->
+                    petState = stateMachine.toggleStarItem(itemId)
+                },
+                onBuyItem = { itemId, qty ->
+                    if (stateMachine.buyItem(itemId, qty)) {
                         petState = stateMachine.state
                         persistNow()
                     }
                 },
-                onToggleAutoHeat = { enabled ->
-                    petState = stateMachine.setAutoHeatEnabled(enabled)
+                onUseItem = { itemId, qty ->
+                    if (stateMachine.useItem(itemId, qty) > 0) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+                onOpenGift = {
+                    val reward = stateMachine.openGift(seed = (nowMs % 1000).toInt())
+                    if (reward != null) {
+                        lastGiftMessage = reward.label
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+                onStartExpedition = { loc, durationMin ->
+                    if (stateMachine.startExpedition(loc, durationMin)) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+                onRecallExpedition = {
+                    stateMachine.recallExpeditionEarly()
+                    petState = stateMachine.state
                     persistNow()
+                },
+                onReviveWithBroth = {
+                    if (stateMachine.reviveWithBroth()) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
                 },
                 onChangePetScale = { newScale -> petScale = newScale.coerceIn(0.5f, 3.0f) },
                 onToggleDiscord = { enabled -> discordEnabled = enabled },
