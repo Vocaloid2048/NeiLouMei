@@ -16,6 +16,8 @@ import com.voc2048.neiloumei.core.state.PetStateMachine
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
 import com.voc2048.neiloumei.platform.SystemClock
 import com.voc2048.neiloumei.tray.PetTray
+import com.voc2048.neiloumei.tray.showPetContextMenu
+import com.voc2048.neiloumei.ui.RenameDialog
 import com.voc2048.neiloumei.window.PetWindowHost
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -30,6 +32,7 @@ fun main() {
         var petState by remember { mutableStateOf(stateMachine.state) }
         var userVisible by remember { mutableStateOf(true) }
         var hiddenByFullscreen by remember { mutableStateOf(false) }
+        var showRenameDialog by remember { mutableStateOf(false) }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
 
@@ -51,9 +54,22 @@ fun main() {
             }
         }
 
+        val doStoke = {
+            if (stateMachine.stoke()) {
+                petState = stateMachine.state
+            }
+        }
+        val doUseCharcoal = {
+            if (stateMachine.useCharcoal()) {
+                petState = stateMachine.state
+            }
+        }
+
         PetTray(
             petName = petState.petName,
             temperature = petState.temperature,
+            broth = petState.broth,
+            charcoalCount = petState.charcoalCount,
             idleSeconds = idleSeconds,
             userVisible = userVisible,
             onToggleVisible = { userVisible = !userVisible },
@@ -61,11 +77,9 @@ fun main() {
                 userVisible = true
                 windowState.position = WindowPosition(Alignment.BottomEnd)
             },
-            onStoke = {
-                if (stateMachine.stoke()) {
-                    petState = stateMachine.state
-                }
-            },
+            onStoke = doStoke,
+            onUseCharcoal = doUseCharcoal,
+            onRename = { showRenameDialog = true },
             onExit = ::exitApplication,
         )
 
@@ -75,11 +89,36 @@ fun main() {
             onWindowReady = { petWindowRef = it },
             onHoverChanged = { hovered -> petState = stateMachine.onHoverChanged(hovered) },
             onPoke = { petState = stateMachine.poke() },
+            onContextMenu = { localX, localY ->
+                val win = petWindowRef ?: return@PetWindowHost
+                showPetContextMenu(
+                    owner = win,
+                    localX = localX,
+                    localY = localY,
+                    state = petState,
+                    onStoke = doStoke,
+                    onUseCharcoal = doUseCharcoal,
+                    onRename = { showRenameDialog = true },
+                    onHide = { userVisible = false },
+                    onExit = ::exitApplication,
+                )
+            },
             onDragStart = { petState = stateMachine.startDrag() },
             onDragEnd = { petState = stateMachine.endDrag() },
             onCloseRequest = ::exitApplication,
         ) {
             App(state = petState)
+        }
+
+        if (showRenameDialog) {
+            RenameDialog(
+                currentName = petState.petName,
+                onConfirm = { newName ->
+                    petState = stateMachine.rename(newName)
+                    showRenameDialog = false
+                },
+                onDismiss = { showRenameDialog = false },
+            )
         }
     }
 }
