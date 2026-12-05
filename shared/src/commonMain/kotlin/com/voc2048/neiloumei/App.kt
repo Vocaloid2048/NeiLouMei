@@ -12,10 +12,12 @@ import com.voc2048.neiloumei.ui.PetRoot
 @Composable
 fun App(
     state: PetState = PetState(),
+    nowMs: Long = 0L,
     modifier: Modifier = Modifier,
 ) {
     PetRoot(
         state = state,
+        nowMs = nowMs,
         modifier = modifier,
     )
 }
