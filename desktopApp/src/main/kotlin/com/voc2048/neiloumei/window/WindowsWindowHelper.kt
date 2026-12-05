@@ -39,7 +39,7 @@ internal fun applyWindowsPetHitShape(window: Window, includeMenu: Boolean = fals
             4.0,
             2.0,
             w - 8.0,
-            144.0,
+            192.0,
             12.0,
             12.0,
         )

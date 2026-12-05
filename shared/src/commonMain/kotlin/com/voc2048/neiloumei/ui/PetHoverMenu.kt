@@ -19,10 +19,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,9 +37,11 @@ import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.state.TemperatureRules
 import kotlin.math.roundToInt
 
+private enum class MenuCategory { FEED, ACTIVITY, SETTINGS }
+
 /**
- * 懸浮狀態與操作面板：含斜紋進度條、清晰大字體與按鈕操作，點擊後不閃退。
- * Floating status and action panel with striped progress bars and readable typography.
+ * 懸浮狀態與操作面板：顯示 Lv 文字、經驗／熱度／心情斜紋進度條與「投餵／活動／設定」分組選單。
+ * Floating status and action panel with level text, striped XP/heat/mood bars, and grouped menus.
  */
 @Composable
 fun PetHoverMenu(
@@ -46,12 +53,15 @@ fun PetHoverMenu(
     onHide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var activeCategory by remember { mutableStateOf<MenuCategory?>(null) }
+
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
         exit = fadeOut(),
         modifier = modifier,
     ) {
+        val levelInfo = state.levelProgress
         val maxTemp = TemperatureRules.maxTemperature(state.cracks, state.chilledThrough)
         val tempColor = when (state.temperatureTier) {
             TemperatureTier.BOILING -> Color(0xFFD97724)
@@ -74,7 +84,7 @@ fun PetHoverMenu(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = state.petName,
+                    text = "Lv ${levelInfo.level}  ${state.petName}",
                     color = Color(0xFF2B2725),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -86,6 +96,13 @@ fun PetHoverMenu(
                     fontWeight = FontWeight.Bold,
                 )
             }
+
+            StripedProgressRow(
+                label = "經驗",
+                value = levelInfo.currentInLevel,
+                max = levelInfo.requiredForNext,
+                barColor = Color(0xFF4A90E2),
+            )
 
             StripedProgressRow(
                 label = "熱度",
@@ -101,19 +118,69 @@ fun PetHoverMenu(
                 barColor = Color(0xFF74B743),
             )
 
+            when (activeCategory) {
+                MenuCategory.FEED -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        MenuActionButton("添柴", true, onStoke, Modifier.weight(1f))
+                        MenuActionButton(
+                            "炭(${state.charcoalCount})",
+                            state.charcoalCount > 0,
+                            onUseCharcoal,
+                            Modifier.weight(1f),
+                        )
+                    }
+                }
+                MenuCategory.ACTIVITY -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        MenuActionButton("出遊 (即將推出)", false, {}, Modifier.weight(1f))
+                    }
+                }
+                MenuCategory.SETTINGS -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        MenuActionButton("改名", true, onRename, Modifier.weight(1f))
+                        MenuActionButton("隱藏", true, onHide, Modifier.weight(1f))
+                    }
+                }
+                null -> Unit
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                HoverMenuChip(label = "添柴", enabled = true, onClick = onStoke, modifier = Modifier.weight(1f))
-                HoverMenuChip(
-                    label = "炭(${state.charcoalCount})",
-                    enabled = state.charcoalCount > 0,
-                    onClick = onUseCharcoal,
+                CategoryTabButton(
+                    label = "投餵",
+                    selected = activeCategory == MenuCategory.FEED,
+                    onClick = {
+                        activeCategory = if (activeCategory == MenuCategory.FEED) null else MenuCategory.FEED
+                    },
                     modifier = Modifier.weight(1f),
                 )
-                HoverMenuChip(label = "改名", enabled = true, onClick = onRename, modifier = Modifier.weight(1f))
-                HoverMenuChip(label = "隱藏", enabled = true, onClick = onHide, modifier = Modifier.weight(1f))
+                CategoryTabButton(
+                    label = "活動",
+                    selected = activeCategory == MenuCategory.ACTIVITY,
+                    onClick = {
+                        activeCategory = if (activeCategory == MenuCategory.ACTIVITY) null else MenuCategory.ACTIVITY
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                CategoryTabButton(
+                    label = "設定",
+                    selected = activeCategory == MenuCategory.SETTINGS,
+                    onClick = {
+                        activeCategory = if (activeCategory == MenuCategory.SETTINGS) null else MenuCategory.SETTINGS
+                    },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -154,7 +221,7 @@ private fun StripedProgressRow(
                 if (fillW > 0f) {
                     drawRect(
                         color = barColor,
-                        size = androidx.compose.ui.geometry.Size(fillW, size.height),
+                        size = Size(fillW, size.height),
                     )
                     // 斜紋進度條紋理
                     var sx = -size.height
@@ -180,7 +247,32 @@ private fun StripedProgressRow(
 }
 
 @Composable
-private fun HoverMenuChip(
+private fun CategoryTabButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected) Color(0xFF8C5A3C) else Color(0xFF5A534F))
+            .clickable(onClick = onClick)
+            .padding(vertical = 5.dp),
+    ) {
+        Text(
+            text = label,
+            color = Color(0xFFFFFBF5),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun MenuActionButton(
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -190,14 +282,14 @@ private fun HoverMenuChip(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (enabled) Color(0xFF5A534F) else Color(0xFFC9C1B8))
+            .background(if (enabled) Color(0xFF6F6660) else Color(0xFFC9C1B8))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 5.dp),
     ) {
         Text(
             text = label,
             color = if (enabled) Color(0xFFFFFBF5) else Color(0xFF7C746D),
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
