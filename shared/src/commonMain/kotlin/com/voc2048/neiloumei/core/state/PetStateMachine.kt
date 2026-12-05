@@ -3,6 +3,7 @@ package com.voc2048.neiloumei.core.state
 import com.voc2048.neiloumei.core.clock.Clock
 import com.voc2048.neiloumei.core.economy.OfflineAndPresenceRules
 import com.voc2048.neiloumei.core.economy.OfflineSummary
+import com.voc2048.neiloumei.core.economy.ShopRules
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
@@ -225,6 +226,30 @@ class PetStateMachine(
         state = state.copy(
             temperature = (state.temperature + TemperatureRules.CHARCOAL_TEMP_GAIN).coerceAtMost(maxTemp),
             charcoalCount = state.charcoalCount - 1,
+            lastInteractionMs = now,
+            action = PetAction.HAPPY,
+            actionUntilMs = now + STOKE_DURATION_MS,
+        )
+        return true
+    }
+
+    fun buyCharcoal(): Boolean {
+        tick()
+        if (state.broth < ShopRules.CHARCOAL_PRICE) return false
+        state = state.copy(
+            broth = state.broth - ShopRules.CHARCOAL_PRICE,
+            charcoalCount = state.charcoalCount + 1,
+        )
+        return true
+    }
+
+    fun feedSnack(): Boolean {
+        tick()
+        val now = clock.nowMs()
+        if (state.broth < ShopRules.SNACK_PRICE) return false
+        state = state.copy(
+            broth = state.broth - ShopRules.SNACK_PRICE,
+            mood = (state.mood + ShopRules.SNACK_MOOD_GAIN).coerceAtMost(100),
             lastInteractionMs = now,
             action = PetAction.HAPPY,
             actionUntilMs = now + STOKE_DURATION_MS,
