@@ -76,13 +76,13 @@ internal fun PetWindowHost(
     fun syncMenuPosition(win: Window) {
         val menuW = (BASE_MENU_WIDTH_DP * petScale).roundToInt()
         val menuH = (BASE_MENU_HEIGHT_DP * petScale).roundToInt()
-        val gap = (8f * petScale).roundToInt()
-        // 蛋頂位於畫布 y=16/64 (25%) 處，懸浮卡片對齊於蛋頂正上方等比距離
-        val eggTopY = win.y + (win.height * 0.25f).roundToInt()
+        // 固定等距（不隨縮放倍率改變），水平置中於阿茶視窗且不與蛋重疊
+        val fixedGap = 10
+        val eggTopY = win.y + (win.height * 0.24f).roundToInt()
         val targetX = win.x + (win.width - menuW) / 2
-        val targetY = (eggTopY - menuH - gap).coerceAtLeast(4)
+        val targetY = (eggTopY - menuH - fixedGap).coerceAtLeast(4)
         menuWindowState.position = WindowPosition.Absolute(targetX.dp, targetY.dp)
-        menuWindow?.setLocation(targetX, targetY)
+        menuWindow?.setBounds(targetX, targetY, menuW, menuH)
     }
 
     LaunchedEffect(petScale) {

@@ -126,12 +126,13 @@ internal fun CategoryPopupDialog(
                     .border(1.5.dp, Color(0xFFCBB49D), windowShape),
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // 內嵌可拖曳頂欄（無系統標題列）
+                    // 內嵌可拖曳頂欄（無系統標題列，32dp 圓角下左右各留 16dp 邊距）
                     WindowDraggableArea {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(Color(0xFF8C4A1C))
+                                .padding(horizontal = 16.dp)
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
