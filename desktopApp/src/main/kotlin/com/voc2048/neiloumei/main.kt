@@ -19,6 +19,8 @@ import com.voc2048.neiloumei.platform.SystemClock
 import com.voc2048.neiloumei.save.AppDataPaths
 import com.voc2048.neiloumei.save.SqliteSaveRepository
 import com.voc2048.neiloumei.tray.PetTray
+import com.voc2048.neiloumei.ui.CategoryPopupDialog
+import com.voc2048.neiloumei.ui.MenuCategory
 import com.voc2048.neiloumei.ui.RenameDialog
 import com.voc2048.neiloumei.window.HOST_HEIGHT_DP
 import com.voc2048.neiloumei.window.HOST_WIDTH_DP
@@ -44,6 +46,7 @@ fun main() {
         var petState by remember { mutableStateOf(stateMachine.state) }
         var userVisible by remember { mutableStateOf(true) }
         var hiddenByFullscreen by remember { mutableStateOf(false) }
+        var activePopupCategory by remember { mutableStateOf<MenuCategory?>(null) }
         var showRenameDialog by remember { mutableStateOf(false) }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
@@ -89,6 +92,10 @@ fun main() {
                 persistNow()
             }
         }
+        val doRename: (String) -> Unit = { newName ->
+            petState = stateMachine.rename(newName)
+            persistNow()
+        }
 
         PetTray(
             petName = petState.petName,
@@ -121,10 +128,20 @@ fun main() {
             App(
                 state = petState,
                 showHoverMenu = showHoverMenu,
+                onOpenCategory = { category -> activePopupCategory = category },
+            )
+        }
+
+        activePopupCategory?.let { category ->
+            CategoryPopupDialog(
+                initialCategory = category,
+                state = petState,
                 onStoke = doStoke,
                 onUseCharcoal = doUseCharcoal,
-                onRename = { showRenameDialog = true },
+                onRename = doRename,
                 onHide = { userVisible = false },
+                onExit = exitWithSave,
+                onDismiss = { activePopupCategory = null },
             )
         }
 
@@ -132,8 +149,7 @@ fun main() {
             RenameDialog(
                 currentName = petState.petName,
                 onConfirm = { newName ->
-                    petState = stateMachine.rename(newName)
-                    persistNow()
+                    doRename(newName)
                     showRenameDialog = false
                 },
                 onDismiss = { showRenameDialog = false },

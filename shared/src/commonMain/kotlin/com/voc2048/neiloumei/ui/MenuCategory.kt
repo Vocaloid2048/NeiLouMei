@@ -1,0 +1,11 @@
+package com.voc2048.neiloumei.ui
+
+/**
+ * 懸浮選單與功能彈窗共用的三大分類。
+ * Top-level menu categories shared between the hover panel and popup dialog.
+ */
+enum class MenuCategory(val title: String) {
+    FEED("投餵"),
+    ACTIVITY("活動"),
+    SETTINGS("設定"),
+}

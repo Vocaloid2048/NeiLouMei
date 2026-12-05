@@ -12,17 +12,14 @@ import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.render.PetLayersCanvas
 
 /**
- * 桌寵共用 UI 組裝根節點：底部固定為 280x280 鍋與蛋區域，上方預留懸浮選單空間避免裁切。
- * Shared UI root: anchors 280x280 pet canvas at bottom and reserves top space for the hover menu.
+ * 桌寵共用 UI 組裝根節點：底部固定為 280x280 鍋與蛋區域，上方承載懸浮狀態面板。
+ * Shared UI root: anchors 280x280 pet canvas at bottom and hosts the floating status panel above.
  */
 @Composable
 fun PetRoot(
     state: PetState,
     showHoverMenu: Boolean = false,
-    onStoke: () -> Unit = {},
-    onUseCharcoal: () -> Unit = {},
-    onRename: () -> Unit = {},
-    onHide: () -> Unit = {},
+    onOpenCategory: (MenuCategory) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -35,10 +32,7 @@ fun PetRoot(
         PetHoverMenu(
             visible = showHoverMenu,
             state = state,
-            onStoke = onStoke,
-            onUseCharcoal = onUseCharcoal,
-            onRename = onRename,
-            onHide = onHide,
+            onOpenCategory = onOpenCategory,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(horizontal = 6.dp, vertical = 4.dp),
