@@ -50,6 +50,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.state.TemperatureRules
@@ -80,10 +81,12 @@ internal fun CategoryPopupDialog(
     discordEnabled: Boolean,
     discordStatus: String,
     onToggleAutoFeed: (Boolean) -> Unit,
-    onToggleAutoBuy: (Boolean) -> Unit,
+    onToggleAutoBuyNecessities: (Boolean) -> Unit,
+    onToggleAutoBuyGift: (Boolean) -> Unit,
     onToggleStar: (String) -> Unit,
     onBuyItem: (String, Int) -> Unit,
     onUseItem: (String, Int) -> Unit,
+    onStartActivity: (ActivityType, Int, Int) -> Unit,
     onStartExpedition: (ExpeditionLocation, Int) -> Unit,
     onRecallExpedition: () -> Unit,
     onReviveWithBroth: () -> Unit,
@@ -221,7 +224,8 @@ internal fun CategoryPopupDialog(
                                     MenuCategory.FEED -> FeedShopPanel(
                                         state = state,
                                         onToggleAutoFeed = onToggleAutoFeed,
-                                        onToggleAutoBuy = onToggleAutoBuy,
+                                        onToggleAutoBuyNecessities = onToggleAutoBuyNecessities,
+                                        onToggleAutoBuyGift = onToggleAutoBuyGift,
                                         onToggleStar = onToggleStar,
                                         onBuyItem = onBuyItem,
                                         onUseItem = onUseItem,
@@ -230,6 +234,7 @@ internal fun CategoryPopupDialog(
                                     MenuCategory.ACTIVITY -> ActivityExpeditionPanel(
                                         state = state,
                                         nowMs = nowMs,
+                                        onStartActivity = onStartActivity,
                                         onStartExpedition = onStartExpedition,
                                         onRecallExpedition = onRecallExpedition,
                                         onReviveWithBroth = onReviveWithBroth,

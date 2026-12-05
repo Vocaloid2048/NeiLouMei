@@ -5,11 +5,14 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -18,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingWindow
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
@@ -34,6 +38,7 @@ import java.awt.Window
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 internal const val PET_WINDOW_TITLE = "你滷味 - 阿茶"
@@ -64,10 +69,18 @@ internal fun PetWindowHost(
     var showHoverMenu by remember { mutableStateOf(false) }
     var petWindow by remember { mutableStateOf<Window?>(null) }
     var menuWindow by remember { mutableStateOf<Window?>(null) }
+    var measuredMenuHeightPx by remember { mutableIntStateOf(0) }
+    val baseDensity = LocalDensity.current
 
     val petSizeDp = (BASE_PET_SIZE_DP * petScale).roundToInt().dp
     val menuWidthDp = (BASE_MENU_WIDTH_DP * petScale).roundToInt().dp
-    val menuHeightDp = (BASE_MENU_HEIGHT_DP * petScale).roundToInt().dp
+    val fallbackMenuHeightDp = (BASE_MENU_HEIGHT_DP * petScale).roundToInt()
+    val resolvedMenuHeightInt = if (measuredMenuHeightPx > 0) {
+        ceil(measuredMenuHeightPx / baseDensity.density).toInt().coerceAtLeast(80)
+    } else {
+        fallbackMenuHeightDp
+    }
+    val menuHeightDp = resolvedMenuHeightInt.dp
     val menuWindowState = rememberWindowState(
         size = DpSize(menuWidthDp, menuHeightDp),
     )
@@ -75,10 +88,10 @@ internal fun PetWindowHost(
 
     fun syncMenuPosition(win: Window) {
         val menuW = (BASE_MENU_WIDTH_DP * petScale).roundToInt()
-        val menuH = (BASE_MENU_HEIGHT_DP * petScale).roundToInt()
-        // 固定等距（不隨縮放倍率改變），水平置中於阿茶視窗且不與蛋重疊
-        val fixedGap = 10
-        val eggTopY = win.y + (win.height * 0.24f).roundToInt()
+        val menuH = resolvedMenuHeightInt
+        // 距離縮減為原本的 3/4，水平置中於阿茶視窗且依內容高度動態貼合不裁切
+        val fixedGap = 8
+        val eggTopY = win.y + (win.height * 0.20f).roundToInt()
         val targetX = win.x + (win.width - menuW) / 2
         val targetY = (eggTopY - menuH - fixedGap).coerceAtLeast(4)
         menuWindowState.size = DpSize(menuW.dp, menuH.dp)
@@ -86,7 +99,7 @@ internal fun PetWindowHost(
         menuWindow?.setLocation(targetX, targetY)
     }
 
-    LaunchedEffect(petScale) {
+    LaunchedEffect(petScale, resolvedMenuHeightInt) {
         windowState.size = DpSize(petSizeDp, petSizeDp)
         menuWindowState.size = DpSize(menuWidthDp, menuHeightDp)
         petWindow?.let { win ->
@@ -251,14 +264,24 @@ internal fun PetWindowHost(
         LaunchedEffect(window) {
             menuWindow = window
         }
-        val baseDensity = LocalDensity.current
+        val windowBaseDensity = LocalDensity.current
         CompositionLocalProvider(
             LocalDensity provides Density(
-                density = baseDensity.density * petScale,
-                fontScale = baseDensity.fontScale,
+                density = windowBaseDensity.density * petScale,
+                fontScale = windowBaseDensity.fontScale,
             ),
         ) {
-            Box(modifier = Modifier.fillMaxSize().padding(2.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight()
+                    .padding(2.dp)
+                    .onSizeChanged { size ->
+                        if (size.height > 0 && size.height != measuredMenuHeightPx) {
+                            measuredMenuHeightPx = size.height
+                        }
+                    },
+            ) {
                 hoverMenuContent(true)
             }
         }

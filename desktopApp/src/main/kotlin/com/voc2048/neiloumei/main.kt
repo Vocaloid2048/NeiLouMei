@@ -196,17 +196,22 @@ fun main() {
                     state = petState,
                     nowMs = nowMs,
                     onOpenCategory = { category -> activePopupCategory = category },
+                    onOpenGift = {
+                        if (stateMachine.openGift(seed = (nowMs % 1000).toInt()) != null) {
+                            petState = stateMachine.state
+                            persistNow()
+                        }
+                    },
                 )
             },
         ) {
             App(
                 state = petState,
                 nowMs = nowMs,
-                onOpenGift = {
-                    if (stateMachine.openGift(seed = (nowMs % 1000).toInt()) != null) {
-                        petState = stateMachine.state
-                        persistNow()
-                    }
+                onStopActivity = {
+                    stateMachine.recallExpeditionEarly()
+                    petState = stateMachine.state
+                    persistNow()
                 },
             )
         }
@@ -223,8 +228,12 @@ fun main() {
                     petState = stateMachine.setAutoHeatEnabled(enabled)
                     persistNow()
                 },
-                onToggleAutoBuy = { enabled ->
-                    petState = stateMachine.setAutoBuyEnabled(enabled)
+                onToggleAutoBuyNecessities = { enabled ->
+                    petState = stateMachine.setAutoBuyNecessitiesEnabled(enabled)
+                    persistNow()
+                },
+                onToggleAutoBuyGift = { enabled ->
+                    petState = stateMachine.setAutoBuyGiftEnabled(enabled)
                     persistNow()
                 },
                 onToggleStar = { itemId ->
@@ -238,6 +247,12 @@ fun main() {
                 },
                 onUseItem = { itemId, qty ->
                     if (stateMachine.useItem(itemId, qty) > 0) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+                onStartActivity = { activity, durationMin, multiplier ->
+                    if (stateMachine.startActivity(activity, durationMin, multiplier)) {
                         petState = stateMachine.state
                         persistNow()
                     }

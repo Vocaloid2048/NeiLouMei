@@ -72,7 +72,8 @@ private data class QuantityRequest(
 internal fun FeedShopPanel(
     state: PetState,
     onToggleAutoFeed: (Boolean) -> Unit,
-    onToggleAutoBuy: (Boolean) -> Unit,
+    onToggleAutoBuyNecessities: (Boolean) -> Unit,
+    onToggleAutoBuyGift: (Boolean) -> Unit,
     onToggleStar: (String) -> Unit,
     onBuyItem: (String, Int) -> Unit,
     onUseItem: (String, Int) -> Unit,
@@ -82,7 +83,7 @@ internal fun FeedShopPanel(
     var sortMode by remember { mutableStateOf(ShopSortMode.DEFAULT) }
     var pendingRequest by remember { mutableStateOf<QuantityRequest?>(null) }
 
-    // 免費自動餵食與自動購買開關列
+    // 免費自動餵食與自動購買開關列（分為必需品與禮物）
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -95,17 +96,24 @@ internal fun FeedShopPanel(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("自動餵食", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
             Switch(checked = state.autoHeatEnabled, onCheckedChange = onToggleAutoFeed)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("自動購買", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-            Switch(checked = state.autoBuyEnabled, onCheckedChange = onToggleAutoBuy)
+            Text("自動買必需品", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            Switch(checked = state.autoBuyNecessitiesEnabled, onCheckedChange = onToggleAutoBuyNecessities)
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("自動買禮物", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            Switch(checked = state.autoBuyGiftEnabled, onCheckedChange = onToggleAutoBuyGift)
         }
     }
 
