@@ -1,0 +1,21 @@
+package com.voc2048.neiloumei.core.model
+
+/**
+ * 阿茶與滷水鍋的不可變核心狀態快照。
+ * Immutable core state snapshot of A-Cha and the lou mei pot.
+ */
+data class PetState(
+    val petName: String = "阿茶",
+    val temperature: Double = 80.0,
+    val cracks: Int = 0,
+    val chilledThrough: Boolean = false,
+    val presence: Presence = Presence.IN_POT,
+    val action: PetAction = PetAction.IDLE,
+    val broth: Int = 30,
+    val charcoalCount: Int = 1,
+    val lastTickMs: Long = 0L,
+    val lastStokeMs: Long = -1L,
+) {
+    val temperatureTier: TemperatureTier
+        get() = TemperatureTier.fromTemperature(temperature)
+}
