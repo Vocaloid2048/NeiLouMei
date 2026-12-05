@@ -84,6 +84,14 @@ object ShopCatalog {
             moodDelta = 10,
         ),
         ShopItem(
+            id = "gift_ribbon",
+            name = "紅繩結",
+            category = ShopCategory.GIFT,
+            price = 12,
+            description = "討喜的小紅繩，能讓阿茶心情穩定下來。",
+            moodDelta = 12,
+        ),
+        ShopItem(
             id = "gift_bell",
             name = "小銅鈴",
             category = ShopCategory.GIFT,

@@ -27,6 +27,7 @@ object OfflineAndPresenceRules {
 
     const val AUTO_HEAT_UNLOCK_COST = 120
     const val AUTO_HEAT_TRIGGER_TEMP = 50.0
+    const val AUTO_MOOD_TRIGGER = 40
 
     private const val MS_PER_HOUR = 3_600_000.0
     const val MS_PER_DAY = 86_400_000L

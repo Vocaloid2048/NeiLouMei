@@ -20,6 +20,8 @@ data class SaveSnapshot(
     val presenceEarnedToday: Int = 0,
     val autoHeatUnlocked: Boolean = false,
     val autoHeatEnabled: Boolean = false,
+    val autoBuyNecessitiesEnabled: Boolean = false,
+    val autoBuyGiftEnabled: Boolean = false,
     val lastSavedAtMs: Long,
     val lastStokeMs: Long,
 ) {
@@ -36,6 +38,8 @@ data class SaveSnapshot(
         presenceEarnedToday = presenceEarnedToday,
         autoHeatUnlocked = autoHeatUnlocked,
         autoHeatEnabled = autoHeatEnabled,
+        autoBuyNecessitiesEnabled = autoBuyNecessitiesEnabled,
+        autoBuyGiftEnabled = autoBuyGiftEnabled,
         lastTickMs = lastSavedAtMs,
         lastStokeMs = lastStokeMs,
         lastInteractionMs = lastSavedAtMs,
@@ -58,6 +62,8 @@ data class SaveSnapshot(
             presenceEarnedToday = state.presenceEarnedToday,
             autoHeatUnlocked = state.autoHeatUnlocked,
             autoHeatEnabled = state.autoHeatEnabled,
+            autoBuyNecessitiesEnabled = state.autoBuyNecessitiesEnabled,
+            autoBuyGiftEnabled = state.autoBuyGiftEnabled,
             lastSavedAtMs = savedAtMs,
             lastStokeMs = state.lastStokeMs,
         )

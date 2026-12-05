@@ -6,8 +6,11 @@ import com.voc2048.neiloumei.core.economy.GiftRules
 import com.voc2048.neiloumei.core.economy.OfflineAndPresenceRules
 import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.economy.ShopCatalog
+import com.voc2048.neiloumei.core.economy.ShopCategory
 import com.voc2048.neiloumei.core.economy.ShopRules
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
+import com.voc2048.neiloumei.core.expedition.ActivityRules
+import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.expedition.ExpeditionSettlement
@@ -80,25 +83,84 @@ class PetStateMachine(
             }
         }
 
+        var nextMood = state.mood
+        var nextTempAfterActivity = nextTemp
+        var nextExp = state.activeExpedition
+        var accruedBroth = 0
+        if (!isOffline && nextExp != null && nextExp.isActivity && elapsed > 0L) {
+            val act = nextExp.activity()
+            if (act != null) {
+                val mins = elapsed / 60_000.0
+                val heatDrain = ActivityRules.heatCostPerMin(act, nextExp.multiplier) * mins + nextExp.heatRemainder
+                nextTempAfterActivity = (nextTempAfterActivity - heatDrain).coerceIn(0.0, maxTemp)
+
+                val moodDrainTotal = ActivityRules.moodCostPerMin(act, nextExp.multiplier) * mins + nextExp.moodRemainder
+                val wholeMoodDrain = moodDrainTotal.toInt()
+                nextMood = (nextMood - wholeMoodDrain).coerceIn(0, 100)
+                val nextMoodRem = (moodDrainTotal - wholeMoodDrain).coerceAtLeast(0.0)
+
+                val brothGainTotal = ActivityRules.brothPerMin(act, nextExp.multiplier) * mins + nextExp.brothRemainder
+                accruedBroth = brothGainTotal.toInt()
+                val nextBrothRem = (brothGainTotal - accruedBroth).coerceAtLeast(0.0)
+
+                nextExp = nextExp.copy(
+                    earnedBroth = nextExp.earnedBroth + accruedBroth,
+                    brothRemainder = nextBrothRem,
+                    heatRemainder = 0.0,
+                    moodRemainder = nextMoodRem,
+                )
+            }
+        }
+
         state = state.copy(
-            temperature = nextTemp,
+            temperature = nextTempAfterActivity,
+            mood = nextMood,
             action = nextAction,
             activeSessionMs = if (!isOffline) state.activeSessionMs + elapsed else state.activeSessionMs,
+            activeExpedition = nextExp,
             chilledThrough = nextChilled,
             failMarks = nextFailMarks,
             cracks = nextCracks,
             naturalReviveProgressMs = nextReviveMs,
             lastTickMs = now,
         )
+        if (accruedBroth > 0) {
+            earnBroth(accruedBroth)
+        }
 
         if (!isOffline &&
             state.autoHeatEnabled &&
             state.temperature < OfflineAndPresenceRules.AUTO_HEAT_TRIGGER_TEMP
         ) {
-            if (state.itemCount(ShopCatalog.WOOD_ID) > 0) {
-                useItem(ShopCatalog.WOOD_ID, 1)
-            } else if (state.autoBuyEnabled) {
-                performStoke(now)
+            when {
+                state.itemCount(ShopCatalog.WOOD_ID) > 0 -> useItem(ShopCatalog.WOOD_ID, 1)
+                state.itemCount(ShopCatalog.CHARCOAL_ID) > 0 -> useItem(ShopCatalog.CHARCOAL_ID, 1)
+                state.autoBuyNecessitiesEnabled -> {
+                    if (buyItem(ShopCatalog.WOOD_ID, 1)) {
+                        useItem(ShopCatalog.WOOD_ID, 1)
+                    } else {
+                        performStoke(now)
+                    }
+                }
+            }
+        }
+
+        if (!isOffline && state.mood < OfflineAndPresenceRules.AUTO_MOOD_TRIGGER) {
+            if (state.autoHeatEnabled) {
+                val ownedMoodItem = ShopCatalog.items.firstOrNull {
+                    it.moodDelta > 0 && state.itemCount(it.id) > 0
+                }
+                if (ownedMoodItem != null) {
+                    useItem(ownedMoodItem.id, 1)
+                }
+            }
+            if (state.mood < OfflineAndPresenceRules.AUTO_MOOD_TRIGGER && state.autoBuyGiftEnabled) {
+                val affordableGift = ShopCatalog.items
+                    .filter { it.category == ShopCategory.GIFT && state.broth >= it.price }
+                    .maxByOrNull { it.moodDelta }
+                if (affordableGift != null && buyItem(affordableGift.id, 1)) {
+                    useItem(affordableGift.id, 1)
+                }
             }
         }
 
@@ -178,8 +240,15 @@ class PetStateMachine(
         return state
     }
 
-    fun setAutoBuyEnabled(enabled: Boolean): PetState {
-        state = state.copy(autoBuyEnabled = enabled)
+    fun setAutoBuyEnabled(enabled: Boolean): PetState = setAutoBuyNecessitiesEnabled(enabled)
+
+    fun setAutoBuyNecessitiesEnabled(enabled: Boolean): PetState {
+        state = state.copy(autoBuyNecessitiesEnabled = enabled)
+        return state
+    }
+
+    fun setAutoBuyGiftEnabled(enabled: Boolean): PetState {
+        state = state.copy(autoBuyGiftEnabled = enabled)
         return state
     }
 
@@ -421,6 +490,27 @@ class PetStateMachine(
         return reward
     }
 
+    fun startActivity(activity: ActivityType, durationMinutes: Int, multiplier: Int): Boolean {
+        tick()
+        if (state.chilledThrough || state.activeExpedition != null) return false
+        val maxMul = ActivityRules.maxMultiplier(state.levelProgress.level)
+        val clampedMul = multiplier.coerceIn(1, maxMul)
+        val durationMs = if (activity.isEndless) 0L else durationMinutes.coerceAtLeast(1) * 60_000L
+        val now = clock.nowMs()
+        state = state.copy(
+            presence = Presence.EXPEDITION,
+            action = PetAction.ROLL,
+            activeExpedition = ActiveExpedition(
+                locationId = ExpeditionLocation.STOVE_EDGE.id,
+                startedAtMs = now,
+                durationMs = durationMs,
+                activityId = activity.id,
+                multiplier = clampedMul,
+            ),
+        )
+        return true
+    }
+
     fun startExpedition(location: ExpeditionLocation, durationMinutes: Int): Boolean {
         tick()
         if (state.chilledThrough || state.activeExpedition != null) return false
@@ -444,10 +534,28 @@ class PetStateMachine(
 
     fun checkExpeditionCompletion(rollFraction: Double = 0.5): ExpeditionSettlement? {
         val exp = state.activeExpedition ?: return null
+        if (exp.isEndless) return null
         val now = clock.nowMs()
         if (now < exp.endsAtMs) return null
 
         tick()
+        if (exp.isActivity) {
+            val settled = state.activeExpedition ?: exp
+            state = state.copy(
+                presence = Presence.IN_POT,
+                action = PetAction.HAPPY,
+                actionUntilMs = now + STOKE_DURATION_MS,
+                activeExpedition = null,
+            )
+            return ExpeditionSettlement(
+                locationTitle = settled.displayTitle(),
+                returnTemperature = state.temperature,
+                earnedBroth = settled.earnedBroth,
+                failedMarkAdded = false,
+                enteredChilledThrough = false,
+                recalledEarly = false,
+            )
+        }
         val loc = exp.location()
         val returnTemp = state.temperature
         val reward = ExpeditionRules.computeReward(loc, returnTemp, rollFraction)
@@ -479,9 +587,25 @@ class PetStateMachine(
     fun recallExpeditionEarly(): ExpeditionSettlement? {
         val exp = state.activeExpedition ?: return null
         tick()
+        val settled = state.activeExpedition ?: exp
+        if (settled.isActivity) {
+            state = state.copy(
+                presence = Presence.IN_POT,
+                action = PetAction.IDLE,
+                activeExpedition = null,
+            )
+            return ExpeditionSettlement(
+                locationTitle = settled.displayTitle(),
+                returnTemperature = state.temperature,
+                earnedBroth = settled.earnedBroth,
+                failedMarkAdded = false,
+                enteredChilledThrough = false,
+                recalledEarly = true,
+            )
+        }
         val now = clock.nowMs()
-        val loc = exp.location()
-        val progress = ((now - exp.startedAtMs).toDouble() / exp.durationMs.toDouble()).coerceIn(0.0, 1.0)
+        val loc = settled.location()
+        val progress = ((now - settled.startedAtMs).toDouble() / settled.durationMs.toDouble()).coerceIn(0.0, 1.0)
         val reward = (loc.minReward * progress * ExpeditionRules.RECALL_BROTH_RATIO).toInt().coerceAtLeast(1)
 
         state = state.copy(
