@@ -49,16 +49,16 @@ class OfflineAndPresenceTest {
         val clock = FakeClock(1_000_000L)
         val machine = PetStateMachine(
             clock,
-            PetState(temperature = 45.0, broth = 20, totalEarnedBroth = 20, inventory = emptyMap(), lastTickMs = 1_000_000L),
+            PetState(temperature = 35.0, broth = 20, totalEarnedBroth = 20, inventory = emptyMap(), lastTickMs = 1_000_000L),
         )
 
         machine.setAutoHeatEnabled(true)
         machine.setAutoBuyEnabled(true)
 
-        // tick 時溫度 < 50 且滷汁 >= 8，自動添柴 (+12, 花費 8 滷汁)
+        // tick 時溫度 < 40 且滷汁 >= 8，自動購買並添柴 (+12, 花費 8 滷汁)
         clock.advanceMs(1_000L)
         machine.tick()
-        assertTrue(machine.state.temperature > 55.0)
+        assertTrue(machine.state.temperature > 45.0)
         assertEquals(12, machine.state.broth)
 
         // 關閉開關後不再自動添柴

@@ -26,8 +26,12 @@ object OfflineAndPresenceRules {
     const val PRESENCE_ACTIVE_IDLE_THRESHOLD_SEC = 60.0
 
     const val AUTO_HEAT_UNLOCK_COST = 120
-    const val AUTO_HEAT_TRIGGER_TEMP = 50.0
-    const val AUTO_MOOD_TRIGGER = 40
+    const val AUTO_HEAT_TRIGGER_TEMP = 40.0
+    const val MOOD_MIN = -100
+    const val MOOD_MAX = 100
+    const val MOOD_HEAT_DRAIN_THRESHOLD = 30.0
+    const val MOOD_NEED_MEDICINE_THRESHOLD = -80
+    const val AUTO_MOOD_TRIGGER = 0
 
     private const val MS_PER_HOUR = 3_600_000.0
     const val MS_PER_DAY = 86_400_000L

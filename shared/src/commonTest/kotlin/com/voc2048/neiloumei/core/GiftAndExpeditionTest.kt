@@ -112,6 +112,7 @@ class GiftAndExpeditionTest {
             PetState(temperature = 90.0, mood = 80, broth = 50, totalEarnedBroth = 50, lastTickMs = 0L),
         )
         assertTrue(machine.startActivity(ActivityType.ENDLESS, 30, multiplier = 1))
+        assertEquals(Presence.IN_POT, machine.state.presence)
         clock.advanceMs(5 * 60_000L)
         machine.tick()
         assertNull(machine.checkExpeditionCompletion())
@@ -126,12 +127,28 @@ class GiftAndExpeditionTest {
     }
 
     @Test
+    fun lowHeatDrainsMoodToDeathAndCanRevive() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(temperature = 10.0, mood = 10, broth = 300, totalEarnedBroth = 300, lastTickMs = 0L),
+        )
+        clock.advanceMs(120 * 60_000L)
+        machine.tick()
+        assertTrue(machine.state.mood <= -100)
+        assertTrue(machine.state.isDead)
+        assertTrue(machine.reviveWithBroth())
+        assertFalse(machine.state.isDead)
+        assertTrue(machine.state.mood > 0)
+    }
+
+    @Test
     fun autoBuyGiftTriggersWhenMoodLow() {
         val clock = FakeClock(0L)
         val machine = PetStateMachine(
             clock,
             PetState(
-                mood = 30,
+                mood = -10,
                 broth = 100,
                 totalEarnedBroth = 100,
                 autoBuyGiftEnabled = true,
@@ -140,7 +157,7 @@ class GiftAndExpeditionTest {
         )
         clock.advanceMs(1_000L)
         machine.tick()
-        assertTrue(machine.state.mood > 30)
+        assertTrue(machine.state.mood > -10)
         assertTrue(machine.state.broth < 100)
     }
 }
