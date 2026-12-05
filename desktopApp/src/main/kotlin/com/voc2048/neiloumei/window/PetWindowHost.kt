@@ -72,16 +72,20 @@ internal fun PetWindowHost(
                     attempts++
                 }
                 if (nsWindow != null) {
+                    println("[MacOS] Attached NSWindow=$nsWindow bounds=(${window.x},${window.y},${window.width},${window.height})")
                     MacOsWindowBridge.configurePetWindow(nsWindow)
                     var lastIgnore: Boolean? = null
                     while (isActive) {
                         val shouldIgnore = !isDragging && !isCursorInPetHitArea(window)
                         if (shouldIgnore != lastIgnore) {
-                            MacOsWindowBridge.setIgnoresMouseEvents(nsWindow, shouldIgnore)
+                            val actual = MacOsWindowBridge.setIgnoresMouseEvents(nsWindow, shouldIgnore)
+                            println("[MacOS] ignoresMouseEvents want=$shouldIgnore actual=$actual mouse=${MouseInfo.getPointerInfo()?.location} win=(${window.x},${window.y})")
                             lastIgnore = shouldIgnore
                         }
                         delay(40)
                     }
+                } else {
+                    println("[MacOS] NSWindow not found for title=$PET_WINDOW_TITLE")
                 }
             }
         }
@@ -96,6 +100,9 @@ internal fun PetWindowHost(
                         val startWinX = window.x
                         val startWinY = window.y
                         isDragging = true
+                        if (DesktopOs.isMac) {
+                            println("[MacOS] pointerDown at win=($startWinX,$startWinY) mouse=($startMouse)")
+                        }
                         try {
                             drag(down.id) { change ->
                                 change.consume()
@@ -107,6 +114,9 @@ internal fun PetWindowHost(
                             }
                         } finally {
                             isDragging = false
+                            if (DesktopOs.isMac) {
+                                println("[MacOS] pointerUp at win=(${window.x},${window.y})")
+                            }
                         }
                     }
                 },

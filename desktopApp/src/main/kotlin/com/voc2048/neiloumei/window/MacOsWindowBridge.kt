@@ -69,11 +69,11 @@ internal object MacOsWindowBridge {
         }
     }
 
-    fun setIgnoresMouseEvents(nsWindow: Pointer, ignore: Boolean) {
-        val lib = objc ?: return
-        val send = msgSend ?: return
-        runCatching {
-            val setSel = lib.sel_registerName("setIgnoresMouseEvents:") ?: return
+    fun setIgnoresMouseEvents(nsWindow: Pointer, ignore: Boolean): Boolean {
+        val lib = objc ?: return false
+        val send = msgSend ?: return false
+        return runCatching {
+            val setSel = lib.sel_registerName("setIgnoresMouseEvents:") ?: return false
             send.invokeVoid(arrayOf(nsWindow, setSel, if (ignore) 1 else 0))
             if (!ignore) {
                 // 其他視窗為前景時，強制刷新 WindowServer 命中區域而不搶奪鍵盤焦點
@@ -84,6 +84,8 @@ internal object MacOsWindowBridge {
                     send.invokeVoid(arrayOf(nsWindow, sel))
                 }
             }
-        }
+            val getSel = lib.sel_registerName("ignoresMouseEvents") ?: return ignore
+            (send.invokeInt(arrayOf(nsWindow, getSel)) and 0xFF) != 0
+        }.getOrDefault(ignore)
     }
 }
