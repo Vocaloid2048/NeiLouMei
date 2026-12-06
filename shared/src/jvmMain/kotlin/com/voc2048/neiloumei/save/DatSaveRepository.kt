@@ -58,7 +58,7 @@ class DatSaveRepository(
                 failMarks = props.getProperty("failMarks")?.toIntOrNull() ?: 0,
                 characterId = props.getProperty("characterId") ?: "tea_egg",
                 containerId = props.getProperty("containerId") ?: "lou_mei_pot",
-                unlockedSkinsEncoded = props.getProperty("unlockedSkinsEncoded") ?: "tea_egg",
+                unlockedSkinsEncoded = props.getProperty("unlockedSkinsEncoded") ?: "tea_egg,endchi_lv1",
                 unlockedAccessoriesEncoded = props.getProperty("unlockedAccessoriesEncoded") ?: "acc_leaf_hat",
                 equippedHatId = props.getProperty("equippedHatId") ?: "",
                 equippedGlassesId = props.getProperty("equippedGlassesId") ?: "",

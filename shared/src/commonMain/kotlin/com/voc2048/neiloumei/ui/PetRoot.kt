@@ -6,10 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -71,12 +73,19 @@ fun PetRoot(
                     )
                 }
             } else {
-                val elapsedHours = (nowMs - activeExp.startedAtMs).coerceAtLeast(0L) / 3_600_000.0
+                val elapsedMs = (nowMs - activeExp.startedAtMs).coerceAtLeast(0L)
+                val elapsedMin = (elapsedMs / 60_000L).toInt()
+                val elapsedHours = elapsedMs / 3_600_000.0
                 val hoursText = if (activeExp.isEndless) {
-                    "已進行 ${formatOneDecimal(elapsedHours)} h"
+                    if (elapsedMin < 60) "已進行 $elapsedMin 分鐘" else "已進行 ${formatOneDecimal(elapsedHours)} h"
                 } else {
-                    val totalHours = activeExp.durationMs / 3_600_000.0
-                    "${formatOneDecimal(elapsedHours)} / ${formatOneDecimal(totalHours)} h"
+                    val totalMin = (activeExp.durationMs / 60_000L).toInt().coerceAtLeast(1)
+                    if (totalMin < 60 && elapsedMin < 60) {
+                        "$elapsedMin / $totalMin 分鐘"
+                    } else {
+                        val totalHours = activeExp.durationMs / 3_600_000.0
+                        "${formatOneDecimal(elapsedHours)} / ${formatOneDecimal(totalHours)} h"
+                    }
                 }
 
                 Column(
@@ -84,6 +93,7 @@ fun PetRoot(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 68.dp)
+                        .width(IntrinsicSize.Max)
                         .widthIn(min = 116.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color(0x661E1B1A))
@@ -92,7 +102,7 @@ fun PetRoot(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(

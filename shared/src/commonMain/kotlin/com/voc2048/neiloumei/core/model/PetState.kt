@@ -45,7 +45,7 @@ data class PetState(
     val keystrokeBrothRemainder: Int = 0,
     val pendingGifts: Int = 0,
     val lastGiftGeneratedMs: Long = -1L,
-    val unlockedSkins: Set<String> = setOf("tea_egg"),
+    val unlockedSkins: Set<String> = setOf("tea_egg", "endchi_lv1"),
     val unlockedContainers: Set<String> = setOf("lou_mei_pot", "meadow_mat"),
     val unlockedAccessories: Set<String> = setOf("acc_leaf_hat"),
     val equippedHatId: String? = null,

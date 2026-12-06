@@ -249,6 +249,13 @@ internal fun CategoryPopupDialog(
                                         onReviveWithBroth = onReviveWithBroth,
                                     )
 
+                                    MenuCategory.APPEARANCE -> AppearancePanel(
+                                        state = state,
+                                        onSelectSkin = onSelectSkin,
+                                        onSelectContainer = onSelectContainer,
+                                        onEquipAccessory = onEquipAccessory,
+                                    )
+
                                     MenuCategory.SETTINGS -> SettingsPanel(
                                         state = state,
                                         renameDraft = renameDraft,
@@ -496,94 +503,6 @@ private fun ColumnScope.SettingsPanel(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("開機自動啟動", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
             Switch(checked = autoStartEnabled, onCheckedChange = onToggleAutoStart)
-        }
-    }
-
-    // 外觀、承載物與三槽位飾物
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text("外觀、承載物與三槽位飾物", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("角色：", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5C4738))
-            listOf("tea_egg" to "茶葉蛋", "endchi_lv1" to "Endchi 團子").forEach { (id, label) ->
-                val unlocked = id in state.unlockedSkins
-                val selected = state.characterId == id
-                Text(
-                    text = if (unlocked) label else "$label（禮物解鎖）",
-                    color = if (selected) Color(0xFFFFFBF5) else if (unlocked) Color(0xFF4A382B) else Color(0xFF9E9287),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(6.dp))
-                        .clickable(enabled = unlocked) { onSelectSkin(id) }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("承載：", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5C4738))
-            listOf("lou_mei_pot" to "滷水鍋", "meadow_mat" to "草地墊").forEach { (id, label) ->
-                val selected = state.containerId == id
-                Text(
-                    text = label,
-                    color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(6.dp))
-                        .clickable { onSelectContainer(id) }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-        }
-        AccessorySlot.entries.forEach { slot ->
-            val currentEquipped = when (slot) {
-                AccessorySlot.HAT -> state.equippedHatId
-                AccessorySlot.GLASSES -> state.equippedGlassesId
-                AccessorySlot.NECK -> state.equippedNeckId
-            }
-            val slotItems = ShopCatalog.items.filter { it.accessorySlot == slot && it.id in state.unlockedAccessories }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${slot.title}：", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5C4738))
-                Text(
-                    text = "無",
-                    color = if (currentEquipped == null) Color(0xFFFFFBF5) else Color(0xFF4A382B),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (currentEquipped == null) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(6.dp))
-                        .clickable { onEquipAccessory(slot, null) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-                slotItems.forEach { item ->
-                    val selected = currentEquipped == item.id
-                    Text(
-                        text = item.name,
-                        color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(6.dp))
-                            .clickable { onEquipAccessory(slot, item.id) }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
         }
     }
 

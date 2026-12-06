@@ -33,7 +33,7 @@ object GiftRules {
             3 -> GiftReward(label = "禮物：小銅鈴 x1", itemId = "gift_bell")
             4 -> GiftReward(label = "補品：老薑精華 x1", itemId = "tonic_ginger")
             5 -> GiftReward(label = "？？：秘製粉包 x1", itemId = "mystery_spice")
-            else -> GiftReward(label = "皮膚解鎖：Endchi 團子外觀", unlockedSkinId = "endchi_lv1")
+            else -> GiftReward(label = "皮膚解鎖：方團團外觀", unlockedSkinId = "endchi_lv1")
         }
     }
 }
