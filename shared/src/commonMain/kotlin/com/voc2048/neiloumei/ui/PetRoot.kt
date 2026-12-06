@@ -6,12 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,59 +48,98 @@ fun PetRoot(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // 1. 僅在有進行中的活動／出遊時顯示鍋中央卡片
+        // 1. 僅在有進行中的活動／出遊時顯示鍋中央卡片（右上角可切換隱藏／顯示）
+        var isActivityCardHidden by remember { mutableStateOf(false) }
         val activeExp = state.activeExpedition
         if (activeExp != null && nowMs > 0L) {
-            val elapsedHours = (nowMs - activeExp.startedAtMs).coerceAtLeast(0L) / 3_600_000.0
-            val hoursText = if (activeExp.isEndless) {
-                "已進行 ${formatOneDecimal(elapsedHours)} h"
-            } else {
-                val totalHours = activeExp.durationMs / 3_600_000.0
-                "${formatOneDecimal(elapsedHours)} / ${formatOneDecimal(totalHours)} h"
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 68.dp)
-                    .widthIn(min = 116.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0x661E1B1A))
-                    .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            ) {
-                Text(
-                    text = activeExp.displayTitle() + if (activeExp.multiplier > 1) " ×${activeExp.multiplier}" else "",
-                    color = Color(0xFFEED9B7),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    text = hoursText,
-                    color = Color(0xFFFFFFFF),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "滷汁 +${activeExp.earnedBroth}",
-                    color = Color(0xFFFFD180),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "提前結束",
-                    color = Color(0xFFFFFFFF),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+            if (isActivityCardHidden) {
+                Box(
                     modifier = Modifier
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xB39E531A))
-                        .border(0.75.dp, Color(0x66FFFFFF), RoundedCornerShape(5.dp))
-                        .clickable(onClick = onStopActivity)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 110.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(Color(0x661E1B1A))
+                        .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(7.dp))
+                        .clickable { isActivityCardHidden = false }
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = "顯示卡片",
+                        color = Color(0xFFEED9B7),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            } else {
+                val elapsedHours = (nowMs - activeExp.startedAtMs).coerceAtLeast(0L) / 3_600_000.0
+                val hoursText = if (activeExp.isEndless) {
+                    "已進行 ${formatOneDecimal(elapsedHours)} h"
+                } else {
+                    val totalHours = activeExp.durationMs / 3_600_000.0
+                    "${formatOneDecimal(elapsedHours)} / ${formatOneDecimal(totalHours)} h"
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 68.dp)
+                        .widthIn(min = 128.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0x661E1B1A))
+                        .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = activeExp.displayTitle() + if (activeExp.multiplier > 1) " ×${activeExp.multiplier}" else "",
+                            color = Color(0xFFEED9B7),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "隱藏",
+                            color = Color(0xFFFFD180),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0x55000000))
+                                .clickable { isActivityCardHidden = true }
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                    Text(
+                        text = hoursText,
+                        color = Color(0xFFFFFFFF),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "滷汁 +${activeExp.earnedBroth}",
+                        color = Color(0xFFFFD180),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "提前結束",
+                        color = Color(0xFFFFFFFF),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xB39E531A))
+                            .border(0.75.dp, Color(0x66FFFFFF), RoundedCornerShape(5.dp))
+                            .clickable(onClick = onStopActivity)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
             }
         }
 

@@ -319,8 +319,8 @@ private fun ColumnScope.SettingsPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(Color(0xFFF3EFEA))
+            .border(1.dp, Color(0xFFD9D2C9), RoundedCornerShape(10.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -331,10 +331,10 @@ private fun ColumnScope.SettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "桌寵縮放大小 (${(petScale * 100).roundToInt()}% · ${currentPx}×$currentPx)",
+                text = "桌寵縮放大小 (${(petScale * 100).roundToInt()}% · ${currentPx}×$currentPx)（暫時停用）",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF2B2118),
+                color = Color(0xFF9E968E),
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -342,16 +342,15 @@ private fun ColumnScope.SettingsPanel(
             ) {
                 OutlinedTextField(
                     value = customSizeDraft,
-                    onValueChange = { v -> customSizeDraft = v.filter { it.isDigit() }.take(3) },
+                    onValueChange = {},
+                    enabled = false,
                     singleLine = true,
                     label = { Text("寬高") },
                     modifier = Modifier.width(88.dp),
                 )
                 Button(
-                    onClick = {
-                        val px = customSizeDraft.toIntOrNull()?.coerceIn(140, 560) ?: return@Button
-                        onChangePetScale(px / BASE_PET_SIZE_DP)
-                    },
+                    onClick = {},
+                    enabled = false,
                     shape = RoundedCornerShape(8.dp),
                 ) {
                     Text("套用")
@@ -360,18 +359,16 @@ private fun ColumnScope.SettingsPanel(
         }
         Slider(
             value = petScale.coerceIn(0.5f, 2.0f),
-            onValueChange = { raw ->
-                val snapped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.5f, 2.0f)
-                onChangePetScale(snapped)
-            },
+            onValueChange = {},
+            enabled = false,
             valueRange = 0.5f..2.0f,
             steps = 2,
             colors = SliderDefaults.colors(
-                thumbColor = Color(0xFF9E531A),
-                activeTrackColor = Color(0xFF9E531A),
-                inactiveTrackColor = Color(0xFFF0E3D5),
-                activeTickColor = Color(0xFFFFFBF5),
-                inactiveTickColor = Color(0xFF9E531A),
+                disabledThumbColor = Color(0xFFBDB6AE),
+                disabledActiveTrackColor = Color(0xFFBDB6AE),
+                disabledInactiveTrackColor = Color(0xFFE5E0DA),
+                disabledActiveTickColor = Color(0xFFF3EFEA),
+                disabledInactiveTickColor = Color(0xFFBDB6AE),
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -380,22 +377,18 @@ private fun ColumnScope.SettingsPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             listOf(0.5f, 1.0f, 1.5f, 2.0f).forEach { mark ->
-                val active = kotlin.math.abs(petScale - mark) < 0.06f
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable { onChangePetScale(mark) },
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(if (active) Color(0xFF9E531A) else Color(0xFFD4BEA7)),
+                            .background(Color(0xFFC8C2BA)),
                     )
                     Text(
                         text = "${(mark * 100).roundToInt()}%",
                         fontSize = 11.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                        color = if (active) Color(0xFF9E531A) else Color(0xFF6B5544),
+                        fontWeight = FontWeight.Normal,
+                        color = Color(0xFF9E968E),
                     )
                 }
             }
