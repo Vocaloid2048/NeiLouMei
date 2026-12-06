@@ -84,7 +84,7 @@ fun PetRoot(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 68.dp)
-                        .widthIn(min = 128.dp)
+                        .widthIn(min = 116.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color(0x661E1B1A))
                         .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(8.dp))
