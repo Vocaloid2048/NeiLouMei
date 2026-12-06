@@ -57,9 +57,14 @@ internal fun ActivityExpeditionPanel(
     onReviveWithBroth: () -> Unit,
 ) {
     if (state.isDead || state.chilledThrough) {
+        val level = state.levelProgress.level
         val title = if (state.isDead) "心情歸零已倒下" else "涼透鎖定中"
         val desc = if (state.isDead) {
-            "熱度過低導致心情跌至 -100。可花費 ${ExpeditionRules.REVIVE_BROTH_COST} 滷汁立即喚醒${state.petName}。"
+            if (level > 1) {
+                "熱度過低導致心情跌至 -100。可免費復活${state.petName}（經驗等級扣減 1 等）。"
+            } else {
+                "熱度過低導致心情跌至 -100。可免費復活${state.petName}（Lv 1 不扣等級）。"
+            }
         } else {
             val revivePct = ((state.naturalReviveProgressMs.toDouble() / ExpeditionRules.NATURAL_REVIVE_DURATION_MS) * 100.0)
                 .roundToInt().coerceIn(0, 100)
@@ -78,11 +83,16 @@ internal fun ActivityExpeditionPanel(
             Text(desc, color = Color(0xFF5C4738), fontSize = 13.sp)
             Button(
                 onClick = onReviveWithBroth,
-                enabled = state.broth >= ExpeditionRules.REVIVE_BROTH_COST,
+                enabled = state.isDead || state.broth >= ExpeditionRules.REVIVE_BROTH_COST,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9E531A)),
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("付 ${ExpeditionRules.REVIVE_BROTH_COST} 滷汁復活", fontWeight = FontWeight.Bold)
+                val btnText = if (state.isDead) {
+                    if (level > 1) "免費復活（等級 -1）" else "免費復活"
+                } else {
+                    "付 ${ExpeditionRules.REVIVE_BROTH_COST} 滷汁復活"
+                }
+                Text(btnText, fontWeight = FontWeight.Bold)
             }
         }
         return
@@ -238,7 +248,7 @@ internal fun ActivityExpeditionPanel(
                 ) {
                     MetricItem("滷汁產出", "+${formatOneDecimal(brothRate)} / 分", Color(0xFF9E531A))
                     MetricItem("熱度消耗", "-${formatOneDecimal(heatCost)} / 分", Color(0xFFD97925))
-                    MetricItem("心情消耗", "-${formatOneDecimal(moodCost)} / 分", Color(0xFF5C4738))
+                    MetricItem("心情影響", "不變", Color(0xFF5C4738))
                 }
 
                 Text(

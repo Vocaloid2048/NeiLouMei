@@ -55,11 +55,11 @@ class OfflineAndPresenceTest {
         machine.setAutoHeatEnabled(true)
         machine.setAutoBuyEnabled(true)
 
-        // tick 時溫度 < 40 且滷汁 >= 8，自動購買並添柴 (+12, 花費 8 滷汁)
+        // tick 時溫度 < 40 且滷汁 >= 1，自動購買並添柴 (+12, 花費 1 滷汁)
         clock.advanceMs(1_000L)
         machine.tick()
         assertTrue(machine.state.temperature > 45.0)
-        assertEquals(12, machine.state.broth)
+        assertEquals(19, machine.state.broth)
 
         // 關閉開關後不再自動添柴
         machine.setAutoHeatEnabled(false)

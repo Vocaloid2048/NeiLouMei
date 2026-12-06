@@ -132,7 +132,7 @@ internal fun PetWindowHost(
         icon = petIcon,
         decoration = WindowDecoration.Undecorated(),
         transparent = true,
-        alwaysOnTop = true,
+        alwaysOnTop = !DesktopOs.isMac,
         resizable = false,
         init = { },
     ) {

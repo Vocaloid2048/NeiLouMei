@@ -90,6 +90,7 @@ fun PetLayersCanvas(
             phase = effectivePhase,
         )
 
+        val activeActivityId = state.activeExpedition?.takeIf { it.isActivity }?.activityId
         if (state.presence == Presence.IN_POT) {
             grid.drawTeaEggCharacter(
                 cracks = state.cracks,
@@ -98,10 +99,14 @@ fun PetLayersCanvas(
                 liftGrid = lift.roundToInt(),
                 phase = effectivePhase,
                 tier = tier,
+                activeActivityId = activeActivityId,
             )
         }
 
         grid.drawPotFront()
+        if (state.presence == Presence.IN_POT && activeActivityId != null && activeActivityId != "endless") {
+            grid.drawActivityOverlay(activeActivityId = activeActivityId, phase = animPhase)
+        }
         grid.drawSteamLayers(tier = tier, action = action, phase = effectivePhase)
         if (action == PetAction.SLEEP && state.presence == Presence.IN_POT) {
             grid.drawSleepZzz(phase = effectivePhase)
@@ -183,9 +188,17 @@ private fun PixelGridScope.drawTeaEggCharacter(
     liftGrid: Int,
     phase: Float,
     tier: TemperatureTier,
+    activeActivityId: String? = null,
 ) {
-    val bob = if (tier == TemperatureTier.BOILING && action == PetAction.IDLE && sin(phase * 2.0 * Math.PI) > 0.35) -1 else 0
-    val dragWiggle = if (action == PetAction.DRAG && sin(phase * 8.0 * Math.PI) > 0.0) 1 else 0
+    val bob = when {
+        activeActivityId == "gaming" -> if (sin(phase * 6.0 * Math.PI) > 0.0) -1 else 0
+        activeActivityId == "workout" -> if (sin(phase * 4.0 * Math.PI) > 0.2) -1 else 0
+        activeActivityId == "study" -> if (sin(phase * 2.0 * Math.PI) > 0.6) 1 else 0
+        tier == TemperatureTier.BOILING && action == PetAction.IDLE && sin(phase * 2.0 * Math.PI) > 0.35 -> -1
+        else -> 0
+    }
+    val rollWiggle = if (activeActivityId == "rolling") (sin(phase * 4.0 * Math.PI) * 3.0).roundToInt() else 0
+    val dragWiggle = (if (action == PetAction.DRAG && sin(phase * 8.0 * Math.PI) > 0.0) 1 else 0) + rollWiggle
     val squashDown = (squash * 2f).roundToInt().coerceIn(0, 2)
     val squashOut = (squash * 1f).roundToInt().coerceIn(0, 1)
 
@@ -217,9 +230,9 @@ private fun PixelGridScope.drawTeaEggCharacter(
     rect(x0 + 1, y0 + 16 - squashDown, 2, 1, PixelPalette.eggTeaVein)
     dot(x0 + 3, y0 + 17 - squashDown, PixelPalette.eggTeaVeinDark)
 
-    // 3. Minecraft 方塊大眼（睡眠時閉眼）
+    // 3. Minecraft 方塊大眼（依活動調整眼神：摸魚半閉眼、讀書專注、操肌濃眉）
     val eyeY = y0 + 10
-    if (action == PetAction.SLEEP) {
+    if (action == PetAction.SLEEP || activeActivityId == "slack") {
         rect(25 + dragWiggle, eyeY + 2, 4, 1, PixelPalette.eggEye)
         rect(35 + dragWiggle, eyeY + 2, 4, 1, PixelPalette.eggEye)
     } else {
@@ -227,15 +240,24 @@ private fun PixelGridScope.drawTeaEggCharacter(
         rect(35 + dragWiggle, eyeY, 4, 4, PixelPalette.eggEye)
         dot(25 + dragWiggle, eyeY, PixelPalette.eggEyeHighlight)
         dot(35 + dragWiggle, eyeY, PixelPalette.eggEyeHighlight)
+        if (activeActivityId == "workout") {
+            rect(25 + dragWiggle, eyeY - 2, 4, 1, PixelPalette.eggCrack)
+            rect(35 + dragWiggle, eyeY - 2, 4, 1, PixelPalette.eggCrack)
+        }
     }
 
-    // 4. 微微笑 ω 嘴
+    // 4. 嘴巴（唱歌時張口、其餘為微微笑 ω 嘴）
     val mouthY = y0 + 15
-    dot(29 + dragWiggle, mouthY, PixelPalette.eggMouth)
-    dot(30 + dragWiggle, mouthY + 1, PixelPalette.eggMouth)
-    rect(31 + dragWiggle, mouthY, 2, 1, PixelPalette.eggMouth)
-    dot(33 + dragWiggle, mouthY + 1, PixelPalette.eggMouth)
-    dot(34 + dragWiggle, mouthY, PixelPalette.eggMouth)
+    if (activeActivityId == "singing" && sin(phase * 6.0 * Math.PI) > -0.2) {
+        rect(30 + dragWiggle, mouthY, 4, 3, PixelPalette.eggMouth)
+        rect(31 + dragWiggle, mouthY + 1, 2, 1, Color(0xFFD9796C))
+    } else {
+        dot(29 + dragWiggle, mouthY, PixelPalette.eggMouth)
+        dot(30 + dragWiggle, mouthY + 1, PixelPalette.eggMouth)
+        rect(31 + dragWiggle, mouthY, 2, 1, PixelPalette.eggMouth)
+        dot(33 + dragWiggle, mouthY + 1, PixelPalette.eggMouth)
+        dot(34 + dragWiggle, mouthY, PixelPalette.eggMouth)
+    }
 
     // 5. 失敗永久裂紋（0-2 級）
     if (cracks >= 1) {
@@ -311,4 +333,80 @@ private fun PixelGridScope.drawSleepZzz(phase: Float) {
     rect(44, zy, 3, 1, PixelPalette.steamLight)
     dot(45, zy + 1, PixelPalette.steamLight)
     rect(44, zy + 2, 3, 1, PixelPalette.steamLight)
+}
+
+/**
+ * 8 種日常活動專屬像素道具與動態效果（無盡模式維持預設動畫）。
+ * Dedicated pixel-art prop animations for each non-endless daily activity.
+ */
+private fun PixelGridScope.drawActivityOverlay(
+    activeActivityId: String,
+    phase: Float,
+) {
+    val step = (phase * 8f).roundToInt()
+    val bob = if (step % 2 == 0) 0 else -1
+    when (activeActivityId) {
+        "study" -> {
+            // 展開書本與翻頁閃動
+            rect(24, 35, 16, 6, Color(0xFF7A4B2A))
+            rect(25, 35, 6, 5, Color(0xFFFFF8EC))
+            rect(33, 35, 6, 5, Color(0xFFFFF8EC))
+            rect(31, 35, 2, 6, Color(0xFF5A361C))
+            if (step % 4 == 0) rect(26, 36, 4, 1, Color(0xFFB08D6A)) else rect(34, 37, 4, 1, Color(0xFFB08D6A))
+        }
+        "slack" -> {
+            // 浮空小魚與摸魚泡泡
+            val fx = 44 + (step % 3)
+            val fy = 15 + bob
+            rect(fx, fy, 4, 2, Color(0xFF78B7E6))
+            dot(fx + 4, fy, Color(0xFF78B7E6))
+            dot(fx + 4, fy + 1, Color(0xFF78B7E6))
+            dot(fx - 2, fy - 2, PixelPalette.steamLight)
+        }
+        "coding" -> {
+            // 筆電螢幕發光與游標閃爍
+            rect(25, 33, 14, 8, Color(0xFF2D3136))
+            rect(26, 34, 12, 6, Color(0xFF1D2C3A))
+            rect(27, 35, 7, 1, Color(0xFF69AE49))
+            if (step % 2 == 0) rect(27, 37, 5, 1, Color(0xFF78C2FF))
+            rect(24, 41, 16, 2, Color(0xFF525860))
+        }
+        "gaming" -> {
+            // 手把與螢幕亮光
+            rect(26, 36 + bob, 12, 5, Color(0xFF2F3338))
+            rect(27, 38 + bob, 3, 1, Color(0xFFFFD180))
+            dot(35, 37 + bob, Color(0xFFE86A58))
+            dot(36, 38 + bob, Color(0xFF69AE49))
+        }
+        "drawing" -> {
+            // 小畫架與移動畫筆
+            rect(44, 27, 9, 9, Color(0xFFFFF8EC))
+            rect(45, 28, 7, 7, Color(0xFF9ED2F5))
+            rect(46 + (step % 3), 30, 3, 2, Color(0xFFE87A4A))
+            rect(43, 36, 11, 2, Color(0xFF8C5630))
+        }
+        "singing" -> {
+            // 飄動音符 ♪
+            val ny = 12 - (step % 4)
+            rect(45, ny, 2, 4, Color(0xFFFFD180))
+            rect(46, ny, 3, 1, Color(0xFFFFD180))
+            rect(43, ny + 3, 3, 2, Color(0xFFFFD180))
+            dot(18, 15 - ((step + 2) % 3), Color(0xFFFFB76B))
+        }
+        "rolling" -> {
+            // 鍋內滾動水花
+            val sx = if (step % 2 == 0) 16 else 45
+            rect(sx, 33, 3, 2, Color(0xFFFFD180))
+            dot(sx + 1, 31, PixelPalette.steamLight)
+        }
+        "workout" -> {
+            // 上下舉起的啞鈴與汗珠
+            val dy = 24 + if (sin(phase * 4.0 * Math.PI) > 0.2) -3 else 1
+            rect(13, dy, 2, 5, Color(0xFF3B3F45))
+            rect(15, dy + 2, 5, 1, Color(0xFF8C96A3))
+            rect(49, dy, 2, 5, Color(0xFF3B3F45))
+            rect(44, dy + 2, 5, 1, Color(0xFF8C96A3))
+            dot(42, 18 + (step % 2), Color(0xFF78C2FF))
+        }
+    }
 }

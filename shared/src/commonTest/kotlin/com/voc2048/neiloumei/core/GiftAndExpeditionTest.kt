@@ -118,7 +118,7 @@ class GiftAndExpeditionTest {
         assertNull(machine.checkExpeditionCompletion())
         assertTrue((machine.state.activeExpedition?.earnedBroth ?: 0) >= 10)
         assertTrue(machine.state.temperature < 90.0)
-        assertTrue(machine.state.mood < 80)
+        assertEquals(80, machine.state.mood)
 
         val stopped = machine.recallExpeditionEarly()
         assertNotNull(stopped)
@@ -131,14 +131,17 @@ class GiftAndExpeditionTest {
         val clock = FakeClock(0L)
         val machine = PetStateMachine(
             clock,
-            PetState(temperature = 10.0, mood = 10, broth = 300, totalEarnedBroth = 300, lastTickMs = 0L),
+            PetState(temperature = 10.0, mood = 10, broth = 0, totalEarnedBroth = 300, lastTickMs = 0L),
         )
         clock.advanceMs(120 * 60_000L)
         machine.tick()
         assertTrue(machine.state.mood <= -100)
         assertTrue(machine.state.isDead)
+        // Lv 2 -> 免費復活，扣 1 等回到 Lv 1 (totalEarnedBroth = 0)
+        assertEquals(2, machine.state.levelProgress.level)
         assertTrue(machine.reviveWithBroth())
         assertFalse(machine.state.isDead)
+        assertEquals(1, machine.state.levelProgress.level)
         assertTrue(machine.state.mood > 0)
     }
 

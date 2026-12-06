@@ -37,7 +37,7 @@ object ShopCatalog {
             id = WOOD_ID,
             name = "相思木柴",
             category = ShopCategory.FUEL,
-            price = 8,
+            price = 1,
             description = "穩定添火升溫，鍋底暖呼呼。",
             tempDelta = 12.0,
         ),

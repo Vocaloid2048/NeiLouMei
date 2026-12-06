@@ -121,9 +121,28 @@ internal object MacOsWindowBridge {
                 lib.sel_registerName("setHidesOnDeactivate:")?.let { sel ->
                     send.invokeVoid(arrayOf(nsWindow, sel, 0))
                 }
-                // NSFloatingWindowLevel = 3
+                // NSNormalWindowLevel = 0：Discord macOS 視窗擷取僅辨識 kCGWindowLayer == 0 的一般視窗
                 lib.sel_registerName("setLevel:")?.let { sel ->
-                    send.invokeVoid(arrayOf(nsWindow, sel, 3L))
+                    send.invokeVoid(arrayOf(nsWindow, sel, 0L))
+                }
+                // 補上 Titled + FullSizeContentView 並隱藏標題列與三顆交通燈按鈕，讓 Discord 將其辨識為標準可擷取視窗
+                lib.sel_registerName("setStyleMask:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 1L or 32768L))
+                }
+                lib.sel_registerName("setTitlebarAppearsTransparent:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 1))
+                }
+                lib.sel_registerName("setTitleVisibility:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, 1L))
+                }
+                lib.sel_registerName("standardWindowButton:")?.let { btnSel ->
+                    val hideSel = lib.sel_registerName("setHidden:")
+                    if (hideSel != null) {
+                        for (btnType in 0L..2L) {
+                            val btn = send.invokePointer(arrayOf(nsWindow, btnSel, btnType))
+                            if (btn != null) send.invokeVoid(arrayOf(btn, hideSel, 1))
+                        }
+                    }
                 }
                 // NSWindowSharingReadOnly = 1：允許 macOS Discord / ScreenCaptureKit 擷取此視窗
                 lib.sel_registerName("setSharingType:")?.let { sel ->
@@ -162,7 +181,7 @@ internal object MacOsWindowBridge {
                 if (!ignore) {
                     // 其他視窗為前景時，在 AppKit 主執行緒強制刷新 WindowServer 命中區域
                     lib.sel_registerName("setLevel:")?.let { sel ->
-                        send.invokeVoid(arrayOf(nsWindow, sel, 3L))
+                        send.invokeVoid(arrayOf(nsWindow, sel, 0L))
                     }
                     lib.sel_registerName("orderFrontRegardless")?.let { sel ->
                         send.invokeVoid(arrayOf(nsWindow, sel))

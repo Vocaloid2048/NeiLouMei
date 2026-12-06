@@ -3,6 +3,7 @@ package com.voc2048.neiloumei.core.state
 import com.voc2048.neiloumei.core.clock.Clock
 import com.voc2048.neiloumei.core.economy.GiftReward
 import com.voc2048.neiloumei.core.economy.GiftRules
+import com.voc2048.neiloumei.core.economy.LevelCurve
 import com.voc2048.neiloumei.core.economy.OfflineAndPresenceRules
 import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.economy.ShopCatalog
@@ -78,23 +79,16 @@ class PetStateMachine(
                 val heatDrain = ActivityRules.heatCostPerMin(act, nextExp.multiplier) * mins + nextExp.heatRemainder
                 nextTempAfterActivity = (nextTempAfterActivity - heatDrain).coerceIn(0.0, maxTemp)
 
-                val moodDrainTotal = ActivityRules.moodCostPerMin(act, nextExp.multiplier) * mins + nextExp.moodRemainder
-                val wholeMoodDrain = moodDrainTotal.toInt()
-                nextMood = (nextMood - wholeMoodDrain).coerceIn(
-                    OfflineAndPresenceRules.MOOD_MIN,
-                    OfflineAndPresenceRules.MOOD_MAX,
-                )
-                val nextMoodRem = (moodDrainTotal - wholeMoodDrain).coerceAtLeast(0.0)
-
                 val brothGainTotal = ActivityRules.brothPerMin(act, nextExp.multiplier) * mins + nextExp.brothRemainder
                 accruedBroth = brothGainTotal.toInt()
                 val nextBrothRem = (brothGainTotal - accruedBroth).coerceAtLeast(0.0)
 
+                // 掛機活動途中不扣減心情，滷汁每分鐘即時給予
                 nextExp = nextExp.copy(
                     earnedBroth = nextExp.earnedBroth + accruedBroth,
                     brothRemainder = nextBrothRem,
                     heatRemainder = 0.0,
-                    moodRemainder = nextMoodRem,
+                    moodRemainder = 0.0,
                 )
                 if (nextAction !in TRANSIENT_ACTIONS) {
                     nextAction = act.petAction
@@ -102,9 +96,10 @@ class PetStateMachine(
             }
         }
 
-        // 熱度低於 30 後會持續扣減心情，直至心情 -100 死亡（出遊期間不扣至死亡）
+        // 熱度低於 30 後會持續扣減心情，直至心情 -100 死亡（活動／出遊期間不扣心情）
         var nextMoodDrainRem = state.moodDrainRemainder
         if (!isOffline &&
+            nextExp == null &&
             state.presence == Presence.IN_POT &&
             nextTempAfterActivity < OfflineAndPresenceRules.MOOD_HEAT_DRAIN_THRESHOLD &&
             elapsed > 0L
@@ -728,13 +723,31 @@ class PetStateMachine(
     }
 
     fun reviveWithBroth(): Boolean {
-        if ((!state.chilledThrough && !state.isDead) || state.broth < ExpeditionRules.REVIVE_BROTH_COST) return false
+        if (state.isDead) {
+            val curLevel = state.levelProgress.level
+            val nextTotalBroth = if (curLevel > 1) {
+                LevelCurve.thresholdForLevel(curLevel - 1)
+            } else {
+                state.totalEarnedBroth
+            }
+            state = state.copy(
+                totalEarnedBroth = nextTotalBroth,
+                chilledThrough = false,
+                isDead = false,
+                mood = 50,
+                temperature = state.temperature.coerceAtLeast(60.0),
+                failMarks = 0,
+                moodDrainRemainder = 0.0,
+                naturalReviveProgressMs = 0L,
+                cracks = (state.cracks - 1).coerceAtLeast(0),
+                action = PetAction.HAPPY,
+            )
+            return true
+        }
+        if (!state.chilledThrough || state.broth < ExpeditionRules.REVIVE_BROTH_COST) return false
         state = state.copy(
             broth = state.broth - ExpeditionRules.REVIVE_BROTH_COST,
             chilledThrough = false,
-            isDead = false,
-            mood = if (state.mood <= 0) 50 else state.mood,
-            temperature = state.temperature.coerceAtLeast(60.0),
             failMarks = 0,
             moodDrainRemainder = 0.0,
             naturalReviveProgressMs = 0L,
