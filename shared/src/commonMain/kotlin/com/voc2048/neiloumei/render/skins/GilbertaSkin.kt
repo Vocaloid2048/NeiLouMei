@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 internal object GilbertaSkin : SquareDangoSkinBase(
     id = "fang_gilberta",
-    displayName = "偈爾佩塔",
+    displayName = "潔爾佩塔",
     bodyColor = Color(0xFFB5A492),
     bodyHighlight = Color(0xFFCBBBA9),
     bodyShade = Color(0xFF968573),

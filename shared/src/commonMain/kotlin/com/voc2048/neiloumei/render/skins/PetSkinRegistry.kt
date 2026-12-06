@@ -25,6 +25,10 @@ object PetSkinRegistry {
         EmberSkin,
         LifengSkin,
         MifuSkin,
+        DetectiveSkin,
+        TyphonSkin,
+        SiSkin,
+        JueSkin,
     )
 
     private val byId = allSkins.associateBy { it.id }

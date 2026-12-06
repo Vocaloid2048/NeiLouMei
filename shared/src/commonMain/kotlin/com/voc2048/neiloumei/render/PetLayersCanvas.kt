@@ -86,16 +86,15 @@ fun PetLayersCanvas(
         val oy = ((size.height - GRID_SIZE * px) / 2f).roundToInt().toFloat()
         val grid = PixelGridScope(this, px, ox, oy)
 
-        val isMeadow = state.containerId == "meadow_mat"
-        if (isMeadow) {
-            grid.drawMeadowBack()
-        } else {
-            grid.drawPotBack()
-            grid.drawBrothAndBubbles(
-                tier = tier,
-                action = action,
-                phase = effectivePhase,
-            )
+        when (state.containerId) {
+            "meadow_mat" -> grid.drawMeadowBack()
+            "bamboo_steamer" -> grid.drawBambooSteamerBack()
+            "porcelain_bowl" -> grid.drawPorcelainBowlBack()
+            "hot_spring" -> grid.drawHotSpringBack()
+            else -> {
+                grid.drawPotBack()
+                grid.drawBrothAndBubbles(tier = tier, action = action, phase = effectivePhase)
+            }
         }
 
         val activeActivityId = state.activeExpedition?.takeIf { it.isActivity }?.activityId
@@ -115,11 +114,21 @@ fun PetLayersCanvas(
             )
         }
 
-        if (isMeadow) {
-            grid.drawMeadowFront()
-        } else {
-            grid.drawPotFront()
-            grid.drawSteamLayers(tier = tier, action = action, phase = effectivePhase)
+        when (state.containerId) {
+            "meadow_mat" -> grid.drawMeadowFront()
+            "bamboo_steamer" -> {
+                grid.drawBambooSteamerFront()
+                grid.drawSteamLayers(tier = tier, action = action, phase = effectivePhase)
+            }
+            "porcelain_bowl" -> grid.drawPorcelainBowlFront()
+            "hot_spring" -> {
+                grid.drawHotSpringFront()
+                grid.drawSteamLayers(tier = tier, action = action, phase = effectivePhase)
+            }
+            else -> {
+                grid.drawPotFront()
+                grid.drawSteamLayers(tier = tier, action = action, phase = effectivePhase)
+            }
         }
         if (state.presence == Presence.IN_POT && activeActivityId != null && activeActivityId != "endless") {
             grid.drawActivityOverlay(activeActivityId = activeActivityId, phase = animPhase)
@@ -252,6 +261,18 @@ private fun PixelGridScope.drawTeaEggCharacter(
             rect(26 + dragWiggle, y0 - 7, 12, 5, Color(0xFFFFFFFF))
             rect(28 + dragWiggle, y0 - 8, 8, 1, Color(0xFFFFFFFF))
         }
+        "acc_beret" -> {
+            rect(24 + dragWiggle, y0 - 2, 16, 2, Color(0xFF8C4A1C))
+            rect(25 + dragWiggle, y0 - 5, 14, 3, Color(0xFFB36226))
+            rect(31 + dragWiggle, y0 - 6, 2, 1, Color(0xFF6B3612))
+        }
+        "acc_crown" -> {
+            rect(26 + dragWiggle, y0 - 2, 12, 2, Color(0xFFE6B43C))
+            rect(26 + dragWiggle, y0 - 5, 2, 3, Color(0xFFFFD866))
+            rect(31 + dragWiggle, y0 - 6, 2, 4, Color(0xFFFFD866))
+            rect(36 + dragWiggle, y0 - 5, 2, 3, Color(0xFFFFD866))
+            dot(31 + dragWiggle, y0 - 2, Color(0xFFD64545))
+        }
     }
     when (equippedGlassesId) {
         "acc_round_glasses" -> {
@@ -274,6 +295,22 @@ private fun PixelGridScope.drawTeaEggCharacter(
             dot(24 + dragWiggle, gy + 1, Color(0xFF88B4DC))
             dot(35 + dragWiggle, gy + 1, Color(0xFF88B4DC))
         }
+        "acc_monocle" -> {
+            val gy = eyeY - 1
+            rect(34 + dragWiggle, gy, 6, 1, Color(0xFFE6B84C))
+            rect(34 + dragWiggle, gy + 5, 6, 1, Color(0xFFE6B84C))
+            rect(34 + dragWiggle, gy, 1, 6, Color(0xFFE6B84C))
+            rect(39 + dragWiggle, gy, 1, 6, Color(0xFFE6B84C))
+            rect(40 + dragWiggle, gy + 4, 1, 5, Color(0xFFE6B84C))
+        }
+        "acc_star_glasses" -> {
+            val gy = eyeY - 1
+            rect(24 + dragWiggle, gy, 6, 5, Color(0xFFFFD15C))
+            rect(30 + dragWiggle, gy + 2, 4, 1, Color(0xFFFFA834))
+            rect(34 + dragWiggle, gy, 6, 5, Color(0xFFFFD15C))
+            rect(25 + dragWiggle, gy + 1, 4, 3, Color(0xFF4AD2FF))
+            rect(35 + dragWiggle, gy + 1, 4, 3, Color(0xFF4AD2FF))
+        }
     }
     when (equippedNeckId) {
         "acc_red_scarf" -> {
@@ -286,6 +323,18 @@ private fun PixelGridScope.drawTeaEggCharacter(
             rect(x0 + 1, ny, bodyW - 2, 2, Color(0xFF8C4A1C))
             rect(30 + dragWiggle, ny + 2, 4, 3, Color(0xFFFFD15C))
             dot(31 + dragWiggle, ny + 4, Color(0xFFB87B1E))
+        }
+        "acc_bowtie" -> {
+            val ny = y0 + 18 - squashDown
+            rect(27 + dragWiggle, ny, 3, 3, Color(0xFF5A311A))
+            rect(34 + dragWiggle, ny, 3, 3, Color(0xFF5A311A))
+            rect(30 + dragWiggle, ny + 1, 4, 2, Color(0xFF8C4A1C))
+        }
+        "acc_pearl_necklace" -> {
+            val ny = y0 + 18 - squashDown
+            for (px in (x0 + 2)..(x0 + bodyW - 3) step 2) {
+                dot(px, ny + if (px in 28..35) 1 else 0, Color(0xFFFFFBF2))
+            }
         }
     }
 }
@@ -302,6 +351,45 @@ private fun PixelGridScope.drawMeadowFront() {
     dot(18, 43, Color(0xFFFFE066))
     dot(45, 44, Color(0xFFFF9EBB))
     dot(31, 46, Color(0xFFFFFFFF))
+}
+
+private fun PixelGridScope.drawBambooSteamerBack() {
+    rect(12, 34, 40, 6, Color(0xFFB68952))
+    rect(14, 35, 36, 4, Color(0xFFF2E2C4))
+}
+
+private fun PixelGridScope.drawBambooSteamerFront() {
+    rect(11, 39, 42, 2, Color(0xFFE0B87E))
+    rect(11, 41, 42, 11, Color(0xFFC7975A))
+    rect(13, 44, 38, 2, Color(0xFFA6783F))
+    rect(13, 52, 38, 3, Color(0xFF916532))
+}
+
+private fun PixelGridScope.drawPorcelainBowlBack() {
+    rect(12, 35, 40, 5, Color(0xFFF2F6FA))
+    rect(14, 36, 36, 4, Color(0xFFCFE3F2))
+}
+
+private fun PixelGridScope.drawPorcelainBowlFront() {
+    rect(11, 39, 42, 2, Color(0xFF3B6EA8))
+    rect(12, 41, 40, 9, Color(0xFFF7FAFC))
+    rect(15, 50, 34, 4, Color(0xFFE4ECF2))
+    rect(18, 54, 28, 2, Color(0xFF3B6EA8))
+    rect(18, 44, 6, 2, Color(0xFF4E84BE))
+    rect(40, 44, 6, 2, Color(0xFF4E84BE))
+}
+
+private fun PixelGridScope.drawHotSpringBack() {
+    rect(12, 34, 40, 6, Color(0xFF8C5A34))
+    rect(14, 36, 36, 4, Color(0xFF88CBE0))
+}
+
+private fun PixelGridScope.drawHotSpringFront() {
+    rect(11, 39, 42, 2, Color(0xFFB07848))
+    rect(11, 41, 42, 12, Color(0xFF946138))
+    rect(11, 44, 42, 2, Color(0xFF5A524C))
+    rect(11, 50, 42, 2, Color(0xFF5A524C))
+    rect(14, 53, 36, 3, Color(0xFF704828))
 }
 
 private fun PixelGridScope.drawPotFront() {

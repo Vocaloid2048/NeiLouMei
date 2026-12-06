@@ -138,29 +138,40 @@ internal fun AppearancePanel(
                     }
 
                     AppearanceTab.CONTAINER -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            listOf("lou_mei_pot" to "滷水鍋", "meadow_mat" to "草地墊").forEach { (id, title) ->
-                                VisualOptionCard(
-                                    title = title,
-                                    selected = state.containerId == id,
-                                    enabled = true,
-                                    onClick = { onSelectContainer(id) },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    PetLayersCanvas(
-                                        state = PetState(
-                                            characterId = state.characterId,
-                                            containerId = id,
-                                            temperature = 80.0,
-                                        ),
-                                        modifier = Modifier.size(64.dp),
-                                    )
+                        val containers = listOf(
+                            "lou_mei_pot" to "滷水鍋",
+                            "meadow_mat" to "草地墊",
+                            "bamboo_steamer" to "竹蒸籠",
+                            "porcelain_bowl" to "青花瓷碗",
+                            "hot_spring" to "溫泉木桶",
+                        )
+                        containers.chunked(3).forEach { rowContainers ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                rowContainers.forEach { (id, title) ->
+                                    VisualOptionCard(
+                                        title = title,
+                                        selected = state.containerId == id,
+                                        enabled = true,
+                                        onClick = { onSelectContainer(id) },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        PetLayersCanvas(
+                                            state = PetState(
+                                                characterId = state.characterId,
+                                                containerId = id,
+                                                temperature = 80.0,
+                                            ),
+                                            modifier = Modifier.size(64.dp),
+                                        )
+                                    }
+                                }
+                                repeat(3 - rowContainers.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
-                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
 
@@ -339,6 +350,16 @@ private fun AccessoryThumb(itemId: String?) {
                 block(1, 5, 6, 2, Color(0xFFD9D9D9))
                 block(2, 1, 4, 4, Color(0xFFFFFFFF))
             }
+            "acc_beret" -> {
+                block(1, 4, 6, 2, Color(0xFF8C4A1C))
+                block(2, 2, 4, 2, Color(0xFFB36226))
+            }
+            "acc_crown" -> {
+                block(1, 5, 6, 2, Color(0xFFE6B43C))
+                block(1, 2, 1, 3, Color(0xFFFFD866))
+                block(3, 1, 2, 4, Color(0xFFFFD866))
+                block(6, 2, 1, 3, Color(0xFFFFD866))
+            }
             "acc_round_glasses" -> {
                 block(1, 3, 2, 2, Color(0xFFD6A84C))
                 block(3, 4, 2, 1, Color(0xFFD6A84C))
@@ -349,6 +370,15 @@ private fun AccessoryThumb(itemId: String?) {
                 block(3, 3, 2, 1, Color(0xFF1F2226))
                 block(5, 3, 3, 2, Color(0xFF1F2226))
             }
+            "acc_monocle" -> {
+                block(3, 2, 3, 3, Color(0xFFE6B84C))
+                block(5, 5, 1, 2, Color(0xFFE6B84C))
+            }
+            "acc_star_glasses" -> {
+                block(1, 3, 2, 2, Color(0xFFFFD15C))
+                block(3, 4, 2, 1, Color(0xFFFFA834))
+                block(5, 3, 2, 2, Color(0xFFFFD15C))
+            }
             "acc_red_scarf" -> {
                 block(1, 3, 6, 2, Color(0xFFC94436))
                 block(2, 5, 2, 2, Color(0xFFB3382B))
@@ -356,6 +386,16 @@ private fun AccessoryThumb(itemId: String?) {
             "acc_gold_bell_neck" -> {
                 block(1, 3, 6, 1, Color(0xFF8C4A1C))
                 block(3, 4, 2, 3, Color(0xFFFFD15C))
+            }
+            "acc_bowtie" -> {
+                block(1, 3, 2, 3, Color(0xFF5A311A))
+                block(5, 3, 2, 3, Color(0xFF5A311A))
+                block(3, 4, 2, 1, Color(0xFF8C4A1C))
+            }
+            "acc_pearl_necklace" -> {
+                block(1, 3, 1, 1, Color(0xFFFFFBF2))
+                block(3, 4, 2, 1, Color(0xFFFFFBF2))
+                block(6, 3, 1, 1, Color(0xFFFFFBF2))
             }
         }
     }
