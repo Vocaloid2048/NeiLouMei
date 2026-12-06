@@ -56,6 +56,14 @@ class DatSaveRepository(
                 lastGiftGeneratedMs = props.getProperty("lastGiftGeneratedMs")?.toLongOrNull() ?: -1L,
                 isDead = props.getProperty("isDead") == "1",
                 failMarks = props.getProperty("failMarks")?.toIntOrNull() ?: 0,
+                characterId = props.getProperty("characterId") ?: "tea_egg",
+                containerId = props.getProperty("containerId") ?: "lou_mei_pot",
+                unlockedSkinsEncoded = props.getProperty("unlockedSkinsEncoded") ?: "tea_egg",
+                unlockedAccessoriesEncoded = props.getProperty("unlockedAccessoriesEncoded") ?: "acc_leaf_hat",
+                equippedHatId = props.getProperty("equippedHatId") ?: "",
+                equippedGlassesId = props.getProperty("equippedGlassesId") ?: "",
+                equippedNeckId = props.getProperty("equippedNeckId") ?: "",
+                soundMuted = props.getProperty("soundMuted") == "1",
                 inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
                 starredEncoded = props.getProperty("starredEncoded") ?: "",
                 activeExpeditionEncoded = props.getProperty("activeExpeditionEncoded") ?: "",
@@ -94,6 +102,14 @@ class DatSaveRepository(
             setProperty("lastGiftGeneratedMs", snapshot.lastGiftGeneratedMs.toString())
             setProperty("isDead", if (snapshot.isDead) "1" else "0")
             setProperty("failMarks", snapshot.failMarks.toString())
+            setProperty("characterId", snapshot.characterId)
+            setProperty("containerId", snapshot.containerId)
+            setProperty("unlockedSkinsEncoded", snapshot.unlockedSkinsEncoded)
+            setProperty("unlockedAccessoriesEncoded", snapshot.unlockedAccessoriesEncoded)
+            setProperty("equippedHatId", snapshot.equippedHatId)
+            setProperty("equippedGlassesId", snapshot.equippedGlassesId)
+            setProperty("equippedNeckId", snapshot.equippedNeckId)
+            setProperty("soundMuted", if (snapshot.soundMuted) "1" else "0")
             setProperty("inventoryEncoded", snapshot.inventoryEncoded)
             setProperty("starredEncoded", snapshot.starredEncoded)
             setProperty("activeExpeditionEncoded", snapshot.activeExpeditionEncoded)

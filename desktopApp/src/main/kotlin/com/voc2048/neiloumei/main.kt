@@ -29,10 +29,13 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.voc2048.neiloumei.core.economy.OfflineSummary
+import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
 import com.voc2048.neiloumei.platform.DEFAULT_DISCORD_APP_ID
+import com.voc2048.neiloumei.platform.DesktopAutoStart
 import com.voc2048.neiloumei.platform.DesktopInputEdgeCounter
+import com.voc2048.neiloumei.platform.DesktopSoundEngine
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
 import com.voc2048.neiloumei.platform.DiscordIpcClient
 import com.voc2048.neiloumei.platform.SystemClock
@@ -75,6 +78,7 @@ fun main() {
         }
         val discordClient = remember { DiscordIpcClient() }
         val inputCounter = remember { DesktopInputEdgeCounter() }
+        val soundEngine = remember { DesktopSoundEngine() }
         var offlineSummary by remember { mutableStateOf<OfflineSummary?>(null) }
         val stateMachine = remember {
             val loaded = saveRepo.load()
@@ -93,6 +97,7 @@ fun main() {
         var showRenameDialog by remember { mutableStateOf(false) }
         var discordEnabled by remember { mutableStateOf(true) }
         var discordStatus by remember { mutableStateOf(discordClient.statusText) }
+        var autoStartEnabled by remember { mutableStateOf(DesktopAutoStart.isEnabled()) }
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
         var giftToastText by remember { mutableStateOf<String?>(null) }
@@ -110,11 +115,19 @@ fun main() {
         val exitWithSave = {
             persistNow()
             discordClient.disconnect()
+            soundEngine.shutdown()
             exitApplication()
         }
 
+        LaunchedEffect(petState.soundMuted) {
+            soundEngine.muted = petState.soundMuted
+        }
+
         DisposableEffect(Unit) {
-            onDispose { discordClient.disconnect() }
+            onDispose {
+                discordClient.disconnect()
+                soundEngine.shutdown()
+            }
         }
 
         val windowState = rememberWindowState(
@@ -173,6 +186,9 @@ fun main() {
                     }
                     discordStatus = discordClient.statusText
                 }
+                if (probeTicks % 55 == 0 && petState.temperatureTier == TemperatureTier.BOILING) {
+                    soundEngine.playBubbleSoft()
+                }
                 if (probeTicks % 67 == 0) {
                     persistNow()
                 }
@@ -224,6 +240,7 @@ fun main() {
             onPoke = {
                 stateMachine.poke()
                 petState = stateMachine.state
+                soundEngine.playPoke()
             },
             onDragStart = { petState = stateMachine.startDrag() },
             onDragEnd = { petState = stateMachine.endDrag() },
@@ -239,6 +256,7 @@ fun main() {
                         if (reward != null) {
                             petState = stateMachine.state
                             giftToastText = "獲得禮物：${reward.label}"
+                            soundEngine.playGift()
                             persistNow()
                         }
                     },
@@ -264,6 +282,7 @@ fun main() {
                 petScale = petScale,
                 discordEnabled = discordEnabled,
                 discordStatus = discordStatus,
+                autoStartEnabled = autoStartEnabled,
                 onToggleAutoFeed = { enabled ->
                     petState = stateMachine.setAutoHeatEnabled(enabled)
                     persistNow()
@@ -288,6 +307,7 @@ fun main() {
                 onUseItem = { itemId, qty ->
                     if (stateMachine.useItem(itemId, qty) > 0) {
                         petState = stateMachine.state
+                        soundEngine.playStoke()
                         persistNow()
                     }
                 },
@@ -316,6 +336,28 @@ fun main() {
                 },
                 onChangePetScale = { newScale -> petScale = newScale.coerceIn(0.5f, 2.0f) },
                 onToggleDiscord = { enabled -> discordEnabled = enabled },
+                onSelectSkin = { skinId ->
+                    petState = stateMachine.selectCharacterSkin(skinId)
+                    persistNow()
+                },
+                onSelectContainer = { containerId ->
+                    petState = stateMachine.selectContainer(containerId)
+                    persistNow()
+                },
+                onEquipAccessory = { slot, itemId ->
+                    petState = stateMachine.equipAccessory(slot, itemId)
+                    persistNow()
+                },
+                onToggleSoundMuted = { muted ->
+                    petState = stateMachine.setSoundMuted(muted)
+                    soundEngine.muted = muted
+                    persistNow()
+                },
+                onToggleAutoStart = { enabled ->
+                    if (DesktopAutoStart.setEnabled(enabled)) {
+                        autoStartEnabled = enabled
+                    }
+                },
                 onRename = doRename,
                 onHide = { userVisible = false },
                 onExit = exitWithSave,

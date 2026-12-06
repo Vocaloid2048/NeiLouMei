@@ -1,5 +1,7 @@
 package com.voc2048.neiloumei.core.economy
 
+import com.voc2048.neiloumei.core.model.AccessorySlot
+
 /**
  * 商店與背包物品分類。
  * Shop and inventory item categories.
@@ -10,12 +12,13 @@ enum class ShopCategory(val title: String) {
     FOOD("食物"),
     GIFT("禮物"),
     TONIC("補品"),
+    ACCESSORY("飾物"),
     MYSTERY("？？"),
 }
 
 /**
- * 商店道具定義：所有物品皆可購買與使用（含效果數值與簡介）。
- * Shop item definition supporting bulk purchase and usage.
+ * 商店道具定義：所有物品皆可購買與使用（含效果數值、飾物槽位與簡介）。
+ * Shop item definition supporting bulk purchase, usage, and accessory slot equipping.
  */
 data class ShopItem(
     val id: String,
@@ -26,6 +29,7 @@ data class ShopItem(
     val tempDelta: Double = 0.0,
     val moodDelta: Int = 0,
     val brothBonus: Int = 0,
+    val accessorySlot: AccessorySlot? = null,
 )
 
 object ShopCatalog {
@@ -116,6 +120,60 @@ object ShopCatalog {
             description = "不知從哪飄來的神秘配方，效果出人意料。",
             tempDelta = 18.0,
             moodDelta = 20,
+        ),
+        ShopItem(
+            id = "acc_leaf_hat",
+            name = "茶葉小芽",
+            category = ShopCategory.ACCESSORY,
+            price = 30,
+            description = "頭頂冒出可愛嫩綠茶芽（頭飾）。",
+            moodDelta = 8,
+            accessorySlot = AccessorySlot.HAT,
+        ),
+        ShopItem(
+            id = "acc_chef_hat",
+            name = "廚師小帽",
+            category = ShopCategory.ACCESSORY,
+            price = 45,
+            description = "滷水大師專屬高帽（頭飾）。",
+            moodDelta = 10,
+            accessorySlot = AccessorySlot.HAT,
+        ),
+        ShopItem(
+            id = "acc_round_glasses",
+            name = "金絲圓框鏡",
+            category = ShopCategory.ACCESSORY,
+            price = 50,
+            description = "散發書卷氣息的像素眼鏡（眼鏡）。",
+            moodDelta = 12,
+            accessorySlot = AccessorySlot.GLASSES,
+        ),
+        ShopItem(
+            id = "acc_cool_shades",
+            name = "酷炫墨鏡",
+            category = ShopCategory.ACCESSORY,
+            price = 65,
+            description = "黑框像素墨鏡，氣場滿點（眼鏡）。",
+            moodDelta = 15,
+            accessorySlot = AccessorySlot.GLASSES,
+        ),
+        ShopItem(
+            id = "acc_red_scarf",
+            name = "暖茶小圍巾",
+            category = ShopCategory.ACCESSORY,
+            price = 40,
+            description = "暖呼呼的小紅圍巾（頸飾）。",
+            moodDelta = 10,
+            accessorySlot = AccessorySlot.NECK,
+        ),
+        ShopItem(
+            id = "acc_gold_bell_neck",
+            name = "金鈴鐺項圈",
+            category = ShopCategory.ACCESSORY,
+            price = 55,
+            description = "晃動時會清脆作響（頸飾）。",
+            moodDelta = 14,
+            accessorySlot = AccessorySlot.NECK,
         ),
     )
 

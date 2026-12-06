@@ -480,6 +480,11 @@ private fun CategoryItemIcon(category: ShopCategory) {
                 block(3, 4, 6, 6, Color(0xFF69AE49))
                 block(5, 6, 2, 2, Color(0xFFFFFFFF))
             }
+            ShopCategory.ACCESSORY -> {
+                block(3, 5, 6, 4, Color(0xFFD6A84C))
+                block(4, 3, 4, 2, Color(0xFFE87A4A))
+                block(5, 6, 2, 2, Color(0xFFFFF8EC))
+            }
             ShopCategory.MYSTERY -> {
                 block(3, 3, 6, 7, Color(0xFF5A534F))
                 block(5, 4, 2, 2, Color(0xFFFFD180))

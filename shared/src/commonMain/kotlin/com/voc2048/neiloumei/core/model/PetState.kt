@@ -5,6 +5,12 @@ import com.voc2048.neiloumei.core.economy.LevelProgress
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
 
+enum class AccessorySlot(val title: String) {
+    HAT("頭飾"),
+    GLASSES("眼鏡"),
+    NECK("頸飾"),
+}
+
 /**
  * 阿茶與滷水鍋的不可變核心狀態快照（區分寵物本體 characterId 與承載物 containerId）。
  * Immutable core state snapshot separating pet characterId and containerId.
@@ -40,6 +46,12 @@ data class PetState(
     val pendingGifts: Int = 0,
     val lastGiftGeneratedMs: Long = -1L,
     val unlockedSkins: Set<String> = setOf("tea_egg"),
+    val unlockedContainers: Set<String> = setOf("lou_mei_pot", "meadow_mat"),
+    val unlockedAccessories: Set<String> = setOf("acc_leaf_hat"),
+    val equippedHatId: String? = null,
+    val equippedGlassesId: String? = null,
+    val equippedNeckId: String? = null,
+    val soundMuted: Boolean = false,
     val failMarks: Int = 0,
     val isDead: Boolean = false,
     val moodDrainRemainder: Double = 0.0,

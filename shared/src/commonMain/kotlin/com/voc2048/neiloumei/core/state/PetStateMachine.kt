@@ -15,6 +15,7 @@ import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.expedition.ExpeditionSettlement
+import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
@@ -315,6 +316,37 @@ class PetStateMachine(
         return true
     }
 
+    fun equipAccessory(slot: AccessorySlot, itemId: String?): PetState {
+        if (itemId != null && itemId !in state.unlockedAccessories && state.itemCount(itemId) <= 0) {
+            return state
+        }
+        state = when (slot) {
+            AccessorySlot.HAT -> state.copy(equippedHatId = itemId)
+            AccessorySlot.GLASSES -> state.copy(equippedGlassesId = itemId)
+            AccessorySlot.NECK -> state.copy(equippedNeckId = itemId)
+        }
+        return state
+    }
+
+    fun selectCharacterSkin(characterId: String): PetState {
+        if (characterId in state.unlockedSkins) {
+            state = state.copy(characterId = characterId)
+        }
+        return state
+    }
+
+    fun selectContainer(containerId: String): PetState {
+        if (containerId in state.unlockedContainers) {
+            state = state.copy(containerId = containerId)
+        }
+        return state
+    }
+
+    fun setSoundMuted(muted: Boolean): PetState {
+        state = state.copy(soundMuted = muted)
+        return state
+    }
+
     fun setAutoHeatEnabled(enabled: Boolean): PetState {
         state = state.copy(autoHeatUnlocked = true, autoHeatEnabled = enabled)
         return state
@@ -350,9 +382,15 @@ class PetStateMachine(
         val nextInv = state.inventory.toMutableMap()
         val newQty = (nextInv[itemId] ?: 0) + quantity
         nextInv[itemId] = newQty
+        val nextUnlockedAcc = if (item.accessorySlot != null) {
+            state.unlockedAccessories + itemId
+        } else {
+            state.unlockedAccessories
+        }
         state = state.copy(
             broth = state.broth - totalCost,
             inventory = nextInv,
+            unlockedAccessories = nextUnlockedAcc,
             charcoalCount = if (itemId == ShopCatalog.CHARCOAL_ID) newQty else state.charcoalCount,
         )
         return true
@@ -361,6 +399,12 @@ class PetStateMachine(
     fun useItem(itemId: String, quantity: Int): Int {
         if (quantity <= 0) return 0
         val item = ShopCatalog.findById(itemId) ?: return 0
+        if (item.accessorySlot != null) {
+            val owned = state.itemCount(itemId) > 0 || itemId in state.unlockedAccessories
+            if (!owned) return 0
+            equipAccessory(item.accessorySlot, itemId)
+            return 1
+        }
         val owned = state.itemCount(itemId)
         val count = quantity.coerceAtMost(owned)
         if (count <= 0) return 0

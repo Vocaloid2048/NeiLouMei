@@ -5,6 +5,7 @@ import com.voc2048.neiloumei.core.expedition.ActivityRules
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
+import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.core.state.PetStateMachine
@@ -175,5 +176,34 @@ class GiftAndExpeditionTest {
         assertEquals(10, machine.state.keystrokeBrothRemainder)
         assertEquals(0, machine.state.sessionEarnedBroth)
         assertEquals(0, machine.state.inputCounter)
+    }
+
+    @Test
+    fun accessoriesSkinsContainersAndMuteWork() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(
+                broth = 200,
+                totalEarnedBroth = 200,
+                unlockedSkins = setOf("tea_egg", "endchi_lv1"),
+                lastTickMs = 0L,
+            ),
+        )
+        assertTrue(machine.buyItem("acc_round_glasses", 1))
+        assertEquals(1, machine.useItem("acc_round_glasses", 1))
+        assertEquals("acc_round_glasses", machine.state.equippedGlassesId)
+
+        machine.equipAccessory(AccessorySlot.HAT, "acc_leaf_hat")
+        assertEquals("acc_leaf_hat", machine.state.equippedHatId)
+
+        machine.selectCharacterSkin("endchi_lv1")
+        assertEquals("endchi_lv1", machine.state.characterId)
+
+        machine.selectContainer("meadow_mat")
+        assertEquals("meadow_mat", machine.state.containerId)
+
+        machine.setSoundMuted(true)
+        assertTrue(machine.state.soundMuted)
     }
 }

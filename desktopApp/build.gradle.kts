@@ -25,8 +25,24 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "com.voc2048.neiloumei"
+            packageName = "你滷味"
             packageVersion = "1.0.0"
+            vendor = "voc2048"
+            description = "你滷味 / Your Lou Mei — 桌面像素茶葉蛋桌寵"
+
+            macOS {
+                bundleID = "com.voc2048.neiloumei"
+                dockName = "你滷味"
+                iconFile.set(project.file("src/main/resources/app-icon.icns"))
+            }
+            windows {
+                menuGroup = "你滷味"
+                shortcut = true
+                iconFile.set(project.file("src/main/resources/app-icon.ico"))
+            }
+            linux {
+                iconFile.set(project.file("src/main/resources/app-icon.png"))
+            }
         }
     }
 }

@@ -83,16 +83,22 @@ fun PetLayersCanvas(
         val oy = ((size.height - GRID_SIZE * px) / 2f).roundToInt().toFloat()
         val grid = PixelGridScope(this, px, ox, oy)
 
-        grid.drawPotBack()
-        grid.drawBrothAndBubbles(
-            tier = tier,
-            action = action,
-            phase = effectivePhase,
-        )
+        val isMeadow = state.containerId == "meadow_mat"
+        if (isMeadow) {
+            grid.drawMeadowBack()
+        } else {
+            grid.drawPotBack()
+            grid.drawBrothAndBubbles(
+                tier = tier,
+                action = action,
+                phase = effectivePhase,
+            )
+        }
 
         val activeActivityId = state.activeExpedition?.takeIf { it.isActivity }?.activityId
         if (state.presence == Presence.IN_POT) {
             grid.drawTeaEggCharacter(
+                characterId = state.characterId,
                 cracks = state.cracks,
                 action = action,
                 squash = squash,
@@ -100,14 +106,21 @@ fun PetLayersCanvas(
                 phase = effectivePhase,
                 tier = tier,
                 activeActivityId = activeActivityId,
+                equippedHatId = state.equippedHatId,
+                equippedGlassesId = state.equippedGlassesId,
+                equippedNeckId = state.equippedNeckId,
             )
         }
 
-        grid.drawPotFront()
+        if (isMeadow) {
+            grid.drawMeadowFront()
+        } else {
+            grid.drawPotFront()
+            grid.drawSteamLayers(tier = tier, action = action, phase = effectivePhase)
+        }
         if (state.presence == Presence.IN_POT && activeActivityId != null && activeActivityId != "endless") {
             grid.drawActivityOverlay(activeActivityId = activeActivityId, phase = animPhase)
         }
-        grid.drawSteamLayers(tier = tier, action = action, phase = effectivePhase)
         if (action == PetAction.SLEEP && state.presence == Presence.IN_POT) {
             grid.drawSleepZzz(phase = effectivePhase)
         }
@@ -182,6 +195,7 @@ private fun PixelGridScope.drawBrothAndBubbles(
 }
 
 private fun PixelGridScope.drawTeaEggCharacter(
+    characterId: String = "tea_egg",
     cracks: Int,
     action: PetAction,
     squash: Float,
@@ -189,6 +203,9 @@ private fun PixelGridScope.drawTeaEggCharacter(
     phase: Float,
     tier: TemperatureTier,
     activeActivityId: String? = null,
+    equippedHatId: String? = null,
+    equippedGlassesId: String? = null,
+    equippedNeckId: String? = null,
 ) {
     val bob = when {
         activeActivityId == "gaming" -> if (sin(phase * 6.0 * Math.PI) > 0.0) -1 else 0
@@ -206,29 +223,39 @@ private fun PixelGridScope.drawTeaEggCharacter(
     val bodyW = 22 + squashOut * 2
     val y0 = 16 + bob + liftGrid + squashDown
 
+    val isEndchi = characterId == "endchi_lv1"
+    val bodyMain = if (isEndchi) Color(0xFFF3F4F6) else PixelPalette.eggShell
+    val bodyHi = if (isEndchi) Color(0xFFFFFFFF) else PixelPalette.eggShellHighlight
+    val bodyShade = if (isEndchi) Color(0xFFD5DAE0) else PixelPalette.eggShellShade
+
     // 1. 方圓團子輪廓（無深色外描邊）
-    rect(x0 + 3, y0, bodyW - 6, 1, PixelPalette.eggShellHighlight)
-    rect(x0 + 2, y0 + 1, bodyW - 4, 1, PixelPalette.eggShellHighlight)
-    rect(x0 + 1, y0 + 2, bodyW - 2, 2, PixelPalette.eggShell)
-    rect(x0, y0 + 4, bodyW, 21 - squashDown, PixelPalette.eggShell)
+    rect(x0 + 3, y0, bodyW - 6, 1, bodyHi)
+    rect(x0 + 2, y0 + 1, bodyW - 4, 1, bodyHi)
+    rect(x0 + 1, y0 + 2, bodyW - 2, 2, bodyMain)
+    rect(x0, y0 + 4, bodyW, 21 - squashDown, bodyMain)
 
-    // 亮面與茶色陰影
-    rect(x0 + 2, y0 + 2, 4, 1, PixelPalette.eggShellHighlight)
-    rect(x0 + 1, y0 + 3, 2, 4, PixelPalette.eggShellHighlight)
-    rect(x0 + bodyW - 2, y0 + 4, 2, 19 - squashDown, PixelPalette.eggShellShade)
-    rect(x0 + bodyW - 3, y0 + 2, 2, 2, PixelPalette.eggShellShade)
+    // 亮面與陰影
+    rect(x0 + 2, y0 + 2, 4, 1, bodyHi)
+    rect(x0 + 1, y0 + 3, 2, 4, bodyHi)
+    rect(x0 + bodyW - 2, y0 + 4, 2, 19 - squashDown, bodyShade)
+    rect(x0 + bodyW - 3, y0 + 2, 2, 2, bodyShade)
 
-    // 2. 大理石茶葉滲色細紋
-    rect(x0 + 2, y0 + 3, 3, 1, PixelPalette.eggTeaVein)
-    dot(x0 + 5, y0 + 4, PixelPalette.eggTeaVein)
-    dot(x0 + 4, y0 + 5, PixelPalette.eggTeaVeinDark)
+    // 2. 茶葉滲色細紋 或 Endchi 金色 L 髮夾
+    if (isEndchi) {
+        rect(x0 + bodyW - 6, y0 + 2, 2, 5, Color(0xFFE0B44B))
+        rect(x0 + bodyW - 6, y0 + 6, 4, 2, Color(0xFFE0B44B))
+    } else {
+        rect(x0 + 2, y0 + 3, 3, 1, PixelPalette.eggTeaVein)
+        dot(x0 + 5, y0 + 4, PixelPalette.eggTeaVein)
+        dot(x0 + 4, y0 + 5, PixelPalette.eggTeaVeinDark)
 
-    rect(x0 + bodyW - 6, y0 + 5, 3, 1, PixelPalette.eggTeaVein)
-    rect(x0 + bodyW - 4, y0 + 6, 2, 1, PixelPalette.eggTeaVeinDark)
-    dot(x0 + bodyW - 5, y0 + 7, PixelPalette.eggTeaVein)
+        rect(x0 + bodyW - 6, y0 + 5, 3, 1, PixelPalette.eggTeaVein)
+        rect(x0 + bodyW - 4, y0 + 6, 2, 1, PixelPalette.eggTeaVeinDark)
+        dot(x0 + bodyW - 5, y0 + 7, PixelPalette.eggTeaVein)
 
-    rect(x0 + 1, y0 + 16 - squashDown, 2, 1, PixelPalette.eggTeaVein)
-    dot(x0 + 3, y0 + 17 - squashDown, PixelPalette.eggTeaVeinDark)
+        rect(x0 + 1, y0 + 16 - squashDown, 2, 1, PixelPalette.eggTeaVein)
+        dot(x0 + 3, y0 + 17 - squashDown, PixelPalette.eggTeaVeinDark)
+    }
 
     // 3. Minecraft 方塊大眼（依活動調整眼神：摸魚半閉眼、讀書專注、操肌濃眉）
     val eyeY = y0 + 10
@@ -272,6 +299,69 @@ private fun PixelGridScope.drawTeaEggCharacter(
         rect(37 + dragWiggle, y0 + 13, 2, 2, PixelPalette.eggCrack)
         rect(36 + dragWiggle, y0 + 15, 2, 2, PixelPalette.eggCrack)
     }
+
+    // 6. 三槽位飾物渲染（頭飾、眼鏡、頸飾）
+    when (equippedHatId) {
+        "acc_leaf_hat" -> {
+            rect(31 + dragWiggle, y0 - 3, 2, 3, Color(0xFF4C8C38))
+            rect(28 + dragWiggle, y0 - 4, 3, 2, Color(0xFF72BA56))
+            rect(33 + dragWiggle, y0 - 5, 3, 2, Color(0xFF8CD16D))
+        }
+        "acc_chef_hat" -> {
+            rect(25 + dragWiggle, y0 - 2, 14, 2, Color(0xFFEAEAEA))
+            rect(26 + dragWiggle, y0 - 7, 12, 5, Color(0xFFFFFFFF))
+            rect(28 + dragWiggle, y0 - 8, 8, 1, Color(0xFFFFFFFF))
+        }
+    }
+    when (equippedGlassesId) {
+        "acc_round_glasses" -> {
+            val gy = eyeY - 1
+            rect(24 + dragWiggle, gy, 6, 1, Color(0xFFD6A84C))
+            rect(24 + dragWiggle, gy + 5, 6, 1, Color(0xFFD6A84C))
+            rect(24 + dragWiggle, gy, 1, 6, Color(0xFFD6A84C))
+            rect(29 + dragWiggle, gy, 1, 6, Color(0xFFD6A84C))
+            rect(30 + dragWiggle, gy + 2, 4, 1, Color(0xFFD6A84C))
+            rect(34 + dragWiggle, gy, 6, 1, Color(0xFFD6A84C))
+            rect(34 + dragWiggle, gy + 5, 6, 1, Color(0xFFD6A84C))
+            rect(34 + dragWiggle, gy, 1, 6, Color(0xFFD6A84C))
+            rect(39 + dragWiggle, gy, 1, 6, Color(0xFFD6A84C))
+        }
+        "acc_cool_shades" -> {
+            val gy = eyeY
+            rect(23 + dragWiggle, gy, 7, 4, Color(0xFF1F2226))
+            rect(30 + dragWiggle, gy + 1, 4, 1, Color(0xFF1F2226))
+            rect(34 + dragWiggle, gy, 7, 4, Color(0xFF1F2226))
+            dot(24 + dragWiggle, gy + 1, Color(0xFF88B4DC))
+            dot(35 + dragWiggle, gy + 1, Color(0xFF88B4DC))
+        }
+    }
+    when (equippedNeckId) {
+        "acc_red_scarf" -> {
+            val ny = y0 + 18 - squashDown
+            rect(x0 + 1, ny, bodyW - 2, 3, Color(0xFFC94436))
+            rect(x0 + 4, ny + 3, 4, 4, Color(0xFFB3382B))
+        }
+        "acc_gold_bell_neck" -> {
+            val ny = y0 + 18 - squashDown
+            rect(x0 + 1, ny, bodyW - 2, 2, Color(0xFF8C4A1C))
+            rect(30 + dragWiggle, ny + 2, 4, 3, Color(0xFFFFD15C))
+            dot(31 + dragWiggle, ny + 4, Color(0xFFB87B1E))
+        }
+    }
+}
+
+private fun PixelGridScope.drawMeadowBack() {
+    rect(12, 36, 40, 6, Color(0xFF6BA84F))
+    rect(10, 40, 44, 4, Color(0xFF568E3E))
+}
+
+private fun PixelGridScope.drawMeadowFront() {
+    rect(11, 40, 42, 8, Color(0xFF639E48))
+    rect(13, 48, 38, 6, Color(0xFF4F8238))
+    rect(16, 54, 32, 3, Color(0xFF3E692B))
+    dot(18, 43, Color(0xFFFFE066))
+    dot(45, 44, Color(0xFFFF9EBB))
+    dot(31, 46, Color(0xFFFFFFFF))
 }
 
 private fun PixelGridScope.drawPotFront() {
