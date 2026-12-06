@@ -22,6 +22,9 @@ import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.core.model.TemperatureTier
+import com.voc2048.neiloumei.render.skins.CharacterRenderContext
+import com.voc2048.neiloumei.render.skins.PetSkinRegistry
+import com.voc2048.neiloumei.render.skins.PixelGridScope
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -127,24 +130,6 @@ fun PetLayersCanvas(
     }
 }
 
-private class PixelGridScope(
-    private val scope: DrawScope,
-    private val px: Float,
-    private val ox: Float,
-    private val oy: Float,
-) {
-    fun rect(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
-        if (gw <= 0 || gh <= 0) return
-        scope.drawRect(
-            color = color,
-            topLeft = Offset(ox + gx * px, oy + gy * px),
-            size = Size(gw * px, gh * px),
-        )
-    }
-
-    fun dot(gx: Int, gy: Int, color: Color) = rect(gx, gy, 1, 1, color)
-}
-
 private fun PixelGridScope.drawPotBack() {
     rect(14, 33, 36, 2, PixelPalette.potRimBack)
     rect(12, 35, 40, 8, PixelPalette.potBack)
@@ -223,71 +208,21 @@ private fun PixelGridScope.drawTeaEggCharacter(
     val bodyW = 22 + squashOut * 2
     val y0 = 16 + bob + liftGrid + squashDown
 
-    val isEndchi = characterId == "endchi_lv1"
-    if (isEndchi) {
-        drawFangTuanTuan(
-            x0 = x0,
-            y0 = y0,
-            bodyW = bodyW,
-            squashDown = squashDown,
-            dragWiggle = dragWiggle,
-            action = action,
-            phase = phase,
-            activeActivityId = activeActivityId,
+    with(PetSkinRegistry.findById(characterId)) {
+        drawCharacter(
+            CharacterRenderContext(
+                x0 = x0,
+                y0 = y0,
+                bodyW = bodyW,
+                squashDown = squashDown,
+                dragWiggle = dragWiggle,
+                action = action,
+                phase = phase,
+                tier = tier,
+                cracks = cracks,
+                activeActivityId = activeActivityId,
+            ),
         )
-    } else {
-        // 1. 方圓茶葉蛋輪廓（無深色外描邊）
-        rect(x0 + 3, y0, bodyW - 6, 1, PixelPalette.eggShellHighlight)
-        rect(x0 + 2, y0 + 1, bodyW - 4, 1, PixelPalette.eggShellHighlight)
-        rect(x0 + 1, y0 + 2, bodyW - 2, 2, PixelPalette.eggShell)
-        rect(x0, y0 + 4, bodyW, 21 - squashDown, PixelPalette.eggShell)
-
-        // 亮面與陰影
-        rect(x0 + 2, y0 + 2, 4, 1, PixelPalette.eggShellHighlight)
-        rect(x0 + 1, y0 + 3, 2, 4, PixelPalette.eggShellHighlight)
-        rect(x0 + bodyW - 2, y0 + 4, 2, 19 - squashDown, PixelPalette.eggShellShade)
-        rect(x0 + bodyW - 3, y0 + 2, 2, 2, PixelPalette.eggShellShade)
-
-        // 2. 大理石茶葉滲色細紋
-        rect(x0 + 2, y0 + 3, 3, 1, PixelPalette.eggTeaVein)
-        dot(x0 + 5, y0 + 4, PixelPalette.eggTeaVein)
-        dot(x0 + 4, y0 + 5, PixelPalette.eggTeaVeinDark)
-
-        rect(x0 + bodyW - 6, y0 + 5, 3, 1, PixelPalette.eggTeaVein)
-        rect(x0 + bodyW - 4, y0 + 6, 2, 1, PixelPalette.eggTeaVeinDark)
-        dot(x0 + bodyW - 5, y0 + 7, PixelPalette.eggTeaVein)
-
-        rect(x0 + 1, y0 + 16 - squashDown, 2, 1, PixelPalette.eggTeaVein)
-        dot(x0 + 3, y0 + 17 - squashDown, PixelPalette.eggTeaVeinDark)
-
-        // 3. Minecraft 方塊大眼
-        val eyeY = y0 + 10
-        if (action == PetAction.SLEEP || activeActivityId == "slack") {
-            rect(25 + dragWiggle, eyeY + 2, 4, 1, PixelPalette.eggEye)
-            rect(35 + dragWiggle, eyeY + 2, 4, 1, PixelPalette.eggEye)
-        } else {
-            rect(25 + dragWiggle, eyeY, 4, 4, PixelPalette.eggEye)
-            rect(35 + dragWiggle, eyeY, 4, 4, PixelPalette.eggEye)
-            dot(25 + dragWiggle, eyeY, PixelPalette.eggEyeHighlight)
-            dot(35 + dragWiggle, eyeY, PixelPalette.eggEyeHighlight)
-            if (activeActivityId == "workout") {
-                rect(25 + dragWiggle, eyeY - 2, 4, 1, PixelPalette.eggCrack)
-                rect(35 + dragWiggle, eyeY - 2, 4, 1, PixelPalette.eggCrack)
-            }
-        }
-
-        // 4. 嘴巴（唱歌時張口、其餘為微微笑 ω 嘴）
-        val mouthY = y0 + 15
-        if (activeActivityId == "singing" && sin(phase * 6.0 * Math.PI) > -0.2) {
-            rect(30 + dragWiggle, mouthY, 4, 3, PixelPalette.eggMouth)
-            rect(31 + dragWiggle, mouthY + 1, 2, 1, Color(0xFFD9796C))
-        } else {
-            dot(29 + dragWiggle, mouthY, PixelPalette.eggMouth)
-            dot(30 + dragWiggle, mouthY + 1, PixelPalette.eggMouth)
-            rect(31 + dragWiggle, mouthY, 2, 1, PixelPalette.eggMouth)
-            dot(33 + dragWiggle, mouthY + 1, PixelPalette.eggMouth)
-            dot(34 + dragWiggle, mouthY, PixelPalette.eggMouth)
-        }
     }
     val eyeY = y0 + 10
 
@@ -353,104 +288,6 @@ private fun PixelGridScope.drawTeaEggCharacter(
             dot(31 + dragWiggle, ny + 4, Color(0xFFB87B1E))
         }
     }
-}
-
-/**
- * 方團團（莊方宜 SVG 像素化）：米白圓角方體、暗紅雙鹿角、右上交叉 OK 繃、半睜薄荷綠眼與 ω 嘴，
- * 完整支援基礎動畫與全部 8 種日常活動動畫。
- * FangTuanTuan pixel-art renderer adapted from 莊方宜.svg with full base and activity animation support.
- */
-private fun PixelGridScope.drawFangTuanTuan(
-    x0: Int,
-    y0: Int,
-    bodyW: Int,
-    squashDown: Int,
-    dragWiggle: Int,
-    action: PetAction,
-    phase: Float,
-    activeActivityId: String?,
-) {
-    val outline = Color(0xFF141212)
-    val cream = Color(0xFFF4F1DB)
-    val creamHi = Color(0xFFFFFDF0)
-    val creamShade = Color(0xFFDBD6BA)
-    val horn = Color(0xFF9C3E42)
-    val hairpin = Color(0xFFB4B09D)
-    val eyeMint = Color(0xFFA9DFCD)
-    val footGrey = Color(0xFF606366)
-
-    // 1. 頭頂雙暗紅鹿角（會隨角色微幅晃動）
-    val hornBob = if (activeActivityId == "gaming" || activeActivityId == "singing") {
-        if (sin(phase * 6.0 * Math.PI) > 0.0) -1 else 0
-    } else 0
-    val lx = x0 + 2
-    val rx = x0 + bodyW - 6
-    val hy = y0 - 5 + hornBob
-    rect(lx, hy + 2, 4, 3, horn)
-    rect(lx - 1, hy, 2, 3, horn)
-    rect(lx + 2, hy + 1, 2, 2, horn)
-    rect(lx + 1, hy + 5, 3, 1, outline)
-
-    rect(rx, hy + 2, 4, 3, horn)
-    rect(rx + 3, hy, 2, 3, horn)
-    rect(rx, hy + 1, 2, 2, horn)
-    rect(rx, hy + 5, 3, 1, outline)
-
-    // 2. 圓角方體輪廓與米白填色
-    val h = 23 - squashDown
-    rect(x0 + 2, y0, bodyW - 4, 1, outline)
-    rect(x0 + 1, y0 + 1, bodyW - 2, 1, outline)
-    rect(x0, y0 + 2, bodyW, h - 2, outline)
-    rect(x0 + 2, y0 + 1, bodyW - 4, 1, creamHi)
-    rect(x0 + 1, y0 + 2, bodyW - 2, h - 3, cream)
-    rect(x0 + 2, y0 + 2, 4, 2, creamHi)
-    rect(x0 + bodyW - 3, y0 + 3, 2, h - 5, creamShade)
-
-    // 3. 右上角交叉 OK 繃／髮飾
-    val bx = x0 + bodyW - 4
-    val by = y0 + 1
-    dot(bx, by, hairpin)
-    dot(bx + 2, by, hairpin)
-    dot(bx + 1, by + 1, hairpin)
-    dot(bx, by + 2, hairpin)
-    dot(bx + 2, by + 2, hairpin)
-
-    // 4. 短斜眉與半睜薄荷綠大眼
-    val eyeY = y0 + 8
-    rect(25 + dragWiggle, eyeY - 2, 3, 1, outline)
-    rect(36 + dragWiggle, eyeY - 2, 3, 1, outline)
-    if (action == PetAction.SLEEP || activeActivityId == "slack") {
-        rect(24 + dragWiggle, eyeY + 2, 5, 1, outline)
-        rect(35 + dragWiggle, eyeY + 2, 5, 1, outline)
-    } else {
-        // 眼白與薄荷綠虹膜 + 上眼瞼
-        rect(24 + dragWiggle, eyeY, 6, 5, Color(0xFFFFFFFF))
-        rect(34 + dragWiggle, eyeY, 6, 5, Color(0xFFFFFFFF))
-        rect(25 + dragWiggle, eyeY + 1, 4, 4, eyeMint)
-        rect(35 + dragWiggle, eyeY + 1, 4, 4, eyeMint)
-        rect(24 + dragWiggle, eyeY, 6, 1, outline)
-        rect(34 + dragWiggle, eyeY, 6, 1, outline)
-    }
-
-    // 5. ω 嘴（唱歌時張口）
-    val mouthY = y0 + 15
-    if (activeActivityId == "singing" && sin(phase * 6.0 * Math.PI) > -0.2) {
-        rect(30 + dragWiggle, mouthY, 4, 3, outline)
-        rect(31 + dragWiggle, mouthY + 1, 2, 1, horn)
-    } else {
-        dot(29 + dragWiggle, mouthY, outline)
-        dot(30 + dragWiggle, mouthY + 1, outline)
-        rect(31 + dragWiggle, mouthY, 2, 1, outline)
-        dot(33 + dragWiggle, mouthY + 1, outline)
-        dot(34 + dragWiggle, mouthY, outline)
-    }
-
-    // 6. 底部圓形小腳
-    val fy = y0 + h - 2
-    rect(x0 + 4, fy, 4, 3, outline)
-    rect(x0 + 5, fy + 1, 2, 2, footGrey)
-    rect(x0 + bodyW - 8, fy, 4, 3, outline)
-    rect(x0 + bodyW - 7, fy + 1, 2, 2, footGrey)
 }
 
 private fun PixelGridScope.drawMeadowBack() {

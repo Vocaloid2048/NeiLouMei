@@ -4,13 +4,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,10 +38,19 @@ import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.render.PetLayersCanvas
+import com.voc2048.neiloumei.render.skins.PetSkinRegistry
+
+private enum class AppearanceTab(val title: String) {
+    CHARACTER("角色"),
+    CONTAINER("承載物"),
+    HAT("頭飾"),
+    GLASSES("眼鏡"),
+    NECK("頸飾"),
+}
 
 /**
- * 獨立外觀分頁：左側圖像化選擇角色（阿茶／方團團）、承載物與三槽位飾物，右側提供即時動畫預覽。
- * Dedicated visual Appearance tab with character/container/3-slot accessory cards and live animation preview.
+ * 獨立外觀分頁：左側以 Tab / Chip 列切換「角色、承載物、頭飾、眼鏡、頸飾」圖像化選擇，右側提供即時動畫預覽。
+ * Dedicated Appearance tab with chip-based category selector and live animation preview.
  */
 @Composable
 internal fun AppearancePanel(
@@ -47,6 +59,7 @@ internal fun AppearancePanel(
     onSelectContainer: (String) -> Unit,
     onEquipAccessory: (AccessorySlot, String?) -> Unit,
 ) {
+    var activeTab by remember { mutableStateOf(AppearanceTab.CHARACTER) }
     var previewActivityId by remember { mutableStateOf<String?>(null) }
 
     Row(
@@ -54,91 +67,139 @@ internal fun AppearancePanel(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        // 左側：圖像化角色、承載物與三槽位飾物選擇
+        // 左側：Tab / Chip 列 + 圖像化三欄網格
         Column(
             modifier = Modifier.weight(0.58f),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SectionCard(title = "角色選擇") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf("tea_egg" to "茶葉蛋 阿茶", "endchi_lv1" to "方團團").forEach { (id, title) ->
-                        val unlocked = id in state.unlockedSkins
-                        val selected = state.characterId == id
-                        VisualOptionCard(
-                            title = if (unlocked) title else "$title（未解鎖）",
-                            selected = selected,
-                            enabled = unlocked,
-                            onClick = { onSelectSkin(id) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            PetLayersCanvas(
-                                state = PetState(
-                                    characterId = id,
-                                    containerId = state.containerId,
-                                    temperature = 80.0,
-                                ),
-                                modifier = Modifier.size(64.dp),
-                            )
-                        }
-                    }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AppearanceTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    Text(
+                        text = tab.title,
+                        color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) Color(0xFF9E531A) else Color(0xFFFFFDF9))
+                            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                            .clickable { activeTab = tab }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
                 }
             }
 
-            SectionCard(title = "承載物選擇") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf("lou_mei_pot" to "滷水鍋", "meadow_mat" to "草地墊").forEach { (id, title) ->
-                        val selected = state.containerId == id
-                        VisualOptionCard(
-                            title = title,
-                            selected = selected,
-                            enabled = true,
-                            onClick = { onSelectContainer(id) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            PetLayersCanvas(
-                                state = PetState(
-                                    characterId = state.characterId,
-                                    containerId = id,
-                                    temperature = 80.0,
-                                ),
-                                modifier = Modifier.size(64.dp),
-                            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFFFFDF9))
+                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                when (activeTab) {
+                    AppearanceTab.CHARACTER -> {
+                        PetSkinRegistry.allOptions.chunked(3).forEach { rowSkins ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                rowSkins.forEach { (id, title) ->
+                                    val unlocked = id in state.unlockedSkins
+                                    VisualOptionCard(
+                                        title = if (unlocked) title else "$title（未解鎖）",
+                                        selected = state.characterId == id,
+                                        enabled = unlocked,
+                                        onClick = { onSelectSkin(id) },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        PetLayersCanvas(
+                                            state = PetState(
+                                                characterId = id,
+                                                containerId = state.containerId,
+                                                temperature = 80.0,
+                                            ),
+                                            modifier = Modifier.size(64.dp),
+                                        )
+                                    }
+                                }
+                                repeat(3 - rowSkins.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
-                }
-            }
 
-            AccessorySlot.entries.forEach { slot ->
-                val currentEquipped = when (slot) {
-                    AccessorySlot.HAT -> state.equippedHatId
-                    AccessorySlot.GLASSES -> state.equippedGlassesId
-                    AccessorySlot.NECK -> state.equippedNeckId
-                }
-                val slotItems = ShopCatalog.items.filter { it.accessorySlot == slot }
-                SectionCard(title = "${slot.title}槽位") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        VisualOptionCard(
-                            title = "不配戴",
-                            selected = currentEquipped == null,
-                            enabled = true,
-                            onClick = { onEquipAccessory(slot, null) },
-                            modifier = Modifier.weight(1f),
+                    AppearanceTab.CONTAINER -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            AccessoryThumb(itemId = null)
+                            listOf("lou_mei_pot" to "滷水鍋", "meadow_mat" to "草地墊").forEach { (id, title) ->
+                                VisualOptionCard(
+                                    title = title,
+                                    selected = state.containerId == id,
+                                    enabled = true,
+                                    onClick = { onSelectContainer(id) },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    PetLayersCanvas(
+                                        state = PetState(
+                                            characterId = state.characterId,
+                                            containerId = id,
+                                            temperature = 80.0,
+                                        ),
+                                        modifier = Modifier.size(64.dp),
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
                         }
-                        slotItems.forEach { item ->
-                            val unlocked = item.id in state.unlockedAccessories
+                    }
+
+                    AppearanceTab.HAT, AppearanceTab.GLASSES, AppearanceTab.NECK -> {
+                        val slot = when (activeTab) {
+                            AppearanceTab.HAT -> AccessorySlot.HAT
+                            AppearanceTab.GLASSES -> AccessorySlot.GLASSES
+                            else -> AccessorySlot.NECK
+                        }
+                        val currentEquipped = when (slot) {
+                            AccessorySlot.HAT -> state.equippedHatId
+                            AccessorySlot.GLASSES -> state.equippedGlassesId
+                            AccessorySlot.NECK -> state.equippedNeckId
+                        }
+                        val slotItems = ShopCatalog.items.filter { it.accessorySlot == slot }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             VisualOptionCard(
-                                title = if (unlocked) item.name else "${item.name}(需購買)",
-                                selected = currentEquipped == item.id,
-                                enabled = unlocked,
-                                onClick = { onEquipAccessory(slot, item.id) },
+                                title = "不配戴",
+                                selected = currentEquipped == null,
+                                enabled = true,
+                                onClick = { onEquipAccessory(slot, null) },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                AccessoryThumb(itemId = item.id)
+                                AccessoryThumb(itemId = null)
+                            }
+                            slotItems.forEach { item ->
+                                val unlocked = item.id in state.unlockedAccessories
+                                VisualOptionCard(
+                                    title = if (unlocked) item.name else "${item.name}(需購買)",
+                                    selected = currentEquipped == item.id,
+                                    enabled = unlocked,
+                                    onClick = { onEquipAccessory(slot, item.id) },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    AccessoryThumb(itemId = item.id)
+                                }
                             }
                         }
                     }
@@ -158,7 +219,7 @@ internal fun AppearancePanel(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "即時外觀預覽",
+                text = "即時外觀預覽 · ${PetSkinRegistry.displayNameFor(state.characterId)}",
                 color = Color(0xFF2B2118),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -232,25 +293,6 @@ internal fun AppearancePanel(
 }
 
 @Composable
-private fun SectionCard(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-        content()
-    }
-}
-
-@Composable
 private fun VisualOptionCard(
     title: String,
     selected: Boolean,
@@ -287,9 +329,7 @@ private fun AccessoryThumb(itemId: String?) {
             drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
         }
         when (itemId) {
-            null -> {
-                block(2, 3, 4, 2, Color(0xFFCBB49D))
-            }
+            null -> block(2, 3, 4, 2, Color(0xFFCBB49D))
             "acc_leaf_hat" -> {
                 block(3, 4, 2, 3, Color(0xFF4C8C38))
                 block(1, 2, 3, 2, Color(0xFF72BA56))

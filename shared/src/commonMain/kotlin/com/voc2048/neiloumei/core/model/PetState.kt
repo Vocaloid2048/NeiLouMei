@@ -4,6 +4,7 @@ import com.voc2048.neiloumei.core.economy.LevelCurve
 import com.voc2048.neiloumei.core.economy.LevelProgress
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
+import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 
 enum class AccessorySlot(val title: String) {
     HAT("頭飾"),
@@ -45,7 +46,7 @@ data class PetState(
     val keystrokeBrothRemainder: Int = 0,
     val pendingGifts: Int = 0,
     val lastGiftGeneratedMs: Long = -1L,
-    val unlockedSkins: Set<String> = setOf("tea_egg", "endchi_lv1"),
+    val unlockedSkins: Set<String> = PetSkinRegistry.allSkinIds,
     val unlockedContainers: Set<String> = setOf("lou_mei_pot", "meadow_mat"),
     val unlockedAccessories: Set<String> = setOf("acc_leaf_hat"),
     val equippedHatId: String? = null,

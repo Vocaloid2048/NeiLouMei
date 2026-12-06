@@ -4,6 +4,7 @@ import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
+import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 
 /**
  * 本機存檔資料結構（含結構版本號與互動／背包／活動狀態）。
@@ -69,7 +70,7 @@ data class SaveSnapshot(
             charcoalCount = inv[ShopCatalog.CHARCOAL_ID] ?: charcoalCount,
             inventory = inv,
             starredItemIds = starred,
-            unlockedSkins = (unlockedSkinsEncoded.split(',').filter { it.isNotBlank() }.toSet() + setOf("tea_egg", "endchi_lv1")),
+            unlockedSkins = (unlockedSkinsEncoded.split(',').filter { it.isNotBlank() }.toSet() + PetSkinRegistry.allSkinIds),
             unlockedAccessories = unlockedAccessoriesEncoded.split(',').filter { it.isNotBlank() }.toSet(),
             equippedHatId = equippedHatId.ifBlank { null },
             equippedGlassesId = equippedGlassesId.ifBlank { null },
