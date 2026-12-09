@@ -2,16 +2,21 @@ package com.voc2048.neiloumei.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,9 +46,12 @@ import java.util.Locale
 internal fun BackupPanel(
     state: PetState,
     onRestoreState: (PetState) -> Unit,
+    onChangeBackupInterval: (Int) -> Unit,
+    onChangeMaxBackupCount: (Int) -> Unit,
 ) {
     var backups by remember { mutableStateOf(DesktopBackupManager.listBackups()) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
+    var maxCountDraft by remember(state.maxBackupCount) { mutableStateOf(state.maxBackupCount.toString()) }
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
 
     fun refresh() {
@@ -68,7 +76,7 @@ internal fun BackupPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    val entry = DesktopBackupManager.createBackup(state)
+                    val entry = DesktopBackupManager.createBackup(state, maxBackups = state.maxBackupCount)
                     refresh()
                     statusBanner = if (entry != null) {
                         "已建立備份：${entry.fileName}"
@@ -150,6 +158,75 @@ internal fun BackupPanel(
                     .background(Color(0xFFF6EFE6))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
+        }
+    }
+
+    // 自動備份排程與上限設定
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("自動備份排程與保留上限", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            listOf(
+                0 to "關閉",
+                2 to "每 2 分",
+                5 to "每 5 分",
+                10 to "每 10 分",
+                20 to "每 20 分",
+                30 to "每 30 分",
+                60 to "每 60 分",
+            ).forEach { (mins, lbl) ->
+                val selected = state.autoBackupIntervalMinutes == mins
+                Text(
+                    text = lbl,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) Color(0xFFFFFBF5) else Color(0xFF6B4226),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
+                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                        .clickable { onChangeBackupInterval(mins) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("最大備份保留數量 (1–1000，預設 48)：", fontSize = 12.sp, color = Color(0xFF5C4738))
+            OutlinedTextField(
+                value = maxCountDraft,
+                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) maxCountDraft = it },
+                singleLine = true,
+                modifier = Modifier.width(88.dp),
+            )
+            Button(
+                onClick = {
+                    val count = (maxCountDraft.toIntOrNull() ?: 48).coerceIn(1, 1000)
+                    maxCountDraft = count.toString()
+                    onChangeMaxBackupCount(count)
+                    DesktopBackupManager.pruneOldBackups(count)
+                    refresh()
+                    statusBanner = "已更新備份上限為 $count 個（超過將自動刪除最舊備份）"
+                },
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Text("套用", fontWeight = FontWeight.Bold)
+            }
         }
     }
 

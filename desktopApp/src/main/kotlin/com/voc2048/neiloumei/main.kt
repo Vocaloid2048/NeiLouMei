@@ -29,10 +29,15 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.voc2048.neiloumei.core.economy.OfflineSummary
+import com.voc2048.neiloumei.core.i18n.I18n
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
 import com.voc2048.neiloumei.mod.DesktopModLoader
+import com.voc2048.neiloumei.save.AppDataPaths
+import com.voc2048.neiloumei.save.DatSaveRepository
+import com.voc2048.neiloumei.save.DesktopBackupManager
 import com.voc2048.neiloumei.platform.DEFAULT_DISCORD_APP_ID
 import com.voc2048.neiloumei.platform.DesktopAutoStart
 import com.voc2048.neiloumei.platform.DesktopInputEdgeCounter
@@ -40,8 +45,6 @@ import com.voc2048.neiloumei.platform.DesktopSoundEngine
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
 import com.voc2048.neiloumei.platform.DiscordIpcClient
 import com.voc2048.neiloumei.platform.SystemClock
-import com.voc2048.neiloumei.save.AppDataPaths
-import com.voc2048.neiloumei.save.DatSaveRepository
 import com.voc2048.neiloumei.tray.PetTray
 import com.voc2048.neiloumei.tray.createPetBufferedImage
 import com.voc2048.neiloumei.ui.CategoryPopupDialog
@@ -166,8 +169,29 @@ fun main() {
         LaunchedEffect(Unit) {
             var probeTicks = 0
             var lastPresenceCheckMs = SystemClock.nowMs()
+            var lastAutoBackupMs = SystemClock.nowMs()
+            var uptimeAccumMs = 0L
+            var lastUptimeCheckMs = SystemClock.nowMs()
             while (isActive) {
                 nowMs = SystemClock.nowMs()
+                uptimeAccumMs += (nowMs - lastUptimeCheckMs).coerceAtLeast(0L)
+                lastUptimeCheckMs = nowMs
+                if (uptimeAccumMs >= 10_000L) {
+                    val addSec = uptimeAccumMs / 1000L
+                    uptimeAccumMs %= 1000L
+                    stateMachine.addUptimeSeconds(addSec)
+                }
+                val backupIntervalMin = stateMachine.state.autoBackupIntervalMinutes
+                if (backupIntervalMin > 0 && nowMs - lastAutoBackupMs >= backupIntervalMin * 60_000L) {
+                    lastAutoBackupMs = nowMs
+                    withContext(Dispatchers.IO) {
+                        DesktopBackupManager.createBackup(
+                            state = stateMachine.state,
+                            customPrefix = "auto",
+                            maxBackups = stateMachine.state.maxBackupCount,
+                        )
+                    }
+                }
                 petState = stateMachine.tick()
                 stateMachine.checkExpeditionCompletion(rollFraction = ((nowMs % 100) / 100.0))?.let {
                     petState = stateMachine.state
@@ -226,12 +250,20 @@ fun main() {
             persistNow()
         }
 
+        val effectiveLang = I18n.effectiveLanguage(
+            savedCode = petState.languageCode,
+            sysLanguage = java.util.Locale.getDefault().language,
+            sysCountry = java.util.Locale.getDefault().country,
+            sysScript = java.util.Locale.getDefault().script,
+        )
+
         PetTray(
             petName = petState.petName,
             temperature = petState.temperature,
             broth = petState.broth,
             idleSeconds = idleSeconds,
             userVisible = userVisible,
+            scheduleEnabled = ModRegistry.isScheduleEnabled(petState.disabledModIds),
             onOpenCategory = { category -> activePopupCategory = category },
             onToggleVisible = { userVisible = !userVisible },
             onResetPosition = {
@@ -248,6 +280,7 @@ fun main() {
             petScale = petState.petScale,
             alwaysOnTop = petState.alwaysOnTop,
             hoverOpacity = petState.hoverOpacity,
+            hoverFadeSeconds = petState.hoverFadeSeconds,
             toastText = giftToastText,
             hasFourthBar = hasFourthBar,
             windowState = windowState,
@@ -266,6 +299,7 @@ fun main() {
                     visible = menuVisible,
                     state = petState,
                     nowMs = nowMs,
+                    langCode = effectiveLang,
                     onOpenCategory = { category -> activePopupCategory = category },
                     onOpenGift = {
                         val reward = stateMachine.openGift(seed = (nowMs % 1000).toInt())
@@ -400,6 +434,22 @@ fun main() {
                 },
                 onChangeHoverOpacity = { opacity ->
                     petState = stateMachine.setHoverOpacity(opacity)
+                    persistNow()
+                },
+                onChangeHoverFadeSeconds = { seconds ->
+                    petState = stateMachine.setHoverFadeSeconds(seconds)
+                    persistNow()
+                },
+                onChangeBackupInterval = { mins ->
+                    petState = stateMachine.setAutoBackupIntervalMinutes(mins)
+                    persistNow()
+                },
+                onChangeMaxBackupCount = { count ->
+                    petState = stateMachine.setMaxBackupCount(count)
+                    persistNow()
+                },
+                onChangeLanguageCode = { code ->
+                    petState = stateMachine.setLanguageCode(code)
                     persistNow()
                 },
                 onToggleGameMode = { enabled ->

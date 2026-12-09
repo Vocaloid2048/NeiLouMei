@@ -7,6 +7,7 @@ import com.voc2048.neiloumei.core.expedition.ActivityRules
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.LoadedMod
 import com.voc2048.neiloumei.core.mod.ModActivityDef
 import com.voc2048.neiloumei.core.mod.ModFeature
@@ -398,5 +399,31 @@ class GiftAndExpeditionTest {
         assertNotNull(startedNow)
         assertTrue(startedNow.executed)
         assertNotNull(idleMachine.state.activeExpedition)
+
+        // 測試時間表附加模組預設啟用與可停用、多語言與模組擴充鍵值、備份／漸變時間設定
+        assertTrue(ModRegistry.isScheduleEnabled(emptySet()))
+        idleMachine.setModEnabled(ModRegistry.SCHEDULE_MOD_ID, false)
+        assertFalse(ModRegistry.isScheduleEnabled(idleMachine.state.disabledModIds))
+        idleMachine.setModEnabled(ModRegistry.SCHEDULE_MOD_ID, true)
+        assertTrue(ModRegistry.isScheduleEnabled(idleMachine.state.disabledModIds))
+
+        assertEquals("zh_HK", I18n.resolveSystemLanguageCode("zh", "HK"))
+        assertEquals("zh_CN", I18n.resolveSystemLanguageCode("zh", "CN"))
+        assertEquals("en", I18n.resolveSystemLanguageCode("en", "US"))
+        assertEquals("zh_TW", I18n.resolveSystemLanguageCode("zh", "TW"))
+        I18n.registerModLanguage("ja", "日本語", mapOf("menu.feed" to "ごはん"))
+        assertEquals("ごはん", I18n.t("menu.feed", "ja"))
+        I18n.clearModOverrides()
+
+        idleMachine.setHoverFadeSeconds(0.5f)
+        idleMachine.setAutoBackupIntervalMinutes(30)
+        idleMachine.setMaxBackupCount(120)
+        idleMachine.setLanguageCode("en")
+        idleMachine.addUptimeSeconds(42L)
+        assertEquals(0.5f, idleMachine.state.hoverFadeSeconds)
+        assertEquals(30, idleMachine.state.autoBackupIntervalMinutes)
+        assertEquals(120, idleMachine.state.maxBackupCount)
+        assertEquals("en", idleMachine.state.languageCode)
+        assertEquals(42L, idleMachine.state.totalUptimeSeconds)
     }
 }

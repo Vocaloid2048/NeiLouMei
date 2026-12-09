@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voc2048.neiloumei.core.economy.GiftRules
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
+import com.voc2048.neiloumei.core.i18n.I18n
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.state.TemperatureRules
@@ -48,6 +50,7 @@ fun PetHoverMenu(
     visible: Boolean,
     state: PetState,
     nowMs: Long = 0L,
+    langCode: String = state.languageCode.ifBlank { "zh_TW" },
     onOpenCategory: (MenuCategory) -> Unit,
     onOpenGift: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -216,18 +219,30 @@ fun PetHoverMenu(
                 }
             }
 
+            val visibleCategories = MenuCategory.entries.filter {
+                it != MenuCategory.SCHEDULE || ModRegistry.isScheduleEnabled(state.disabledModIds)
+            }
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                MenuCategory.entries.chunked(4).forEach { rowItems ->
+                visibleCategories.chunked(4).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         rowItems.forEach { category ->
+                            val labelKey = when (category) {
+                                MenuCategory.FEED -> "menu.feed"
+                                MenuCategory.ACTIVITY -> "menu.activity"
+                                MenuCategory.SCHEDULE -> "menu.schedule"
+                                MenuCategory.APPEARANCE -> "menu.appearance"
+                                MenuCategory.MODS -> "menu.mods"
+                                MenuCategory.BACKUP -> "menu.backup"
+                                MenuCategory.SETTINGS -> "menu.settings"
+                            }
                             CategoryButton(
-                                label = category.title,
+                                label = I18n.t(labelKey, langCode),
                                 onClick = { onOpenCategory(category) },
                                 modifier = Modifier.weight(1f),
                             )

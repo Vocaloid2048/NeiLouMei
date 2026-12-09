@@ -46,13 +46,14 @@ internal object DesktopBackupManager {
         }.sortedByDescending { it.savedAtMs }
     }
 
-    fun createBackup(state: PetState, customPrefix: String = "backup"): BackupEntry? {
+    fun createBackup(state: PetState, customPrefix: String = "backup", maxBackups: Int = 48): BackupEntry? {
         val now = System.currentTimeMillis()
         val stamp = fileTimestampFormat.format(Date(now))
         val safeName = state.petName.replace(Regex("""[\\/:*?"<>|\s]+"""), "_").take(16).ifBlank { "pet" }
         val file = File(backupsDirectory(), "${customPrefix}_${safeName}_$stamp.dat")
         val snap = SaveSnapshot.fromPetState(state, now)
         DatSaveRepository(file).save(snap)
+        pruneOldBackups(maxBackups)
         val lvl = LevelCurve.progressFor(snap.totalEarnedBroth).level
         return BackupEntry(
             file = file,
@@ -63,6 +64,16 @@ internal object DesktopBackupManager {
             broth = snap.broth,
             characterId = snap.characterId,
         )
+    }
+
+    fun pruneOldBackups(maxCount: Int) {
+        val cap = maxCount.coerceIn(1, 1000)
+        val existing = listBackups()
+        if (existing.size > cap) {
+            existing.drop(cap).forEach { entry ->
+                runCatching { entry.file.delete() }
+            }
+        }
     }
 
     fun restoreBackup(file: File): PetState? {

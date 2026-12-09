@@ -39,13 +39,14 @@ private const val GRID_SIZE = 64f
 fun PetLayersCanvas(
     state: PetState,
     modifier: Modifier = Modifier,
+    animate: Boolean = true,
 ) {
     val tier = state.temperatureTier
     val action = state.action
     val fpsCap = state.fpsCap.coerceIn(10, 120)
     var animPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(fpsCap, tier != TemperatureTier.CHILLED) {
-        if (tier == TemperatureTier.CHILLED) {
+    LaunchedEffect(animate, fpsCap, tier != TemperatureTier.CHILLED) {
+        if (!animate || tier == TemperatureTier.CHILLED) {
             animPhase = 0f
             return@LaunchedEffect
         }
@@ -55,7 +56,7 @@ fun PetLayersCanvas(
             animPhase = (animPhase + frameDelayMs / 2400f) % 1f
         }
     }
-    val effectivePhase = if (tier == TemperatureTier.CHILLED) 0f else animPhase
+    val effectivePhase = if (!animate || tier == TemperatureTier.CHILLED) 0f else animPhase
 
     // 單擊擠壓回彈與移入／拖曳抬起高度（以整數網格步進，維持像素銳利）
     val targetSquash = when (action) {

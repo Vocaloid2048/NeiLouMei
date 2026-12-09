@@ -19,7 +19,8 @@ enum class ModFeature(val title: String) {
     GIFT("禮物"),
     TONIC("補品"),
     MYSTERY("神秘道具"),
-    ACTIVITY("活動");
+    ACTIVITY("活動"),
+    SCHEDULE("日程表");
 
     companion object {
         fun fromRawOrNull(raw: String): ModFeature? {
@@ -99,6 +100,7 @@ data class LoadedMod(
 object ModRegistry {
     const val CORE_VERSION = "1.0.0"
     const val BUILTIN_MOD_ID = "builtin_neiloumei_core"
+    const val SCHEDULE_MOD_ID = "builtin_neiloumei_schedule"
 
     val builtinMod = LoadedMod(
         manifest = ModManifest(
@@ -127,13 +129,33 @@ object ModRegistry {
         sourcePath = "builtin://core",
     )
 
+    val builtinScheduleMod = LoadedMod(
+        manifest = ModManifest(
+            id = SCHEDULE_MOD_ID,
+            name = "週課表日程模組",
+            version = "1.0.0",
+            author = "Vocaloid2048",
+            description = "提供可拖放式週課表時間表、重疊時段自動裁切與每日定時觸發活動／出遊（預設啟用，可自由開關）。",
+            minCoreVersion = CORE_VERSION,
+            isBuiltin = false,
+            declaredFeatures = listOf(ModFeature.SCHEDULE, ModFeature.PET_LOGIC),
+        ),
+        sourcePath = "builtin://schedule",
+    )
+
     private var externalMods: List<LoadedMod> = emptyList()
 
     fun setExternalMods(mods: List<LoadedMod>) {
-        externalMods = mods.filter { !it.manifest.isBuiltin && it.manifest.id != BUILTIN_MOD_ID }
+        externalMods = mods.filter {
+            !it.manifest.isBuiltin &&
+                it.manifest.id != BUILTIN_MOD_ID &&
+                it.manifest.id != SCHEDULE_MOD_ID
+        }
     }
 
-    fun allMods(): List<LoadedMod> = listOf(builtinMod) + externalMods
+    fun allMods(): List<LoadedMod> = listOf(builtinMod, builtinScheduleMod) + externalMods
+
+    fun isScheduleEnabled(disabledModIds: Set<String>): Boolean = SCHEDULE_MOD_ID !in disabledModIds
 
     fun activeExternalMods(disabledModIds: Set<String>): List<LoadedMod> =
         externalMods.filter { it.manifest.id !in disabledModIds }

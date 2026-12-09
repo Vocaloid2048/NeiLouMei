@@ -68,9 +68,14 @@ class DatSaveRepository(
                 petScale = (props.getProperty("petScale")?.toFloatOrNull() ?: 1.0f).coerceIn(0.5f, 2.0f),
                 alwaysOnTop = props.getProperty("alwaysOnTop") != "0",
                 hoverOpacity = (props.getProperty("hoverOpacity")?.toFloatOrNull() ?: 0.4f).coerceIn(0.2f, 1.0f),
+                hoverFadeSeconds = (props.getProperty("hoverFadeSeconds")?.toFloatOrNull() ?: 0.5f).coerceIn(0.0f, 2.0f),
                 gameModeEnabled = props.getProperty("gameModeEnabled") == "1",
                 autoGameModeOnFullscreen = props.getProperty("autoGameModeOnFullscreen") != "0",
                 weekStartsOnSunday = props.getProperty("weekStartsOnSunday") != "0",
+                autoBackupIntervalMinutes = (props.getProperty("autoBackupIntervalMinutes")?.toIntOrNull() ?: 60).coerceIn(0, 60),
+                maxBackupCount = (props.getProperty("maxBackupCount")?.toIntOrNull() ?: 48).coerceIn(1, 1000),
+                languageCode = props.getProperty("languageCode") ?: "",
+                totalUptimeSeconds = (props.getProperty("totalUptimeSeconds")?.toLongOrNull() ?: 0L).coerceAtLeast(0L),
                 scheduleEncoded = props.getProperty("scheduleEncoded") ?: "",
                 disabledModsEncoded = props.getProperty("disabledModsEncoded") ?: "",
                 inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
@@ -123,9 +128,14 @@ class DatSaveRepository(
             setProperty("petScale", snapshot.petScale.coerceIn(0.5f, 2.0f).toString())
             setProperty("alwaysOnTop", if (snapshot.alwaysOnTop) "1" else "0")
             setProperty("hoverOpacity", snapshot.hoverOpacity.coerceIn(0.2f, 1.0f).toString())
+            setProperty("hoverFadeSeconds", snapshot.hoverFadeSeconds.coerceIn(0.0f, 2.0f).toString())
             setProperty("gameModeEnabled", if (snapshot.gameModeEnabled) "1" else "0")
             setProperty("autoGameModeOnFullscreen", if (snapshot.autoGameModeOnFullscreen) "1" else "0")
             setProperty("weekStartsOnSunday", if (snapshot.weekStartsOnSunday) "1" else "0")
+            setProperty("autoBackupIntervalMinutes", snapshot.autoBackupIntervalMinutes.coerceIn(0, 60).toString())
+            setProperty("maxBackupCount", snapshot.maxBackupCount.coerceIn(1, 1000).toString())
+            setProperty("languageCode", snapshot.languageCode)
+            setProperty("totalUptimeSeconds", snapshot.totalUptimeSeconds.coerceAtLeast(0L).toString())
             setProperty("scheduleEncoded", snapshot.scheduleEncoded)
             setProperty("disabledModsEncoded", snapshot.disabledModsEncoded)
             setProperty("inventoryEncoded", snapshot.inventoryEncoded)

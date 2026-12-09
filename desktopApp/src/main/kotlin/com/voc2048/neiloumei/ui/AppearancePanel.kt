@@ -129,6 +129,7 @@ internal fun AppearancePanel(
                                                 temperature = 80.0,
                                             ),
                                             modifier = Modifier.size(64.dp),
+                                            animate = false,
                                         )
                                     }
                                 }
@@ -167,6 +168,7 @@ internal fun AppearancePanel(
                                                 temperature = 80.0,
                                             ),
                                             modifier = Modifier.size(64.dp),
+                                            animate = false,
                                         )
                                     }
                                 }

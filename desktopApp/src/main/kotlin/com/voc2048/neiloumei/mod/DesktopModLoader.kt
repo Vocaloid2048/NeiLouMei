@@ -1,6 +1,7 @@
 package com.voc2048.neiloumei.mod
 
 import com.voc2048.neiloumei.core.economy.ShopItem
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.LoadedMod
 import com.voc2048.neiloumei.core.mod.ModActivityDef
 import com.voc2048.neiloumei.core.mod.ModFeature
@@ -81,6 +82,7 @@ internal object DesktopModLoader {
 
     fun scanAndLoad(): List<LoadedMod> {
         ensureSpecDoc()
+        I18n.clearModOverrides()
         val dir = modsDirectory()
         val subDirs = dir.listFiles { f -> f.isDirectory } ?: return emptyList()
         val loaded = subDirs.mapNotNull { modDir ->
@@ -120,6 +122,24 @@ internal object DesktopModLoader {
             (root["logic"] != null)
         if (hasPetLogic && ModFeature.PET_LOGIC !in declaredFeatures) {
             declaredFeatures += ModFeature.PET_LOGIC
+        }
+
+        // 支援 Mod 新增語言與翻譯鍵值
+        (root["languages"] as? List<*>)?.forEach { entry ->
+            val m = entry as? Map<*, *> ?: return@forEach
+            val code = (m["code"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
+            val displayName = (m["name"] as? String)?.trim()?.ifEmpty { code } ?: code
+            val trMap = (m["translations"] as? Map<*, *>)?.entries
+                ?.mapNotNull { (k, v) -> (k as? String)?.let { ks -> (v as? String)?.let { vs -> ks to vs } } }
+                ?.toMap() ?: emptyMap()
+            I18n.registerModLanguage(code, displayName, trMap)
+        }
+        (root["translations"] as? Map<*, *>)?.forEach { (langKey, entriesRaw) ->
+            val code = (langKey as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
+            val trMap = (entriesRaw as? Map<*, *>)?.entries
+                ?.mapNotNull { (k, v) -> (k as? String)?.let { ks -> (v as? String)?.let { vs -> ks to vs } } }
+                ?.toMap() ?: emptyMap()
+            I18n.registerModTranslations(code, trMap)
         }
 
         val items = (root["items"] as? List<*>)?.mapNotNull { entry ->

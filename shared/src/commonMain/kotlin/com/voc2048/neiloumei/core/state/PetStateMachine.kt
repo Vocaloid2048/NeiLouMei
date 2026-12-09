@@ -900,6 +900,32 @@ class PetStateMachine(
         return state
     }
 
+    fun setHoverFadeSeconds(seconds: Float): PetState {
+        state = state.copy(hoverFadeSeconds = seconds.coerceIn(0.0f, 2.0f))
+        return state
+    }
+
+    fun setAutoBackupIntervalMinutes(minutes: Int): PetState {
+        state = state.copy(autoBackupIntervalMinutes = minutes.coerceIn(0, 60))
+        return state
+    }
+
+    fun setMaxBackupCount(count: Int): PetState {
+        state = state.copy(maxBackupCount = count.coerceIn(1, 1000))
+        return state
+    }
+
+    fun setLanguageCode(code: String): PetState {
+        state = state.copy(languageCode = code.trim())
+        return state
+    }
+
+    fun addUptimeSeconds(seconds: Long): PetState {
+        if (seconds <= 0L) return state
+        state = state.copy(totalUptimeSeconds = state.totalUptimeSeconds + seconds)
+        return state
+    }
+
     fun upsertScheduleEntry(entry: ScheduleEntry): PetState {
         val next = ScheduleOverlapResolver.applyWithOverlapTrim(state.scheduleEntries, entry)
         state = state.copy(scheduleEntries = next)
@@ -934,7 +960,7 @@ class PetStateMachine(
         epochDay: Long,
         dayOfWeek: Int = 0,
     ): ScheduleTriggerResult? {
-        if (state.isDead || state.chilledThrough) return null
+        if (!ModRegistry.isScheduleEnabled(state.disabledModIds) || state.isDead || state.chilledThrough) return null
         val nowMins = currentHour * 60 + currentMinute
         val due = state.scheduleEntries.firstOrNull { entry ->
             val dayMatches = entry.dayOfWeek == 0 || dayOfWeek == 0 || entry.dayOfWeek == dayOfWeek
@@ -991,7 +1017,7 @@ class PetStateMachine(
         epochDay: Long,
         dayOfWeek: Int = 0,
     ): ScheduleTriggerResult? {
-        if (state.isDead || state.chilledThrough || state.activeExpedition != null) return null
+        if (!ModRegistry.isScheduleEnabled(state.disabledModIds) || state.isDead || state.chilledThrough || state.activeExpedition != null) return null
         val nowMins = currentHour * 60 + currentMinute
         val activeEntry = state.scheduleEntries.firstOrNull { entry ->
             val dayMatches = entry.dayOfWeek == 0 || dayOfWeek == 0 || entry.dayOfWeek == dayOfWeek

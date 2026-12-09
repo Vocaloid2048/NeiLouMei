@@ -39,10 +39,10 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             modules("java.base", "java.desktop", "java.logging", "java.sql", "jdk.unsupported")
-            packageName = "你滷味"
+            packageName = "NeiLouMei"
             packageVersion = "1.0.0"
             vendor = "voc2048"
-            description = "你滷味 / Your Lou Mei — 桌面像素茶葉蛋桌寵"
+            description = "Your Lou Mei Desktop Pet"
 
             macOS {
                 bundleID = "com.voc2048.neiloumei"
@@ -50,7 +50,7 @@ compose.desktop {
                 iconFile.set(project.file("src/main/resources/app-icon.icns"))
             }
             windows {
-                menuGroup = "你滷味"
+                menuGroup = "NeiLouMei"
                 shortcut = true
                 iconFile.set(project.file("src/main/resources/app-icon.ico"))
             }

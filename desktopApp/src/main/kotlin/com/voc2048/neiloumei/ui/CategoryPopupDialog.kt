@@ -24,7 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -56,14 +58,19 @@ import androidx.compose.ui.window.rememberWindowState
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.LoadedMod
 import com.voc2048.neiloumei.core.mod.ModActivityDef
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.schedule.ScheduleEntry
 import com.voc2048.neiloumei.core.state.TemperatureRules
 import com.voc2048.neiloumei.tray.createPetWindowIcon
 import com.voc2048.neiloumei.window.BASE_PET_SIZE_DP
+import java.awt.Desktop
+import java.net.URI
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private val TeaLightColors = lightColorScheme(
@@ -113,6 +120,10 @@ internal fun CategoryPopupDialog(
     onChangeFpsCap: (Int) -> Unit,
     onToggleAlwaysOnTop: (Boolean) -> Unit,
     onChangeHoverOpacity: (Float) -> Unit,
+    onChangeHoverFadeSeconds: (Float) -> Unit,
+    onChangeBackupInterval: (Int) -> Unit,
+    onChangeMaxBackupCount: (Int) -> Unit,
+    onChangeLanguageCode: (String) -> Unit,
     onToggleGameMode: (Boolean) -> Unit,
     onToggleAutoGameModeFullscreen: (Boolean) -> Unit,
     onToggleWeekStartsOnSunday: (Boolean) -> Unit,
@@ -128,6 +139,16 @@ internal fun CategoryPopupDialog(
 ) {
     var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
     var renameDraft by remember(state.petName) { mutableStateOf(state.petName) }
+    val scheduleEnabled = ModRegistry.isScheduleEnabled(state.disabledModIds)
+    if (!scheduleEnabled && selectedCategory == MenuCategory.SCHEDULE) {
+        selectedCategory = MenuCategory.MODS
+    }
+    val langCode = I18n.effectiveLanguage(
+        savedCode = state.languageCode,
+        sysLanguage = Locale.getDefault().language,
+        sysCountry = Locale.getDefault().country,
+        sysScript = Locale.getDefault().script,
+    )
 
     val windowState = rememberWindowState(
         size = DpSize(1080.dp, 720.dp),
@@ -210,14 +231,25 @@ internal fun CategoryPopupDialog(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = "功能選單",
+                                text = I18n.t("menu.title", langCode),
                                 color = Color(0xFF9E531A),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
                             )
-                            MenuCategory.entries.forEach { category ->
+                            MenuCategory.entries
+                                .filter { it != MenuCategory.SCHEDULE || scheduleEnabled }
+                                .forEach { category ->
                                 val selected = selectedCategory == category
+                                val labelKey = when (category) {
+                                    MenuCategory.FEED -> "menu.feed"
+                                    MenuCategory.ACTIVITY -> "menu.activity"
+                                    MenuCategory.SCHEDULE -> "menu.schedule"
+                                    MenuCategory.APPEARANCE -> "menu.appearance"
+                                    MenuCategory.MODS -> "menu.mods"
+                                    MenuCategory.BACKUP -> "menu.backup"
+                                    MenuCategory.SETTINGS -> "menu.settings"
+                                }
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -226,7 +258,7 @@ internal fun CategoryPopupDialog(
                                         .padding(horizontal = 18.dp, vertical = 12.dp),
                                 ) {
                                     Text(
-                                        text = category.title,
+                                        text = I18n.t(labelKey, langCode),
                                         color = if (selected) Color(0xFFFFFBF5) else Color(0xFF3A2B20),
                                         fontSize = 15.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -303,10 +335,13 @@ internal fun CategoryPopupDialog(
                                         MenuCategory.BACKUP -> BackupPanel(
                                             state = state,
                                             onRestoreState = onRestoreState,
+                                            onChangeBackupInterval = onChangeBackupInterval,
+                                            onChangeMaxBackupCount = onChangeMaxBackupCount,
                                         )
 
                                         MenuCategory.SETTINGS -> SettingsPanel(
                                             state = state,
+                                            langCode = langCode,
                                             renameDraft = renameDraft,
                                             petScale = petScale,
                                             discordEnabled = discordEnabled,
@@ -323,6 +358,8 @@ internal fun CategoryPopupDialog(
                                             onChangeFpsCap = onChangeFpsCap,
                                             onToggleAlwaysOnTop = onToggleAlwaysOnTop,
                                             onChangeHoverOpacity = onChangeHoverOpacity,
+                                            onChangeHoverFadeSeconds = onChangeHoverFadeSeconds,
+                                            onChangeLanguageCode = onChangeLanguageCode,
                                             onToggleGameMode = onToggleGameMode,
                                             onToggleAutoGameModeFullscreen = onToggleAutoGameModeFullscreen,
                                             onToggleWeekStartsOnSunday = onToggleWeekStartsOnSunday,
@@ -374,17 +411,31 @@ private fun ChromeControlButton(
     }
 }
 
-private enum class SettingsTab(val title: String) {
-    ALL("全部"),
-    WINDOW("視窗與外觀"),
-    PERFORMANCE("效能與音效"),
-    SCHEDULE_AND_SOCIAL("排程與互動"),
-    SYSTEM("寵物與系統"),
+private enum class SettingsTab(val titleKey: String) {
+    ALL("settings.cat.all"),
+    WINDOW("settings.cat.window"),
+    PERFORMANCE("settings.cat.performance"),
+    BACKUP_LANG("settings.cat.backup_lang"),
+    SCHEDULE_AND_SOCIAL("settings.cat.schedule_social"),
+    SYSTEM("settings.cat.system"),
+    ABOUT("settings.cat.about"),
+}
+
+@Composable
+private fun SubCategoryHeader(title: String) {
+    Text(
+        text = title,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFF9E531A),
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp, start = 2.dp),
+    )
 }
 
 @Composable
 private fun ColumnScope.SettingsPanel(
     state: PetState,
+    langCode: String,
     renameDraft: String,
     petScale: Float,
     discordEnabled: Boolean,
@@ -401,6 +452,8 @@ private fun ColumnScope.SettingsPanel(
     onChangeFpsCap: (Int) -> Unit,
     onToggleAlwaysOnTop: (Boolean) -> Unit,
     onChangeHoverOpacity: (Float) -> Unit,
+    onChangeHoverFadeSeconds: (Float) -> Unit,
+    onChangeLanguageCode: (String) -> Unit,
     onToggleGameMode: (Boolean) -> Unit,
     onToggleAutoGameModeFullscreen: (Boolean) -> Unit,
     onToggleWeekStartsOnSunday: (Boolean) -> Unit,
@@ -410,6 +463,7 @@ private fun ColumnScope.SettingsPanel(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(SettingsTab.ALL) }
+    var showLibrariesDialog by remember { mutableStateOf(false) }
     var customSizeDraft by remember(petScale) {
         mutableStateOf((BASE_PET_SIZE_DP * petScale).roundToInt().toString())
     }
@@ -418,7 +472,8 @@ private fun ColumnScope.SettingsPanel(
         if (selectedTab != SettingsTab.ALL && selectedTab != tab) return false
         val q = searchQuery.trim()
         if (q.isEmpty()) return true
-        return keywords.any { it.contains(q, ignoreCase = true) } || tab.title.contains(q, ignoreCase = true)
+        val tabTitle = I18n.t(tab.titleKey, langCode)
+        return keywords.any { it.contains(q, ignoreCase = true) } || tabTitle.contains(q, ignoreCase = true)
     }
 
     // 搜尋欄與分類 Chip 列
@@ -435,7 +490,7 @@ private fun ColumnScope.SettingsPanel(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             singleLine = true,
-            placeholder = { Text("搜尋設定項目（例如：幀率、縮放、置頂、星期、Discord...）") },
+            placeholder = { Text(I18n.t("settings.search_hint", langCode)) },
             modifier = Modifier.fillMaxWidth(),
         )
         @OptIn(ExperimentalLayoutApi::class)
@@ -447,7 +502,7 @@ private fun ColumnScope.SettingsPanel(
             SettingsTab.entries.forEach { tab ->
                 val selected = selectedTab == tab
                 Text(
-                    text = tab.title,
+                    text = I18n.t(tab.titleKey, langCode),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (selected) Color(0xFFFFFBF5) else Color(0xFF6B4226),
@@ -462,7 +517,10 @@ private fun ColumnScope.SettingsPanel(
         }
     }
 
-    // 1. 視窗與外觀：置頂、縮放、懸浮透明度
+    // 1. 視窗與外觀
+    if (matches(SettingsTab.WINDOW, "置頂", "Always on Top", "縮放", "透明度", "漸變")) {
+        SubCategoryHeader(I18n.t("settings.sub.window_behavior", langCode))
+    }
     if (matches(SettingsTab.WINDOW, "置頂", "Always on Top", "最上層", "遮擋")) {
         Row(
             modifier = Modifier
@@ -570,7 +628,7 @@ private fun ColumnScope.SettingsPanel(
         }
     }
 
-    if (matches(SettingsTab.WINDOW, "透明度", "懸浮", "半透明", "opacity")) {
+    if (matches(SettingsTab.WINDOW, "透明度", "懸浮", "半透明", "漸變", "opacity", "fade")) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -578,7 +636,7 @@ private fun ColumnScope.SettingsPanel(
                 .background(Color(0xFFFFFDF9))
                 .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val pct = (state.hoverOpacity * 100f).roundToInt()
             Text(
@@ -598,10 +656,31 @@ private fun ColumnScope.SettingsPanel(
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
+            val fadeLabel = String.format(Locale.US, "%.1fs", state.hoverFadeSeconds.coerceIn(0f, 2f))
+            Text(
+                text = "${I18n.t("settings.hover_fade.title", langCode)} ($fadeLabel，預設 0.5s)",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF4A382B),
+            )
+            Slider(
+                value = state.hoverFadeSeconds.coerceIn(0f, 2f),
+                onValueChange = { onChangeHoverFadeSeconds((it * 10f).roundToInt() / 10f) },
+                valueRange = 0f..2f,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color(0xFF9E531A),
+                    activeTrackColor = Color(0xFF9E531A),
+                    inactiveTrackColor = Color(0xFFEBDACC),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 
     // 2. 效能與音效：遊戲模式、幀率上限、靜音
+    if (matches(SettingsTab.PERFORMANCE, "遊戲模式", "全螢幕", "幀率", "FPS", "靜音", "音效")) {
+        SubCategoryHeader(I18n.t("settings.sub.performance", langCode))
+    }
     if (matches(SettingsTab.PERFORMANCE, "遊戲模式", "全螢幕", "隱藏", "效能")) {
         Column(
             modifier = Modifier
@@ -715,6 +794,59 @@ private fun ColumnScope.SettingsPanel(
     }
 
     // 3. 排程與互動：一星期的第一天、Discord Rich Presence、累計互動
+    if (matches(SettingsTab.BACKUP_LANG, "語言", "繁體", "簡體", "粵語", "English", "language")) {
+        SubCategoryHeader(I18n.t("settings.sub.language", langCode))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFFFFFDF9))
+                .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(I18n.t("settings.language.title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val followSelected = state.languageCode.isBlank()
+                Text(
+                    text = I18n.t("settings.language.auto", langCode),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (followSelected) Color(0xFFFFFBF5) else Color(0xFF6B4226),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (followSelected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
+                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                        .clickable { onChangeLanguageCode("") }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+                I18n.availableLanguages().forEach { lang ->
+                    val selected = state.languageCode == lang.code
+                    Text(
+                        text = lang.displayName,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selected) Color(0xFFFFFBF5) else Color(0xFF6B4226),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
+                            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                            .clickable { onChangeLanguageCode(lang.code) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (matches(SettingsTab.SCHEDULE_AND_SOCIAL, "星期", "第一天", "Discord", "互動", "次數")) {
+        SubCategoryHeader(I18n.t("settings.sub.schedule_social", langCode))
+    }
     if (matches(SettingsTab.SCHEDULE_AND_SOCIAL, "星期", "一週", "第一天", "日程", "課表")) {
         Row(
             modifier = Modifier
@@ -786,6 +918,9 @@ private fun ColumnScope.SettingsPanel(
     }
 
     // 4. 寵物與系統：改名、開機啟動、隱藏／退出
+    if (matches(SettingsTab.SYSTEM, "改名", "名字", "開機", "啟動")) {
+        SubCategoryHeader(I18n.t("settings.sub.pet_profile", langCode))
+    }
     if (matches(SettingsTab.SYSTEM, "改名", "名字", "名稱")) {
         Column(
             modifier = Modifier
@@ -839,6 +974,114 @@ private fun ColumnScope.SettingsPanel(
         }
     }
 
+    // 6. 關於（置於設定頁最末）
+    if (matches(SettingsTab.ABOUT, "關於", "版本", "作者", "GitHub", "設備", "時數", "記憶體", "免責", "library", "開源")) {
+        SubCategoryHeader(I18n.t("settings.sub.about", langCode))
+        val rt = Runtime.getRuntime()
+        val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)
+        val totalMb = rt.totalMemory() / (1024L * 1024L)
+        val maxMb = rt.maxMemory() / (1024L * 1024L)
+        val upH = state.totalUptimeSeconds / 3600L
+        val upM = (state.totalUptimeSeconds % 3600L) / 60L
+        val upS = state.totalUptimeSeconds % 60L
+        val osInfo = "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})"
+        val javaInfo = "Java ${System.getProperty("java.version")} · ${rt.availableProcessors()} 核心"
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFFFFFDF9))
+                .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AboutInfoRow(I18n.t("about.version", langCode), "v1.0.0 (Build 100)")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(I18n.t("about.author_repo", langCode), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                Text(
+                    text = "Vocaloid2048 · GitHub Repo ↗",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF9E531A),
+                    modifier = Modifier.clickable {
+                        runCatching {
+                            if (Desktop.isDesktopSupported()) {
+                                Desktop.getDesktop().browse(URI("https://github.com/Vocaloid2048/NeiLouMei"))
+                            }
+                        }
+                    },
+                )
+            }
+            AboutInfoRow(I18n.t("about.device", langCode), "$osInfo · $javaInfo")
+            AboutInfoRow(I18n.t("about.uptime", langCode), "${upH}h ${upM}m ${upS}s")
+            AboutInfoRow(I18n.t("about.memory", langCode), "${usedMb} MB（已分配 ${totalMb} MB / 上限 ${maxMb} MB）")
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFF6EFE6))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(I18n.t("about.disclaimer", langCode), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4A382B))
+                Text(
+                    text = "本專案為非商業開源桌面寵物作品，所有按鍵／滑鼠統計僅在本地記憶體計數，不上傳或儲存任何擊鍵內容。靈感致謝 VPet 與 WuwaTappo。",
+                    fontSize = 11.sp,
+                    color = Color(0xFF6B5544),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(I18n.t("about.libraries", langCode), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                OutlinedButton(
+                    onClick = { showLibrariesDialog = true },
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(I18n.t("about.libraries.btn", langCode), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    if (showLibrariesDialog) {
+        AlertDialog(
+            onDismissRequest = { showLibrariesDialog = false },
+            title = { Text(I18n.t("about.libraries", langCode), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        "Kotlin Multiplatform" to "Apache-2.0 — 跨平台核心與狀態機",
+                        "Compose Multiplatform & Material3" to "Apache-2.0 — 桌面 UI 與像素畫布",
+                        "Skiko (Skia for Kotlin)" to "Apache-2.0 — 跨平台高效能圖形渲染",
+                        "Kotlinx Coroutines" to "Apache-2.0 — 非同步迴圈與協程排程",
+                        "JNA (Java Native Access)" to "LGPL-2.1 / Apache-2.0 — 視窗穿透與全螢幕偵測",
+                        "SQLite JDBC" to "Apache-2.0 — 舊版存檔遷移支援",
+                    ).forEach { (lib, desc) ->
+                        Column {
+                            Text(lib, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                            Text(desc, fontSize = 11.sp, color = Color(0xFF6B5544))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showLibrariesDialog = false }) {
+                    Text("關閉")
+                }
+            },
+        )
+    }
+
     Spacer(modifier = Modifier.weight(1f))
 
     Row(
@@ -860,5 +1103,17 @@ private fun ColumnScope.SettingsPanel(
         ) {
             Text("退出程式", fontWeight = FontWeight.Bold)
         }
+    }
+}
+
+@Composable
+private fun AboutInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+        Text(value, fontSize = 12.sp, color = Color(0xFF5C4738))
     }
 }

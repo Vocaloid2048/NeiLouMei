@@ -1,5 +1,7 @@
 package com.voc2048.neiloumei.window
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -64,6 +66,7 @@ internal fun PetWindowHost(
     petScale: Float,
     alwaysOnTop: Boolean = true,
     hoverOpacity: Float = 0.4f,
+    hoverFadeSeconds: Float = 0.5f,
     toastText: String? = null,
     hasFourthBar: Boolean = false,
     windowState: WindowState,
@@ -284,11 +287,16 @@ internal fun PetWindowHost(
                         fontScale = petBaseDensity.fontScale,
                     ),
                 ) {
+                    val animatedPetAlpha by animateFloatAsState(
+                        targetValue = if (isPetHovered) hoverOpacity.coerceIn(0.2f, 1.0f) else 1f,
+                        animationSpec = tween(durationMillis = (hoverFadeSeconds.coerceIn(0f, 2f) * 1000f).roundToInt()),
+                        label = "petHoverOpacity",
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
-                                alpha = if (isPetHovered) hoverOpacity.coerceIn(0.2f, 1.0f) else 1f
+                                alpha = animatedPetAlpha
                             },
                     ) {
                         petContent()
