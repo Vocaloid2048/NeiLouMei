@@ -373,6 +373,10 @@ fun main() {
                     soundEngine.muted = muted
                     persistNow()
                 },
+                onChangeFpsCap = { fps ->
+                    petState = stateMachine.setFpsCap(fps)
+                    persistNow()
+                },
                 onToggleAutoStart = { enabled ->
                     if (DesktopAutoStart.setEnabled(enabled)) {
                         autoStartEnabled = enabled

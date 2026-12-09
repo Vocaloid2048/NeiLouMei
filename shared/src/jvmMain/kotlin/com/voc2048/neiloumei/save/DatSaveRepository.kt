@@ -64,6 +64,7 @@ class DatSaveRepository(
                 equippedGlassesId = props.getProperty("equippedGlassesId") ?: "",
                 equippedNeckId = props.getProperty("equippedNeckId") ?: "",
                 soundMuted = props.getProperty("soundMuted") == "1",
+                fpsCap = (props.getProperty("fpsCap")?.toIntOrNull() ?: 60).coerceIn(10, 120),
                 disabledModsEncoded = props.getProperty("disabledModsEncoded") ?: "",
                 inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
                 starredEncoded = props.getProperty("starredEncoded") ?: "",
@@ -111,6 +112,7 @@ class DatSaveRepository(
             setProperty("equippedGlassesId", snapshot.equippedGlassesId)
             setProperty("equippedNeckId", snapshot.equippedNeckId)
             setProperty("soundMuted", if (snapshot.soundMuted) "1" else "0")
+            setProperty("fpsCap", snapshot.fpsCap.coerceIn(10, 120).toString())
             setProperty("disabledModsEncoded", snapshot.disabledModsEncoded)
             setProperty("inventoryEncoded", snapshot.inventoryEncoded)
             setProperty("starredEncoded", snapshot.starredEncoded)

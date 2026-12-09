@@ -54,6 +54,7 @@ data class PetState(
     val equippedGlassesId: String? = null,
     val equippedNeckId: String? = null,
     val soundMuted: Boolean = false,
+    val fpsCap: Int = 60,
     val failMarks: Int = 0,
     val isDead: Boolean = false,
     val moodDrainRemainder: Double = 0.0,

@@ -107,6 +107,7 @@ internal fun CategoryPopupDialog(
     onRescanMods: () -> Unit,
     onRestoreState: (PetState) -> Unit,
     onToggleSoundMuted: (Boolean) -> Unit,
+    onChangeFpsCap: (Int) -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onRename: (String) -> Unit,
     onHide: () -> Unit,
@@ -291,6 +292,7 @@ internal fun CategoryPopupDialog(
                                         onSelectContainer = onSelectContainer,
                                         onEquipAccessory = onEquipAccessory,
                                         onToggleSoundMuted = onToggleSoundMuted,
+                                        onChangeFpsCap = onChangeFpsCap,
                                         onToggleAutoStart = onToggleAutoStart,
                                         onHide = {
                                             onHide()
@@ -354,6 +356,7 @@ private fun ColumnScope.SettingsPanel(
     onSelectContainer: (String) -> Unit,
     onEquipAccessory: (AccessorySlot, String?) -> Unit,
     onToggleSoundMuted: (Boolean) -> Unit,
+    onChangeFpsCap: (Int) -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
@@ -503,6 +506,63 @@ private fun ColumnScope.SettingsPanel(
     ) {
         Text("累計互動次數（每 100 字 +1 滷汁）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
         Text("${state.totalInteractions} 次", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9E531A))
+    }
+
+    // 動畫幀率上限 (FPS)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val fpsTierLabel = when {
+            state.fpsCap <= 24 -> "省電低耗"
+            state.fpsCap <= 60 -> "標準流暢"
+            else -> "高刷新率"
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "動畫幀率上限 (${state.fpsCap} FPS · $fpsTierLabel)",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF2B2118),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(15, 24, 30, 60, 120).forEach { preset ->
+                    val selected = state.fpsCap == preset
+                    Text(
+                        text = "$preset",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selected) Color(0xFFFFFBF5) else Color(0xFF6B4226),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
+                            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(6.dp))
+                            .clickable { onChangeFpsCap(preset) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+        Slider(
+            value = state.fpsCap.coerceIn(10, 120).toFloat(),
+            onValueChange = { onChangeFpsCap(it.roundToInt()) },
+            valueRange = 10f..120f,
+            colors = SliderDefaults.colors(
+                thumbColor = Color(0xFF9E531A),
+                activeTrackColor = Color(0xFF9E531A),
+                inactiveTrackColor = Color(0xFFEBDACC),
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     // 音效靜音與開機自動啟動

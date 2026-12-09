@@ -298,5 +298,12 @@ class GiftAndExpeditionTest {
         assertEquals("新備份", machine.state.petName)
         assertEquals(777, machine.state.broth)
         assertEquals(50_000L, machine.state.lastTickMs)
+
+        machine.setFpsCap(24)
+        assertEquals(24, machine.state.fpsCap)
+        machine.setFpsCap(999)
+        assertEquals(120, machine.state.fpsCap)
+        machine.setFpsCap(1)
+        assertEquals(10, machine.state.fpsCap)
     }
 }

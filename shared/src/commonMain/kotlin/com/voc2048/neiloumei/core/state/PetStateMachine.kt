@@ -860,4 +860,9 @@ class PetStateMachine(
         )
         return state
     }
+
+    fun setFpsCap(fps: Int): PetState {
+        state = state.copy(fpsCap = fps.coerceIn(10, 120))
+        return state
+    }
 }

@@ -1,18 +1,18 @@
 package com.voc2048.neiloumei.render
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -42,16 +42,19 @@ fun PetLayersCanvas(
 ) {
     val tier = state.temperatureTier
     val action = state.action
-    val transition = rememberInfiniteTransition(label = "brothLoop")
-    val animPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "phase",
-    )
+    val fpsCap = state.fpsCap.coerceIn(10, 120)
+    var animPhase by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(fpsCap, tier != TemperatureTier.CHILLED) {
+        if (tier == TemperatureTier.CHILLED) {
+            animPhase = 0f
+            return@LaunchedEffect
+        }
+        val frameDelayMs = (1000L / fpsCap).coerceAtLeast(8L)
+        while (isActive) {
+            delay(frameDelayMs)
+            animPhase = (animPhase + frameDelayMs / 2400f) % 1f
+        }
+    }
     val effectivePhase = if (tier == TemperatureTier.CHILLED) 0f else animPhase
 
     // 單擊擠壓回彈與移入／拖曳抬起高度（以整數網格步進，維持像素銳利）
