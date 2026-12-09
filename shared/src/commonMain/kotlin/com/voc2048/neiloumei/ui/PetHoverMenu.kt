@@ -218,7 +218,7 @@ fun PetHoverMenu(
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 MenuCategory.entries.forEach { category ->
                     CategoryButton(
@@ -311,7 +311,7 @@ private fun CategoryButton(
         Text(
             text = label,
             color = Color(0xFF473222),
-            fontSize = 13.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )

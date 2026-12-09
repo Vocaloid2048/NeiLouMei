@@ -54,6 +54,8 @@ import androidx.compose.ui.window.rememberWindowState
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
+import com.voc2048.neiloumei.core.mod.LoadedMod
+import com.voc2048.neiloumei.core.mod.ModActivityDef
 import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.state.TemperatureRules
@@ -84,6 +86,7 @@ internal fun CategoryPopupDialog(
     discordEnabled: Boolean,
     discordStatus: String,
     autoStartEnabled: Boolean,
+    loadedMods: List<LoadedMod>,
     onToggleAutoFeed: (Boolean) -> Unit,
     onToggleAutoBuyNecessities: (Boolean) -> Unit,
     onToggleAutoBuyGift: (Boolean) -> Unit,
@@ -91,6 +94,7 @@ internal fun CategoryPopupDialog(
     onBuyItem: (String, Int) -> Unit,
     onUseItem: (String, Int) -> Unit,
     onStartActivity: (ActivityType, Int, Int) -> Unit,
+    onStartCustomActivity: (ModActivityDef, Int, Int) -> Unit,
     onStartExpedition: (ExpeditionLocation, Int) -> Unit,
     onRecallExpedition: () -> Unit,
     onReviveWithBroth: () -> Unit,
@@ -99,6 +103,8 @@ internal fun CategoryPopupDialog(
     onSelectSkin: (String) -> Unit,
     onSelectContainer: (String) -> Unit,
     onEquipAccessory: (AccessorySlot, String?) -> Unit,
+    onToggleMod: (String, Boolean) -> Unit,
+    onRescanMods: () -> Unit,
     onToggleSoundMuted: (Boolean) -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onRename: (String) -> Unit,
@@ -244,6 +250,7 @@ internal fun CategoryPopupDialog(
                                         state = state,
                                         nowMs = nowMs,
                                         onStartActivity = onStartActivity,
+                                        onStartCustomActivity = onStartCustomActivity,
                                         onStartExpedition = onStartExpedition,
                                         onRecallExpedition = onRecallExpedition,
                                         onReviveWithBroth = onReviveWithBroth,
@@ -254,6 +261,13 @@ internal fun CategoryPopupDialog(
                                         onSelectSkin = onSelectSkin,
                                         onSelectContainer = onSelectContainer,
                                         onEquipAccessory = onEquipAccessory,
+                                    )
+
+                                    MenuCategory.MODS -> ModManagerPanel(
+                                        state = state,
+                                        mods = loadedMods,
+                                        onToggleMod = onToggleMod,
+                                        onRescanMods = onRescanMods,
                                     )
 
                                     MenuCategory.SETTINGS -> SettingsPanel(

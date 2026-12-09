@@ -49,6 +49,7 @@ data class PetState(
     val unlockedSkins: Set<String> = PetSkinRegistry.allSkinIds,
     val unlockedContainers: Set<String> = setOf("lou_mei_pot", "meadow_mat", "bamboo_steamer", "porcelain_bowl", "hot_spring"),
     val unlockedAccessories: Set<String> = setOf("acc_leaf_hat"),
+    val disabledModIds: Set<String> = emptySet(),
     val equippedHatId: String? = null,
     val equippedGlassesId: String? = null,
     val equippedNeckId: String? = null,

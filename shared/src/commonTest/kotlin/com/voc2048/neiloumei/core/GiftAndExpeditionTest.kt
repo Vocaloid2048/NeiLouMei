@@ -1,10 +1,16 @@
 package com.voc2048.neiloumei.core
 
 import com.voc2048.neiloumei.core.economy.GiftRules
+import com.voc2048.neiloumei.core.economy.ShopCategory
+import com.voc2048.neiloumei.core.economy.ShopItem
 import com.voc2048.neiloumei.core.expedition.ActivityRules
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
+import com.voc2048.neiloumei.core.mod.LoadedMod
+import com.voc2048.neiloumei.core.mod.ModActivityDef
+import com.voc2048.neiloumei.core.mod.ModManifest
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
@@ -205,5 +211,50 @@ class GiftAndExpeditionTest {
 
         machine.setSoundMuted(true)
         assertTrue(machine.state.soundMuted)
+    }
+
+    @Test
+    fun externalModItemsActivitiesAndToggleWork() {
+        val modItem = ShopItem(
+            id = "mod_test_tea",
+            name = "Mod 珍奶",
+            category = ShopCategory.FOOD,
+            price = 10,
+            description = "測試",
+            moodDelta = 15,
+        )
+        val modAct = ModActivityDef(
+            id = "mod_act_tea",
+            title = "Mod 品茶",
+            brothPerMin = 3.0,
+            baseHeatCostPerMin = 1.0,
+        )
+        ModRegistry.setExternalMods(
+            listOf(
+                LoadedMod(
+                    manifest = ModManifest(id = "mod_test", name = "測試 Mod"),
+                    items = listOf(modItem),
+                    activities = listOf(modAct),
+                ),
+            ),
+        )
+
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(clock, PetState(broth = 50, totalEarnedBroth = 50, mood = 60, lastTickMs = 0L))
+        assertTrue(machine.buyItem("mod_test_tea", 1))
+        assertEquals(1, machine.useItem("mod_test_tea", 1))
+        assertEquals(75, machine.state.mood)
+
+        assertTrue(machine.startCustomActivity(modAct, 10, 1))
+        clock.advanceMs(2 * 60_000L)
+        machine.tick()
+        assertTrue((machine.state.activeExpedition?.earnedBroth ?: 0) >= 6)
+
+        // 停用 Mod 後無法再購買該 Mod 道具，但內建核心 Mod 不可停用
+        machine.setModEnabled(ModRegistry.BUILTIN_MOD_ID, false)
+        assertFalse(ModRegistry.BUILTIN_MOD_ID in machine.state.disabledModIds)
+        machine.setModEnabled("mod_test", false)
+        assertFalse(machine.buyItem("mod_test_tea", 1))
+        ModRegistry.setExternalMods(emptyList())
     }
 }

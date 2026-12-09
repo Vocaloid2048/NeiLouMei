@@ -32,6 +32,7 @@ import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
+import com.voc2048.neiloumei.mod.DesktopModLoader
 import com.voc2048.neiloumei.platform.DEFAULT_DISCORD_APP_ID
 import com.voc2048.neiloumei.platform.DesktopAutoStart
 import com.voc2048.neiloumei.platform.DesktopInputEdgeCounter
@@ -88,6 +89,7 @@ fun main() {
                 }
             }
         }
+        var loadedMods by remember { mutableStateOf(DesktopModLoader.scanAndLoad()) }
         var petState by remember { mutableStateOf(stateMachine.state) }
         var nowMs by remember { mutableLongStateOf(SystemClock.nowMs()) }
         var petScale by remember { mutableFloatStateOf(1.0f) }
@@ -283,6 +285,7 @@ fun main() {
                 discordEnabled = discordEnabled,
                 discordStatus = discordStatus,
                 autoStartEnabled = autoStartEnabled,
+                loadedMods = loadedMods,
                 onToggleAutoFeed = { enabled ->
                     petState = stateMachine.setAutoHeatEnabled(enabled)
                     persistNow()
@@ -317,6 +320,12 @@ fun main() {
                         persistNow()
                     }
                 },
+                onStartCustomActivity = { modAct, durationMin, multiplier ->
+                    if (stateMachine.startCustomActivity(modAct, durationMin, multiplier)) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
                 onStartExpedition = { loc, durationMin ->
                     if (stateMachine.startExpedition(loc, durationMin)) {
                         petState = stateMachine.state
@@ -347,6 +356,13 @@ fun main() {
                 onEquipAccessory = { slot, itemId ->
                     petState = stateMachine.equipAccessory(slot, itemId)
                     persistNow()
+                },
+                onToggleMod = { modId, enabled ->
+                    petState = stateMachine.setModEnabled(modId, enabled)
+                    persistNow()
+                },
+                onRescanMods = {
+                    loadedMods = DesktopModLoader.scanAndLoad()
                 },
                 onToggleSoundMuted = { muted ->
                     petState = stateMachine.setSoundMuted(muted)

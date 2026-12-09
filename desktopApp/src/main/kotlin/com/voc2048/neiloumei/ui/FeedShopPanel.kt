@@ -48,6 +48,7 @@ import androidx.compose.ui.window.rememberDialogState
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.economy.ShopCategory
 import com.voc2048.neiloumei.core.economy.ShopItem
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 
 private enum class ShopSortMode(val label: String) {
@@ -162,8 +163,9 @@ internal fun FeedShopPanel(
         }
     }
 
-    // 過濾＋星號置頂＋排序
-    val filtered = ShopCatalog.items
+    // 過濾＋星號置頂＋排序（含已啟用的第三方 Mod 物品）
+    val allItems = ShopCatalog.items + ModRegistry.activeCustomItems(state.disabledModIds)
+    val filtered = allItems
         .filter { item ->
             (selectedCategory == null || item.category == selectedCategory) &&
                 (searchQuery.isBlank() || item.name.contains(searchQuery.trim(), ignoreCase = true))

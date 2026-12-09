@@ -106,13 +106,15 @@ internal fun AppearancePanel(
             ) {
                 when (activeTab) {
                     AppearanceTab.CHARACTER -> {
-                        PetSkinRegistry.allOptions.chunked(3).forEach { rowSkins ->
+                        val skinOptions = PetSkinRegistry.allOptionsWithMods(state.disabledModIds)
+                        skinOptions.chunked(3).forEach { rowSkins ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 rowSkins.forEach { (id, title) ->
-                                    val unlocked = id in state.unlockedSkins
+                                    val isModSkin = id !in PetSkinRegistry.allSkinIds
+                                    val unlocked = id in state.unlockedSkins || isModSkin
                                     VisualOptionCard(
                                         title = if (unlocked) title else "$title（未解鎖）",
                                         selected = state.characterId == id,

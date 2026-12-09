@@ -35,6 +35,8 @@ import com.voc2048.neiloumei.core.expedition.ActivityRules
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
+import com.voc2048.neiloumei.core.mod.ModActivityDef
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 import kotlin.math.roundToInt
 
@@ -52,6 +54,7 @@ internal fun ActivityExpeditionPanel(
     state: PetState,
     nowMs: Long,
     onStartActivity: (ActivityType, Int, Int) -> Unit,
+    onStartCustomActivity: (ModActivityDef, Int, Int) -> Unit,
     onStartExpedition: (ExpeditionLocation, Int) -> Unit,
     onRecallExpedition: () -> Unit,
     onReviveWithBroth: () -> Unit,
@@ -160,7 +163,9 @@ internal fun ActivityExpeditionPanel(
     }
 
     if (activeTab == ActivityPanelTab.DAILY_ACTIVITY) {
-        var selectedActivity by remember { mutableStateOf(ActivityType.STUDY) }
+        val customActivities = ModRegistry.activeCustomActivities(state.disabledModIds)
+        var selectedActivity by remember { mutableStateOf<ActivityType?>(ActivityType.STUDY) }
+        var selectedCustom by remember { mutableStateOf<ModActivityDef?>(null) }
         val maxMultiplier = ActivityRules.maxMultiplier(level)
         var selectedMultiplier by remember(maxMultiplier) { mutableIntStateOf(1.coerceAtMost(maxMultiplier)) }
         val durations = ActivityRules.DURATION_OPTIONS_MINUTES
@@ -171,7 +176,7 @@ internal fun ActivityExpeditionPanel(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            // 左側活動列表
+            // 左側活動列表（含第三方 Mod 自訂活動）
             Column(
                 modifier = Modifier
                     .weight(0.36f)
@@ -189,14 +194,17 @@ internal fun ActivityExpeditionPanel(
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                 )
                 ActivityType.entries.forEach { act ->
-                    val selected = act == selectedActivity
+                    val selected = selectedActivity == act && selectedCustom == null
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(7.dp))
                             .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
                             .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(7.dp))
-                            .clickable { selectedActivity = act }
+                            .clickable {
+                                selectedActivity = act
+                                selectedCustom = null
+                            }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
@@ -214,12 +222,45 @@ internal fun ActivityExpeditionPanel(
                         )
                     }
                 }
+                customActivities.forEach { modAct ->
+                    val selected = selectedCustom?.id == modAct.id
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (selected) Color(0xFF9E531A) else Color(0xFFF0F4FA))
+                            .border(1.dp, Color(0xFFB7C9E2), RoundedCornerShape(7.dp))
+                            .clickable {
+                                selectedCustom = modAct
+                                selectedActivity = null
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${modAct.title} (Mod)",
+                            color = if (selected) Color(0xFFFFFBF5) else Color(0xFF2B2118),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "+${formatOneDecimal(modAct.brothPerMin)}/分",
+                            color = if (selected) Color(0xFFFCE8D2) else Color(0xFF4D6A8F),
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
             }
 
             // 右側詳細資料、影響數值、倍率與節點時長進度條
-            val brothRate = ActivityRules.brothPerMin(selectedActivity, selectedMultiplier)
-            val heatCost = ActivityRules.heatCostPerMin(selectedActivity, selectedMultiplier)
-            val moodCost = ActivityRules.moodCostPerMin(selectedActivity, selectedMultiplier)
+            val activeBuiltIn = selectedActivity ?: ActivityType.STUDY
+            val activeTitle = selectedCustom?.title ?: activeBuiltIn.title
+            val isEndless = selectedCustom?.isEndless ?: activeBuiltIn.isEndless
+            val brothRate = selectedCustom?.let { it.brothPerMin * selectedMultiplier }
+                ?: ActivityRules.brothPerMin(activeBuiltIn, selectedMultiplier)
+            val heatCost = selectedCustom?.let { it.baseHeatCostPerMin * ActivityRules.costFactor(selectedMultiplier) }
+                ?: ActivityRules.heatCostPerMin(activeBuiltIn, selectedMultiplier)
             val selectedDurationMin = durations[durationIndex.coerceIn(durations.indices)]
 
             Column(
@@ -232,7 +273,7 @@ internal fun ActivityExpeditionPanel(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "${selectedActivity.title} · 詳細數值",
+                    text = "$activeTitle · 詳細數值",
                     color = Color(0xFF2B2118),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
@@ -275,7 +316,7 @@ internal fun ActivityExpeditionPanel(
                     }
                 }
 
-                if (!selectedActivity.isEndless) {
+                if (!isEndless) {
                     val durLabel = if (selectedDurationMin >= 60) "${selectedDurationMin / 60} 小時" else "$selectedDurationMin 分鐘"
                     Text(
                         text = "活動時長：$durLabel",
@@ -334,11 +375,18 @@ internal fun ActivityExpeditionPanel(
                 }
 
                 Button(
-                    onClick = { onStartActivity(selectedActivity, selectedDurationMin, selectedMultiplier) },
+                    onClick = {
+                        val modAct = selectedCustom
+                        if (modAct != null) {
+                            onStartCustomActivity(modAct, selectedDurationMin, selectedMultiplier)
+                        } else {
+                            onStartActivity(selectedActivity ?: ActivityType.STUDY, selectedDurationMin, selectedMultiplier)
+                        }
+                    },
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("開始${selectedActivity.title}（進行中保留阿茶動畫）", fontWeight = FontWeight.Bold)
+                    Text("開始$activeTitle（進行中保留角色動畫）", fontWeight = FontWeight.Bold)
                 }
             }
         }

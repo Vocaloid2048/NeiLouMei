@@ -81,17 +81,21 @@ data class ActiveExpedition(
     val brothRemainder: Double = 0.0,
     val heatRemainder: Double = 0.0,
     val moodRemainder: Double = 0.0,
+    val customTitle: String? = null,
+    val customBrothPerMin: Double? = null,
+    val customHeatCostPerMin: Double? = null,
+    val customEndless: Boolean = false,
 ) {
     val endsAtMs: Long get() = startedAtMs + durationMs
 
-    val isActivity: Boolean get() = activityId != null
+    val isActivity: Boolean get() = activityId != null || customTitle != null
 
-    val isEndless: Boolean get() = activity()?.isEndless == true
+    val isEndless: Boolean get() = customEndless || activity()?.isEndless == true
 
     fun activity(): ActivityType? =
         activityId?.let { id -> ActivityType.entries.firstOrNull { it.id == id } }
 
-    fun displayTitle(): String = activity()?.title ?: location().title
+    fun displayTitle(): String = customTitle ?: activity()?.title ?: location().title
 
     fun location(): ExpeditionLocation =
         ExpeditionLocation.entries.firstOrNull { it.id == locationId } ?: ExpeditionLocation.STOVE_EDGE

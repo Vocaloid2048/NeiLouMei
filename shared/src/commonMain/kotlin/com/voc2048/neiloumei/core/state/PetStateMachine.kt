@@ -15,6 +15,8 @@ import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.expedition.ExpeditionSettlement
+import com.voc2048.neiloumei.core.mod.ModActivityDef
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
@@ -75,12 +77,23 @@ class PetStateMachine(
         var accruedBroth = 0
         if (!isOffline && nextExp != null && nextExp.isActivity && elapsed > 0L) {
             val act = nextExp.activity()
-            if (act != null) {
+            val brothRatePerMin = when {
+                act != null -> ActivityRules.brothPerMin(act, nextExp.multiplier)
+                nextExp.customBrothPerMin != null -> nextExp.customBrothPerMin * nextExp.multiplier
+                else -> 0.0
+            }
+            val heatRatePerMin = when {
+                act != null -> ActivityRules.heatCostPerMin(act, nextExp.multiplier)
+                nextExp.customHeatCostPerMin != null ->
+                    nextExp.customHeatCostPerMin * ActivityRules.costFactor(nextExp.multiplier)
+                else -> 0.0
+            }
+            if (act != null || nextExp.customTitle != null) {
                 val mins = elapsed / 60_000.0
-                val heatDrain = ActivityRules.heatCostPerMin(act, nextExp.multiplier) * mins + nextExp.heatRemainder
+                val heatDrain = heatRatePerMin * mins + nextExp.heatRemainder
                 nextTempAfterActivity = (nextTempAfterActivity - heatDrain).coerceIn(0.0, maxTemp)
 
-                val brothGainTotal = ActivityRules.brothPerMin(act, nextExp.multiplier) * mins + nextExp.brothRemainder
+                val brothGainTotal = brothRatePerMin * mins + nextExp.brothRemainder
                 accruedBroth = brothGainTotal.toInt()
                 val nextBrothRem = (brothGainTotal - accruedBroth).coerceAtLeast(0.0)
 
@@ -92,7 +105,7 @@ class PetStateMachine(
                     moodRemainder = 0.0,
                 )
                 if (nextAction !in TRANSIENT_ACTIONS) {
-                    nextAction = act.petAction
+                    nextAction = act?.petAction ?: PetAction.SPECIAL
                 }
             }
         }
@@ -329,9 +342,17 @@ class PetStateMachine(
     }
 
     fun selectCharacterSkin(characterId: String): PetState {
-        if (characterId in state.unlockedSkins) {
+        val modAvailable = ModRegistry.activeCustomSkins(state.disabledModIds).any { it.id == characterId }
+        if (characterId in state.unlockedSkins || modAvailable) {
             state = state.copy(characterId = characterId)
         }
+        return state
+    }
+
+    fun setModEnabled(modId: String, enabled: Boolean): PetState {
+        if (modId == ModRegistry.BUILTIN_MOD_ID) return state
+        val next = if (enabled) state.disabledModIds - modId else state.disabledModIds + modId
+        state = state.copy(disabledModIds = next)
         return state
     }
 
@@ -376,7 +397,9 @@ class PetStateMachine(
 
     fun buyItem(itemId: String, quantity: Int): Boolean {
         if (quantity <= 0) return false
-        val item = ShopCatalog.findById(itemId) ?: return false
+        val item = ShopCatalog.findById(itemId)
+            ?: ModRegistry.findCustomItem(itemId, state.disabledModIds)
+            ?: return false
         val totalCost = item.price * quantity
         if (state.broth < totalCost) return false
         val nextInv = state.inventory.toMutableMap()
@@ -398,7 +421,9 @@ class PetStateMachine(
 
     fun useItem(itemId: String, quantity: Int): Int {
         if (quantity <= 0) return 0
-        val item = ShopCatalog.findById(itemId) ?: return 0
+        val item = ShopCatalog.findById(itemId)
+            ?: ModRegistry.findCustomItem(itemId, state.disabledModIds)
+            ?: return 0
         if (item.accessorySlot != null) {
             val owned = state.itemCount(itemId) > 0 || itemId in state.unlockedAccessories
             if (!owned) return 0
@@ -648,6 +673,31 @@ class PetStateMachine(
                 durationMs = durationMs,
                 activityId = activity.id,
                 multiplier = clampedMul,
+            ),
+        )
+        return true
+    }
+
+    fun startCustomActivity(modActivity: ModActivityDef, durationMinutes: Int, multiplier: Int): Boolean {
+        tick()
+        if (state.isDead || state.chilledThrough || state.activeExpedition != null) return false
+        val maxMul = ActivityRules.maxMultiplier(state.levelProgress.level)
+        val clampedMul = multiplier.coerceIn(1, maxMul)
+        val durationMs = if (modActivity.isEndless) 0L else durationMinutes.coerceAtLeast(1) * 60_000L
+        val now = clock.nowMs()
+        state = state.copy(
+            presence = Presence.IN_POT,
+            action = PetAction.SPECIAL,
+            activeExpedition = ActiveExpedition(
+                locationId = ExpeditionLocation.STOVE_EDGE.id,
+                startedAtMs = now,
+                durationMs = durationMs,
+                activityId = modActivity.id,
+                multiplier = clampedMul,
+                customTitle = modActivity.title,
+                customBrothPerMin = modActivity.brothPerMin,
+                customHeatCostPerMin = modActivity.baseHeatCostPerMin,
+                customEndless = modActivity.isEndless,
             ),
         )
         return true
