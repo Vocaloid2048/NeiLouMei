@@ -9,5 +9,6 @@ enum class MenuCategory(val title: String) {
     ACTIVITY("活動"),
     APPEARANCE("外觀"),
     MODS("模組"),
+    BACKUP("備份"),
     SETTINGS("設定"),
 }

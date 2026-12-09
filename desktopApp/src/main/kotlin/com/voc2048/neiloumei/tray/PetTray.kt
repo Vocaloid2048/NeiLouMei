@@ -98,6 +98,7 @@ internal fun ApplicationScope.PetTray(
                 addActionItem("活動") { latestOpenCategory(MenuCategory.ACTIVITY) }
                 addActionItem("外觀") { latestOpenCategory(MenuCategory.APPEARANCE) }
                 addActionItem("模組") { latestOpenCategory(MenuCategory.MODS) }
+                addActionItem("備份") { latestOpenCategory(MenuCategory.BACKUP) }
                 addActionItem("設定") { latestOpenCategory(MenuCategory.SETTINGS) }
                 popup.addSeparator()
                 addActionItem(if (latestVisible) "隱藏$latestPetName" else "顯示$latestPetName") {

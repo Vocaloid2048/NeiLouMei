@@ -15,6 +15,8 @@ data class ModManifest(
     val description: String = "",
     val minCoreVersion: String = "1.0.0",
     val isBuiltin: Boolean = false,
+    val iconFile: String = "icon.png",
+    val declaredFeatures: List<String> = emptyList(),
 )
 
 data class ModActivityDef(
@@ -44,6 +46,24 @@ data class LoadedMod(
     val itemCount: Int get() = items.size
     val activityCount: Int get() = activities.size
     val skinCount: Int get() = skins.size
+
+    fun detectedCategories(): List<String> {
+        val tags = linkedSetOf<String>()
+        manifest.declaredFeatures.map { it.trim() }.filter { it.isNotEmpty() }.forEach { tags.add(it) }
+        if (manifest.isBuiltin) {
+            tags.add("核心狀態機")
+            tags.add("經濟與獎勵")
+            tags.add("承載物與飾物")
+        }
+        if (skins.isNotEmpty()) tags.add("角色皮膚")
+        if (items.isNotEmpty()) {
+            items.map { it.category }.distinct().forEach { cat ->
+                tags.add(if (cat == ShopCategory.MYSTERY) "神秘道具" else cat.title)
+            }
+        }
+        if (activities.isNotEmpty()) tags.add("活動")
+        return tags.toList()
+    }
 }
 
 /**

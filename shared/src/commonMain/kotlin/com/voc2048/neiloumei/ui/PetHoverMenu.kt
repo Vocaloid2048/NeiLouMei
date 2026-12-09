@@ -216,16 +216,23 @@ fun PetHoverMenu(
                 }
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                MenuCategory.entries.forEach { category ->
-                    CategoryButton(
-                        label = category.title,
-                        onClick = { onOpenCategory(category) },
-                        modifier = Modifier.weight(1f),
-                    )
+                MenuCategory.entries.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        rowItems.forEach { category ->
+                            CategoryButton(
+                                label = category.title,
+                                onClick = { onOpenCategory(category) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         }

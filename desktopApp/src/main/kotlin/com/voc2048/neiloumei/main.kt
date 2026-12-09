@@ -364,6 +364,10 @@ fun main() {
                 onRescanMods = {
                     loadedMods = DesktopModLoader.scanAndLoad()
                 },
+                onRestoreState = { restored ->
+                    petState = stateMachine.restoreState(restored)
+                    persistNow()
+                },
                 onToggleSoundMuted = { muted ->
                     petState = stateMachine.setSoundMuted(muted)
                     soundEngine.muted = muted

@@ -37,6 +37,8 @@ internal object DesktopModLoader {
                       "author": "YourName",
                       "description": "新增珍奶食物、休息活動與自訂方團團皮膚",
                       "minCoreVersion": "1.0.0",
+                      "icon": "icon.png",
+                      "features": ["自訂食譜", "特色皮膚"],
                       "items": [
                         {
                           "id": "mod_boba_tea",
@@ -98,6 +100,10 @@ internal object DesktopModLoader {
         val author = (root["author"] as? String) ?: "Unknown"
         val description = (root["description"] as? String) ?: ""
         val minCore = (root["minCoreVersion"] as? String) ?: "1.0.0"
+        val iconFile = (root["icon"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: "icon.png"
+        val declaredFeatures = ((root["features"] as? List<*>) ?: (root["categories"] as? List<*>))
+            ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+            ?: emptyList()
 
         val items = (root["items"] as? List<*>)?.mapNotNull { entry ->
             val m = entry as? Map<*, *> ?: return@mapNotNull null
@@ -151,6 +157,8 @@ internal object DesktopModLoader {
                 description = description,
                 minCoreVersion = minCore,
                 isBuiltin = false,
+                iconFile = iconFile,
+                declaredFeatures = declaredFeatures,
             ),
             items = items,
             activities = activities,

@@ -850,4 +850,14 @@ class PetStateMachine(
         )
         return true
     }
+
+    /** 還原備份存檔狀態，並重置 Tick 時間避免立即觸發離線衰減。 */
+    fun restoreState(newState: PetState): PetState {
+        val now = clock.nowMs()
+        state = newState.copy(
+            lastTickMs = now,
+            sessionEarnedBroth = 0,
+        )
+        return state
+    }
 }

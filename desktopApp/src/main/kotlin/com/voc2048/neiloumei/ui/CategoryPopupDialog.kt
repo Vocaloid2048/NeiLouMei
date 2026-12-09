@@ -105,6 +105,7 @@ internal fun CategoryPopupDialog(
     onEquipAccessory: (AccessorySlot, String?) -> Unit,
     onToggleMod: (String, Boolean) -> Unit,
     onRescanMods: () -> Unit,
+    onRestoreState: (PetState) -> Unit,
     onToggleSoundMuted: (Boolean) -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onRename: (String) -> Unit,
@@ -268,6 +269,11 @@ internal fun CategoryPopupDialog(
                                         mods = loadedMods,
                                         onToggleMod = onToggleMod,
                                         onRescanMods = onRescanMods,
+                                    )
+
+                                    MenuCategory.BACKUP -> BackupPanel(
+                                        state = state,
+                                        onRestoreState = onRestoreState,
                                     )
 
                                     MenuCategory.SETTINGS -> SettingsPanel(

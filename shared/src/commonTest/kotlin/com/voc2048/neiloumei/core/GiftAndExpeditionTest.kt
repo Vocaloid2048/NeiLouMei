@@ -257,4 +257,39 @@ class GiftAndExpeditionTest {
         assertFalse(machine.buyItem("mod_test_tea", 1))
         ModRegistry.setExternalMods(emptyList())
     }
+
+    @Test
+    fun modDetectedCategoriesAndRestoreStateWork() {
+        val mod = LoadedMod(
+            manifest = ModManifest(
+                id = "mod_cats",
+                name = "分類測試 Mod",
+                declaredFeatures = listOf("自訂食譜"),
+            ),
+            items = listOf(
+                ShopItem(
+                    id = "c_food",
+                    name = "茶點",
+                    category = ShopCategory.FOOD,
+                    price = 5,
+                    description = "測試",
+                ),
+            ),
+            activities = listOf(
+                ModActivityDef(id = "c_act", title = "散步", brothPerMin = 2.0, baseHeatCostPerMin = 1.0),
+            ),
+        )
+        val tags = mod.detectedCategories()
+        assertTrue("自訂食譜" in tags)
+        assertTrue("食物" in tags)
+        assertTrue("活動" in tags)
+
+        val clock = FakeClock(50_000L)
+        val machine = PetStateMachine(clock, PetState(petName = "舊名字", broth = 10))
+        val backupState = PetState(petName = "新備份", broth = 777, totalEarnedBroth = 999)
+        machine.restoreState(backupState)
+        assertEquals("新備份", machine.state.petName)
+        assertEquals(777, machine.state.broth)
+        assertEquals(50_000L, machine.state.lastTickMs)
+    }
 }
