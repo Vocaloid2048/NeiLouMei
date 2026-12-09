@@ -23,6 +23,10 @@ compose.desktop {
     application {
         mainClass = "com.voc2048.neiloumei.MainKt"
 
+        buildTypes.release.proguard {
+            configurationFiles.from(project.file("proguard-rules.pro"))
+        }
+
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "你滷味"
