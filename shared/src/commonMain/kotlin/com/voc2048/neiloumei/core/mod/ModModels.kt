@@ -4,6 +4,35 @@ import com.voc2048.neiloumei.core.economy.ShopCategory
 import com.voc2048.neiloumei.core.economy.ShopItem
 
 /**
+ * 模組功能／類別標準列舉（可隨核心擴充；第三方 Mod 亦可額外申報自訂類別名稱）。
+ * Standard mod feature/category enum; third-party mods may also declare custom category labels.
+ */
+enum class ModFeature(val title: String) {
+    PET_LOGIC("桌寵邏輯"),
+    ECONOMY_REWARDS("經濟與獎勵"),
+    CARRIER("承載物"),
+    ACCESSORY("飾物"),
+    SKIN("角色皮膚"),
+    FOOD("食物"),
+    FUEL("燃料"),
+    BROTH_BASE("湯料"),
+    GIFT("禮物"),
+    TONIC("補品"),
+    MYSTERY("神秘道具"),
+    ACTIVITY("活動");
+
+    companion object {
+        fun fromRawOrNull(raw: String): ModFeature? {
+            val key = raw.trim()
+            if (key.isEmpty()) return null
+            return entries.firstOrNull {
+                it.name.equals(key, ignoreCase = true) || it.title == key
+            }
+        }
+    }
+}
+
+/**
  * Mod 清單資訊（對齊第三方 Mod `mod.json` 標準）。
  * Mod manifest metadata matching the third-party `mod.json` specification.
  */
@@ -16,7 +45,8 @@ data class ModManifest(
     val minCoreVersion: String = "1.0.0",
     val isBuiltin: Boolean = false,
     val iconFile: String = "icon.png",
-    val declaredFeatures: List<String> = emptyList(),
+    val declaredFeatures: List<ModFeature> = emptyList(),
+    val customFeatureLabels: List<String> = emptyList(),
 )
 
 data class ModActivityDef(
@@ -49,19 +79,15 @@ data class LoadedMod(
 
     fun detectedCategories(): List<String> {
         val tags = linkedSetOf<String>()
-        manifest.declaredFeatures.map { it.trim() }.filter { it.isNotEmpty() }.forEach { tags.add(it) }
-        if (manifest.isBuiltin) {
-            tags.add("核心狀態機")
-            tags.add("經濟與獎勵")
-            tags.add("承載物與飾物")
-        }
-        if (skins.isNotEmpty()) tags.add("角色皮膚")
+        manifest.declaredFeatures.forEach { tags.add(it.title) }
+        manifest.customFeatureLabels.map { it.trim() }.filter { it.isNotEmpty() }.forEach { tags.add(it) }
+        if (skins.isNotEmpty()) tags.add(ModFeature.SKIN.title)
         if (items.isNotEmpty()) {
             items.map { it.category }.distinct().forEach { cat ->
-                tags.add(if (cat == ShopCategory.MYSTERY) "神秘道具" else cat.title)
+                tags.add(if (cat == ShopCategory.MYSTERY) ModFeature.MYSTERY.title else cat.title)
             }
         }
-        if (activities.isNotEmpty()) tags.add("活動")
+        if (activities.isNotEmpty()) tags.add(ModFeature.ACTIVITY.title)
         return tags.toList()
     }
 }
@@ -83,6 +109,13 @@ object ModRegistry {
             description = "包含阿茶與 22 位方團團角色、5 種承載物、三槽位飾物、商店道具與 9 種日常活動。",
             minCoreVersion = CORE_VERSION,
             isBuiltin = true,
+            declaredFeatures = listOf(
+                ModFeature.ECONOMY_REWARDS,
+                ModFeature.CARRIER,
+                ModFeature.ACCESSORY,
+                ModFeature.SKIN,
+                ModFeature.ACTIVITY,
+            ),
         ),
         sourcePath = "builtin://core",
     )

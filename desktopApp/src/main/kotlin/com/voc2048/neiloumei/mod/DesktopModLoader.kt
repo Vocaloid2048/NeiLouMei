@@ -3,6 +3,7 @@ package com.voc2048.neiloumei.mod
 import com.voc2048.neiloumei.core.economy.ShopItem
 import com.voc2048.neiloumei.core.mod.LoadedMod
 import com.voc2048.neiloumei.core.mod.ModActivityDef
+import com.voc2048.neiloumei.core.mod.ModFeature
 import com.voc2048.neiloumei.core.mod.ModManifest
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.mod.ModSkinDef
@@ -101,9 +102,25 @@ internal object DesktopModLoader {
         val description = (root["description"] as? String) ?: ""
         val minCore = (root["minCoreVersion"] as? String) ?: "1.0.0"
         val iconFile = (root["icon"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: "icon.png"
-        val declaredFeatures = ((root["features"] as? List<*>) ?: (root["categories"] as? List<*>))
+        val rawFeatures = ((root["features"] as? List<*>) ?: (root["categories"] as? List<*>))
             ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
             ?: emptyList()
+        val declaredFeatures = mutableListOf<ModFeature>()
+        val customFeatureLabels = mutableListOf<String>()
+        rawFeatures.forEach { rawLabel ->
+            val matched = ModFeature.fromRawOrNull(rawLabel)
+            if (matched != null) {
+                declaredFeatures += matched
+            } else {
+                customFeatureLabels += rawLabel
+            }
+        }
+        val hasPetLogic = (root["hasPetLogic"] as? Boolean == true) ||
+            (root["petLogic"] != null) ||
+            (root["logic"] != null)
+        if (hasPetLogic && ModFeature.PET_LOGIC !in declaredFeatures) {
+            declaredFeatures += ModFeature.PET_LOGIC
+        }
 
         val items = (root["items"] as? List<*>)?.mapNotNull { entry ->
             val m = entry as? Map<*, *> ?: return@mapNotNull null
@@ -159,6 +176,7 @@ internal object DesktopModLoader {
                 isBuiltin = false,
                 iconFile = iconFile,
                 declaredFeatures = declaredFeatures,
+                customFeatureLabels = customFeatureLabels,
             ),
             items = items,
             activities = activities,

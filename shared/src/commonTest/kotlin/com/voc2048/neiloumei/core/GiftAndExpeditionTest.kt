@@ -9,6 +9,7 @@ import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.mod.LoadedMod
 import com.voc2048.neiloumei.core.mod.ModActivityDef
+import com.voc2048.neiloumei.core.mod.ModFeature
 import com.voc2048.neiloumei.core.mod.ModManifest
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.AccessorySlot
@@ -264,7 +265,8 @@ class GiftAndExpeditionTest {
             manifest = ModManifest(
                 id = "mod_cats",
                 name = "分類測試 Mod",
-                declaredFeatures = listOf("自訂食譜"),
+                declaredFeatures = listOf(ModFeature.PET_LOGIC),
+                customFeatureLabels = listOf("自訂食譜"),
             ),
             items = listOf(
                 ShopItem(
@@ -280,9 +282,14 @@ class GiftAndExpeditionTest {
             ),
         )
         val tags = mod.detectedCategories()
+        assertTrue("桌寵邏輯" in tags)
         assertTrue("自訂食譜" in tags)
         assertTrue("食物" in tags)
         assertTrue("活動" in tags)
+        val builtinTags = ModRegistry.builtinMod.detectedCategories()
+        assertFalse("核心狀態機" in builtinTags)
+        assertTrue("承載物" in builtinTags)
+        assertTrue("飾物" in builtinTags)
 
         val clock = FakeClock(50_000L)
         val machine = PetStateMachine(clock, PetState(petName = "舊名字", broth = 10))
