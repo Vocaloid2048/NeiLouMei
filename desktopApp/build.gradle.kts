@@ -42,7 +42,7 @@ compose.desktop {
             packageName = "NeiLouMei"
             packageVersion = "1.0.0"
             vendor = "voc2048"
-            description = "Your Lou Mei Desktop Pet"
+            description = "NeiLouMei Desktop Pet"
 
             macOS {
                 bundleID = "com.voc2048.neiloumei"
