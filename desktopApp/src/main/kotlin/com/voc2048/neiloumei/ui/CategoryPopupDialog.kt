@@ -58,6 +58,7 @@ import com.voc2048.neiloumei.core.mod.LoadedMod
 import com.voc2048.neiloumei.core.mod.ModActivityDef
 import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetState
+import com.voc2048.neiloumei.core.schedule.ScheduleEntry
 import com.voc2048.neiloumei.core.state.TemperatureRules
 import com.voc2048.neiloumei.tray.createPetWindowIcon
 import com.voc2048.neiloumei.window.BASE_PET_SIZE_DP
@@ -108,6 +109,13 @@ internal fun CategoryPopupDialog(
     onRestoreState: (PetState) -> Unit,
     onToggleSoundMuted: (Boolean) -> Unit,
     onChangeFpsCap: (Int) -> Unit,
+    onToggleAlwaysOnTop: (Boolean) -> Unit,
+    onChangeHoverOpacity: (Float) -> Unit,
+    onToggleGameMode: (Boolean) -> Unit,
+    onToggleAutoGameModeFullscreen: (Boolean) -> Unit,
+    onUpsertSchedule: (ScheduleEntry) -> Unit,
+    onRemoveSchedule: (String) -> Unit,
+    onToggleSchedule: (String, Boolean) -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onRename: (String) -> Unit,
     onHide: () -> Unit,
@@ -258,6 +266,13 @@ internal fun CategoryPopupDialog(
                                         onReviveWithBroth = onReviveWithBroth,
                                     )
 
+                                    MenuCategory.SCHEDULE -> SchedulePanel(
+                                        state = state,
+                                        onUpsertEntry = onUpsertSchedule,
+                                        onRemoveEntry = onRemoveSchedule,
+                                        onToggleEntry = onToggleSchedule,
+                                    )
+
                                     MenuCategory.APPEARANCE -> AppearancePanel(
                                         state = state,
                                         onSelectSkin = onSelectSkin,
@@ -293,6 +308,10 @@ internal fun CategoryPopupDialog(
                                         onEquipAccessory = onEquipAccessory,
                                         onToggleSoundMuted = onToggleSoundMuted,
                                         onChangeFpsCap = onChangeFpsCap,
+                                        onToggleAlwaysOnTop = onToggleAlwaysOnTop,
+                                        onChangeHoverOpacity = onChangeHoverOpacity,
+                                        onToggleGameMode = onToggleGameMode,
+                                        onToggleAutoGameModeFullscreen = onToggleAutoGameModeFullscreen,
                                         onToggleAutoStart = onToggleAutoStart,
                                         onHide = {
                                             onHide()
@@ -357,6 +376,10 @@ private fun ColumnScope.SettingsPanel(
     onEquipAccessory: (AccessorySlot, String?) -> Unit,
     onToggleSoundMuted: (Boolean) -> Unit,
     onChangeFpsCap: (Int) -> Unit,
+    onToggleAlwaysOnTop: (Boolean) -> Unit,
+    onChangeHoverOpacity: (Float) -> Unit,
+    onToggleGameMode: (Boolean) -> Unit,
+    onToggleAutoGameModeFullscreen: (Boolean) -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
@@ -369,8 +392,8 @@ private fun ColumnScope.SettingsPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFF3EFEA))
-            .border(1.dp, Color(0xFFD9D2C9), RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -381,10 +404,10 @@ private fun ColumnScope.SettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "桌寵縮放大小 (${(petScale * 100).roundToInt()}% · ${currentPx}×$currentPx)（暫時停用）",
+                text = "桌寵縮放大小 (${(petScale * 100).roundToInt()}% · ${currentPx}×$currentPx)",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF9E968E),
+                color = Color(0xFF2B2118),
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -392,15 +415,18 @@ private fun ColumnScope.SettingsPanel(
             ) {
                 OutlinedTextField(
                     value = customSizeDraft,
-                    onValueChange = {},
-                    enabled = false,
+                    onValueChange = { if (it.length <= 3 && it.all(Char::isDigit)) customSizeDraft = it },
                     singleLine = true,
                     label = { Text("寬高") },
                     modifier = Modifier.width(88.dp),
                 )
                 Button(
-                    onClick = {},
-                    enabled = false,
+                    onClick = {
+                        val px = customSizeDraft.toIntOrNull()
+                        if (px != null) {
+                            onChangePetScale((px / BASE_PET_SIZE_DP).coerceIn(0.5f, 2.0f))
+                        }
+                    },
                     shape = RoundedCornerShape(8.dp),
                 ) {
                     Text("套用")
@@ -409,16 +435,15 @@ private fun ColumnScope.SettingsPanel(
         }
         Slider(
             value = petScale.coerceIn(0.5f, 2.0f),
-            onValueChange = {},
-            enabled = false,
+            onValueChange = { onChangePetScale(it.coerceIn(0.5f, 2.0f)) },
             valueRange = 0.5f..2.0f,
             steps = 2,
             colors = SliderDefaults.colors(
-                disabledThumbColor = Color(0xFFBDB6AE),
-                disabledActiveTrackColor = Color(0xFFBDB6AE),
-                disabledInactiveTrackColor = Color(0xFFE5E0DA),
-                disabledActiveTickColor = Color(0xFFF3EFEA),
-                disabledInactiveTickColor = Color(0xFFBDB6AE),
+                thumbColor = Color(0xFF9E531A),
+                activeTrackColor = Color(0xFF9E531A),
+                inactiveTrackColor = Color(0xFFEBDACC),
+                activeTickColor = Color(0xFFFFFBF5),
+                inactiveTickColor = Color(0xFF9E531A),
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -427,18 +452,22 @@ private fun ColumnScope.SettingsPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             listOf(0.5f, 1.0f, 1.5f, 2.0f).forEach { mark ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val isCurrent = kotlin.math.abs(petScale - mark) < 0.08f
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.clickable { onChangePetScale(mark) },
+                ) {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFC8C2BA)),
+                            .background(if (isCurrent) Color(0xFF9E531A) else Color(0xFFD4BEA7)),
                     )
                     Text(
                         text = "${(mark * 100).roundToInt()}%",
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color(0xFF9E968E),
+                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isCurrent) Color(0xFF9E531A) else Color(0xFF6B5544),
                     )
                 }
             }
@@ -506,6 +535,83 @@ private fun ColumnScope.SettingsPanel(
     ) {
         Text("累計互動次數（每 100 字 +1 滷汁）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
         Text("${state.totalInteractions} 次", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9E531A))
+    }
+
+    // 桌寵置頂與遊戲模式
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("桌寵置頂 (Always on Top)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                Text("開啟後桌寵永遠保持在最上層，不被其他視窗遮擋", fontSize = 11.sp, color = Color(0xFF7D6654))
+            }
+            Switch(checked = state.alwaysOnTop, onCheckedChange = onToggleAlwaysOnTop)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("遊戲模式（手動隱藏與暫停動畫）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                Text("強制隱藏桌寵並暫停動畫繪製以節省效能", fontSize = 11.sp, color = Color(0xFF7D6654))
+            }
+            Switch(checked = state.gameModeEnabled, onCheckedChange = onToggleGameMode)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("全螢幕／遊戲時自動啟用遊戲模式", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                Text("偵測到全螢幕應用程式或遊戲時自動隱藏並暫停，離開後自動恢復", fontSize = 11.sp, color = Color(0xFF7D6654))
+            }
+            Switch(checked = state.autoGameModeOnFullscreen, onCheckedChange = onToggleAutoGameModeFullscreen)
+        }
+    }
+
+    // 滑鼠懸浮透明度（僅限桌寵本體，懸浮資訊卡維持 100%）
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFFDF9))
+            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val pct = (state.hoverOpacity * 100f).roundToInt()
+        Text(
+            text = "滑鼠懸浮桌寵透明度 ($pct%)（懸浮資訊卡維持 100% 不受影響）",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF2B2118),
+        )
+        Slider(
+            value = state.hoverOpacity.coerceIn(0.2f, 1.0f),
+            onValueChange = { onChangeHoverOpacity(it.coerceIn(0.2f, 1.0f)) },
+            valueRange = 0.2f..1.0f,
+            colors = SliderDefaults.colors(
+                thumbColor = Color(0xFF9E531A),
+                activeTrackColor = Color(0xFF9E531A),
+                inactiveTrackColor = Color(0xFFEBDACC),
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     // 動畫幀率上限 (FPS)

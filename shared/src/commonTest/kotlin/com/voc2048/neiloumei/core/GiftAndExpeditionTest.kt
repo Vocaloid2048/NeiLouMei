@@ -15,6 +15,9 @@ import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
+import com.voc2048.neiloumei.core.schedule.ScheduleActionKind
+import com.voc2048.neiloumei.core.schedule.ScheduleCodec
+import com.voc2048.neiloumei.core.schedule.ScheduleEntry
 import com.voc2048.neiloumei.core.state.PetStateMachine
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -305,5 +308,48 @@ class GiftAndExpeditionTest {
         assertEquals(120, machine.state.fpsCap)
         machine.setFpsCap(1)
         assertEquals(10, machine.state.fpsCap)
+    }
+
+    @Test
+    fun scheduleAndWindowSettingsWork() {
+        val clock = FakeClock(1_000L)
+        val machine = PetStateMachine(clock, PetState(temperature = 90.0, mood = 80, lastTickMs = 1_000L))
+        machine.setPetScale(1.5f)
+        machine.setAlwaysOnTop(false)
+        machine.setHoverOpacity(0.35f)
+        machine.setGameModeEnabled(true)
+        machine.setAutoGameModeOnFullscreen(false)
+
+        assertEquals(1.5f, machine.state.petScale)
+        assertFalse(machine.state.alwaysOnTop)
+        assertEquals(0.35f, machine.state.hoverOpacity)
+        assertTrue(machine.state.gameModeEnabled)
+        assertFalse(machine.state.autoGameModeOnFullscreen)
+
+        val entry = ScheduleEntry(
+            id = "sched_1",
+            hour = 9,
+            minute = 30,
+            actionKind = ScheduleActionKind.ACTIVITY,
+            targetId = ActivityType.STUDY.name,
+            durationMinutes = 60,
+            multiplier = 1,
+            enabled = true,
+            overrideActive = false,
+        )
+        val decoded = ScheduleCodec.decode(ScheduleCodec.encode(listOf(entry)))
+        assertEquals(1, decoded.size)
+        assertEquals("09:30", decoded.first().formattedTime)
+
+        machine.upsertScheduleEntry(entry)
+        // 時間未到不觸發
+        assertNull(machine.checkAndRunScheduledTasks(9, 25, 20000L))
+        // 09:32 在 5 分鐘觸發視窗內，應成功觸發
+        val res = machine.checkAndRunScheduledTasks(9, 32, 20000L)
+        assertNotNull(res)
+        assertTrue(res.executed)
+        assertNotNull(machine.state.activeExpedition)
+        // 同一天不重複觸發
+        assertNull(machine.checkAndRunScheduledTasks(9, 33, 20000L))
     }
 }

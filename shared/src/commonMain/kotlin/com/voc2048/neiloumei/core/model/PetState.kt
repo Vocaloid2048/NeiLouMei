@@ -4,6 +4,7 @@ import com.voc2048.neiloumei.core.economy.LevelCurve
 import com.voc2048.neiloumei.core.economy.LevelProgress
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
+import com.voc2048.neiloumei.core.schedule.ScheduleEntry
 import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 
 enum class AccessorySlot(val title: String) {
@@ -55,6 +56,12 @@ data class PetState(
     val equippedNeckId: String? = null,
     val soundMuted: Boolean = false,
     val fpsCap: Int = 60,
+    val petScale: Float = 1.0f,
+    val alwaysOnTop: Boolean = true,
+    val hoverOpacity: Float = 0.4f,
+    val gameModeEnabled: Boolean = false,
+    val autoGameModeOnFullscreen: Boolean = true,
+    val scheduleEntries: List<ScheduleEntry> = emptyList(),
     val failMarks: Int = 0,
     val isDead: Boolean = false,
     val moodDrainRemainder: Double = 0.0,

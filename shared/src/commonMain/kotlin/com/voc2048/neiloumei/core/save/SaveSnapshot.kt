@@ -4,6 +4,7 @@ import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
+import com.voc2048.neiloumei.core.schedule.ScheduleCodec
 import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 
 /**
@@ -43,6 +44,12 @@ data class SaveSnapshot(
     val equippedNeckId: String = "",
     val soundMuted: Boolean = false,
     val fpsCap: Int = 60,
+    val petScale: Float = 1.0f,
+    val alwaysOnTop: Boolean = true,
+    val hoverOpacity: Float = 0.4f,
+    val gameModeEnabled: Boolean = false,
+    val autoGameModeOnFullscreen: Boolean = true,
+    val scheduleEncoded: String = "",
     val disabledModsEncoded: String = "",
     val inventoryEncoded: String = "",
     val starredEncoded: String = "",
@@ -79,6 +86,12 @@ data class SaveSnapshot(
             equippedNeckId = equippedNeckId.ifBlank { null },
             soundMuted = soundMuted,
             fpsCap = fpsCap.coerceIn(10, 120),
+            petScale = petScale.coerceIn(0.5f, 2.0f),
+            alwaysOnTop = alwaysOnTop,
+            hoverOpacity = hoverOpacity.coerceIn(0.2f, 1.0f),
+            gameModeEnabled = gameModeEnabled,
+            autoGameModeOnFullscreen = autoGameModeOnFullscreen,
+            scheduleEntries = ScheduleCodec.decode(scheduleEncoded),
             disabledModIds = disabledModsEncoded.split(',').filter { it.isNotBlank() }.toSet(),
             presenceDay = presenceDay,
             presenceEarnedToday = presenceEarnedToday,
@@ -135,6 +148,12 @@ data class SaveSnapshot(
             equippedNeckId = state.equippedNeckId ?: "",
             soundMuted = state.soundMuted,
             fpsCap = state.fpsCap.coerceIn(10, 120),
+            petScale = state.petScale.coerceIn(0.5f, 2.0f),
+            alwaysOnTop = state.alwaysOnTop,
+            hoverOpacity = state.hoverOpacity.coerceIn(0.2f, 1.0f),
+            gameModeEnabled = state.gameModeEnabled,
+            autoGameModeOnFullscreen = state.autoGameModeOnFullscreen,
+            scheduleEncoded = ScheduleCodec.encode(state.scheduleEntries),
             disabledModsEncoded = state.disabledModIds.joinToString(","),
             inventoryEncoded = encodeInventory(state.inventory),
             starredEncoded = state.starredItemIds.joinToString(","),

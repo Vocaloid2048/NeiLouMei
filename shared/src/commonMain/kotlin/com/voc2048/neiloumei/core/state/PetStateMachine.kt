@@ -21,6 +21,9 @@ import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
+import com.voc2048.neiloumei.core.schedule.ScheduleActionKind
+import com.voc2048.neiloumei.core.schedule.ScheduleEntry
+import com.voc2048.neiloumei.core.schedule.ScheduleTriggerResult
 
 /**
  * 核心狀態機：依注入的 Clock 推進時間與處理玩家互動指令。
@@ -864,5 +867,107 @@ class PetStateMachine(
     fun setFpsCap(fps: Int): PetState {
         state = state.copy(fpsCap = fps.coerceIn(10, 120))
         return state
+    }
+
+    fun setPetScale(scale: Float): PetState {
+        state = state.copy(petScale = scale.coerceIn(0.5f, 2.0f))
+        return state
+    }
+
+    fun setAlwaysOnTop(enabled: Boolean): PetState {
+        state = state.copy(alwaysOnTop = enabled)
+        return state
+    }
+
+    fun setHoverOpacity(opacity: Float): PetState {
+        state = state.copy(hoverOpacity = opacity.coerceIn(0.2f, 1.0f))
+        return state
+    }
+
+    fun setGameModeEnabled(enabled: Boolean): PetState {
+        state = state.copy(gameModeEnabled = enabled)
+        return state
+    }
+
+    fun setAutoGameModeOnFullscreen(enabled: Boolean): PetState {
+        state = state.copy(autoGameModeOnFullscreen = enabled)
+        return state
+    }
+
+    fun upsertScheduleEntry(entry: ScheduleEntry): PetState {
+        val list = state.scheduleEntries.toMutableList()
+        val idx = list.indexOfFirst { it.id == entry.id }
+        if (idx >= 0) list[idx] = entry else list += entry
+        state = state.copy(
+            scheduleEntries = list.sortedWith(compareBy({ it.hour }, { it.minute }, { it.id })),
+        )
+        return state
+    }
+
+    fun removeScheduleEntry(id: String): PetState {
+        state = state.copy(scheduleEntries = state.scheduleEntries.filterNot { it.id == id })
+        return state
+    }
+
+    fun toggleScheduleEntry(id: String, enabled: Boolean): PetState {
+        state = state.copy(
+            scheduleEntries = state.scheduleEntries.map { if (it.id == id) it.copy(enabled = enabled) else it },
+        )
+        return state
+    }
+
+    /**
+     * 依目前本機時刻檢查並觸發當日尚未執行的排程（觸發視窗為預定時間後 5 分鐘內）。
+     */
+    fun checkAndRunScheduledTasks(
+        currentHour: Int,
+        currentMinute: Int,
+        epochDay: Long,
+    ): ScheduleTriggerResult? {
+        if (state.isDead || state.chilledThrough) return null
+        val nowMins = currentHour * 60 + currentMinute
+        val due = state.scheduleEntries.firstOrNull { entry ->
+            if (!entry.enabled || entry.lastTriggeredDay == epochDay) return@firstOrNull false
+            val schedMins = entry.hour * 60 + entry.minute
+            val diff = nowMins - schedMins
+            diff in 0..5
+        } ?: return null
+
+        // 標記今日已觸發，避免同分鐘重複觸發
+        state = state.copy(
+            scheduleEntries = state.scheduleEntries.map {
+                if (it.id == due.id) it.copy(lastTriggeredDay = epochDay) else it
+            },
+        )
+
+        if (state.activeExpedition != null) {
+            if (!due.overrideActive) {
+                return ScheduleTriggerResult(due, executed = false, reason = "已有進行中活動，已略過")
+            }
+            recallExpeditionEarly()
+        }
+
+        val started = when (due.actionKind) {
+            ScheduleActionKind.ACTIVITY -> {
+                val act = ActivityType.entries.firstOrNull { it.name == due.targetId }
+                if (act != null) {
+                    startActivity(act, due.durationMinutes, due.multiplier)
+                } else {
+                    val custom = ModRegistry.activeCustomActivities(state.disabledModIds)
+                        .firstOrNull { it.id == due.targetId }
+                    if (custom != null) startCustomActivity(custom, due.durationMinutes, due.multiplier) else false
+                }
+            }
+
+            ScheduleActionKind.EXPEDITION -> {
+                val loc = ExpeditionLocation.entries.firstOrNull { it.name == due.targetId }
+                if (loc != null) startExpedition(loc, due.durationMinutes) else false
+            }
+        }
+        return ScheduleTriggerResult(
+            entry = due,
+            executed = started,
+            reason = if (started) "已按日程開始" else "條件不足無法開始",
+        )
     }
 }

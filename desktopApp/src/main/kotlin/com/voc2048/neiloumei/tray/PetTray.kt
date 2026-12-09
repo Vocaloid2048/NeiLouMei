@@ -96,6 +96,7 @@ internal fun ApplicationScope.PetTray(
 
                 addActionItem("投餵") { latestOpenCategory(MenuCategory.FEED) }
                 addActionItem("活動") { latestOpenCategory(MenuCategory.ACTIVITY) }
+                addActionItem("日程") { latestOpenCategory(MenuCategory.SCHEDULE) }
                 addActionItem("外觀") { latestOpenCategory(MenuCategory.APPEARANCE) }
                 addActionItem("模組") { latestOpenCategory(MenuCategory.MODS) }
                 addActionItem("備份") { latestOpenCategory(MenuCategory.BACKUP) }

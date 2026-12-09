@@ -92,7 +92,6 @@ fun main() {
         var loadedMods by remember { mutableStateOf(DesktopModLoader.scanAndLoad()) }
         var petState by remember { mutableStateOf(stateMachine.state) }
         var nowMs by remember { mutableLongStateOf(SystemClock.nowMs()) }
-        var petScale by remember { mutableFloatStateOf(1.0f) }
         var userVisible by remember { mutableStateOf(true) }
         var hiddenByFullscreen by remember { mutableStateOf(false) }
         var activePopupCategory by remember { mutableStateOf<MenuCategory?>(null) }
@@ -179,6 +178,16 @@ fun main() {
                     lastPresenceCheckMs = nowMs
                     idleSeconds = DesktopSystemProbe.getIdleSeconds()
                     stateMachine.recordPresenceTick(idleSeconds, elapsedPresenceMs)
+                    val localNow = java.time.ZonedDateTime.now()
+                    stateMachine.checkAndRunScheduledTasks(
+                        currentHour = localNow.hour,
+                        currentMinute = localNow.minute,
+                        epochDay = localNow.toLocalDate().toEpochDay(),
+                    )?.let { result ->
+                        if (result.executed) {
+                            giftToastText = "日程觸發：${result.entry.formattedTime}"
+                        }
+                    }
                     petState = stateMachine.state
                     hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
                 }
@@ -231,10 +240,14 @@ fun main() {
             onExit = exitWithSave,
         )
 
+        val gameModeActive = petState.gameModeEnabled || (petState.autoGameModeOnFullscreen && hiddenByFullscreen)
         val hasFourthBar = (petState.activeExpedition?.let { !it.isEndless } == true) || petState.chilledThrough
         PetWindowHost(
-            visible = userVisible && !hiddenByFullscreen,
-            petScale = petScale,
+            visible = userVisible && !gameModeActive,
+            petScale = petState.petScale,
+            alwaysOnTop = petState.alwaysOnTop,
+            hoverOpacity = petState.hoverOpacity,
+            toastText = giftToastText,
             hasFourthBar = hasFourthBar,
             windowState = windowState,
             onWindowReady = { petWindowRef = it },
@@ -281,7 +294,7 @@ fun main() {
                 initialCategory = category,
                 state = petState,
                 nowMs = nowMs,
-                petScale = petScale,
+                petScale = petState.petScale,
                 discordEnabled = discordEnabled,
                 discordStatus = discordStatus,
                 autoStartEnabled = autoStartEnabled,
@@ -343,7 +356,10 @@ fun main() {
                         persistNow()
                     }
                 },
-                onChangePetScale = { newScale -> petScale = newScale.coerceIn(0.5f, 2.0f) },
+                onChangePetScale = { newScale ->
+                    petState = stateMachine.setPetScale(newScale)
+                    persistNow()
+                },
                 onToggleDiscord = { enabled -> discordEnabled = enabled },
                 onSelectSkin = { skinId ->
                     petState = stateMachine.selectCharacterSkin(skinId)
@@ -377,6 +393,34 @@ fun main() {
                     petState = stateMachine.setFpsCap(fps)
                     persistNow()
                 },
+                onToggleAlwaysOnTop = { enabled ->
+                    petState = stateMachine.setAlwaysOnTop(enabled)
+                    persistNow()
+                },
+                onChangeHoverOpacity = { opacity ->
+                    petState = stateMachine.setHoverOpacity(opacity)
+                    persistNow()
+                },
+                onToggleGameMode = { enabled ->
+                    petState = stateMachine.setGameModeEnabled(enabled)
+                    persistNow()
+                },
+                onToggleAutoGameModeFullscreen = { enabled ->
+                    petState = stateMachine.setAutoGameModeOnFullscreen(enabled)
+                    persistNow()
+                },
+                onUpsertSchedule = { entry ->
+                    petState = stateMachine.upsertScheduleEntry(entry)
+                    persistNow()
+                },
+                onRemoveSchedule = { id ->
+                    petState = stateMachine.removeScheduleEntry(id)
+                    persistNow()
+                },
+                onToggleSchedule = { id, enabled ->
+                    petState = stateMachine.toggleScheduleEntry(id, enabled)
+                    persistNow()
+                },
                 onToggleAutoStart = { enabled ->
                     if (DesktopAutoStart.setEnabled(enabled)) {
                         autoStartEnabled = enabled
@@ -395,41 +439,6 @@ fun main() {
                 summary = summary,
                 onDismiss = { offlineSummary = null },
             )
-        }
-
-        giftToastText?.let { toast ->
-            val toastState = rememberWindowState(
-                size = DpSize(300.dp, 54.dp),
-                position = WindowPosition(Alignment.TopCenter),
-            )
-            Window(
-                onCloseRequest = { giftToastText = null },
-                state = toastState,
-                title = "禮物獎勵",
-                undecorated = true,
-                transparent = true,
-                alwaysOnTop = true,
-                focusable = false,
-                resizable = false,
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xEB8C4A1C))
-                        .border(1.dp, Color(0xFFFFD180), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = toast,
-                        color = Color(0xFFFFFBF5),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
         }
 
         if (showRenameDialog) {

@@ -65,6 +65,12 @@ class DatSaveRepository(
                 equippedNeckId = props.getProperty("equippedNeckId") ?: "",
                 soundMuted = props.getProperty("soundMuted") == "1",
                 fpsCap = (props.getProperty("fpsCap")?.toIntOrNull() ?: 60).coerceIn(10, 120),
+                petScale = (props.getProperty("petScale")?.toFloatOrNull() ?: 1.0f).coerceIn(0.5f, 2.0f),
+                alwaysOnTop = props.getProperty("alwaysOnTop") != "0",
+                hoverOpacity = (props.getProperty("hoverOpacity")?.toFloatOrNull() ?: 0.4f).coerceIn(0.2f, 1.0f),
+                gameModeEnabled = props.getProperty("gameModeEnabled") == "1",
+                autoGameModeOnFullscreen = props.getProperty("autoGameModeOnFullscreen") != "0",
+                scheduleEncoded = props.getProperty("scheduleEncoded") ?: "",
                 disabledModsEncoded = props.getProperty("disabledModsEncoded") ?: "",
                 inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
                 starredEncoded = props.getProperty("starredEncoded") ?: "",
@@ -113,6 +119,12 @@ class DatSaveRepository(
             setProperty("equippedNeckId", snapshot.equippedNeckId)
             setProperty("soundMuted", if (snapshot.soundMuted) "1" else "0")
             setProperty("fpsCap", snapshot.fpsCap.coerceIn(10, 120).toString())
+            setProperty("petScale", snapshot.petScale.coerceIn(0.5f, 2.0f).toString())
+            setProperty("alwaysOnTop", if (snapshot.alwaysOnTop) "1" else "0")
+            setProperty("hoverOpacity", snapshot.hoverOpacity.coerceIn(0.2f, 1.0f).toString())
+            setProperty("gameModeEnabled", if (snapshot.gameModeEnabled) "1" else "0")
+            setProperty("autoGameModeOnFullscreen", if (snapshot.autoGameModeOnFullscreen) "1" else "0")
+            setProperty("scheduleEncoded", snapshot.scheduleEncoded)
             setProperty("disabledModsEncoded", snapshot.disabledModsEncoded)
             setProperty("inventoryEncoded", snapshot.inventoryEncoded)
             setProperty("starredEncoded", snapshot.starredEncoded)

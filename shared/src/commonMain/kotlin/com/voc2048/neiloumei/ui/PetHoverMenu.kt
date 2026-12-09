@@ -220,7 +220,7 @@ fun PetHoverMenu(
                 modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                MenuCategory.entries.chunked(3).forEach { rowItems ->
+                MenuCategory.entries.chunked(4).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
