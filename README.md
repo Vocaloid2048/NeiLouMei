@@ -1,7 +1,8 @@
-# 🥚 你滷味 / Your Lou Mei (`NeiLouMei`)
+# 🥚 你滷味 (`NeiLouMei`)
+![Screenshot of the app](docs/images/app_ui_screenshot.png)
 
-> *「一顆叫『阿茶』的茶葉蛋，住在你桌面上一只滷水鍋裡；你關注它，鍋就滾，你冷落它，鍋就涼。」*<br>
-> *「打字 100 字就多一滴滷汁，邊寫程式邊把這鍋老滷慢慢熬香吧 OuOb」*
+> 『阿茶』——一顆住在你桌面上的茶葉蛋（自備鐵鍋的）<br><br>
+> *「欸不是，我的電腦甚麼時候拿來熬茶葉蛋了？啊......下次是不是能烤肉了(⊙_☉)？」*
 
 [![AI Contribution](https://raw.githubusercontent.com/Essk/ai-contribution-level/main/badges/level-4.svg)](https://github.com/Vocaloid2048/NeiLouMei)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=flat&logo=kotlin&logoColor=white)
