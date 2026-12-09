@@ -200,26 +200,10 @@ private fun ModIconView(mod: LoadedMod) {
         .border(1.dp, Color(0xFFD9C3AA), RoundedCornerShape(14.dp))
 
     if (mod.manifest.isBuiltin) {
-        val ringSkins = remember {
-            PetSkinRegistry.allOptions
-                .map { it.first }
-                .filter { it != "tea_egg" }
-                .shuffled()
-                .take(8)
-        }
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
-            ringSkins.forEachIndexed { idx, skinId ->
-                val angle = (idx * 45.0) * (PI / 180.0)
-                val dx = (cos(angle) * 24.0).dp
-                val dy = (sin(angle) * 24.0).dp
-                PetLayersCanvas(
-                    state = PetState(characterId = skinId, containerId = "none"),
-                    modifier = Modifier.offset(x = dx, y = dy).size(18.dp),
-                )
-            }
             PetLayersCanvas(
                 state = PetState(characterId = "tea_egg", containerId = "lou_mei_pot"),
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(56.dp),
             )
         }
         return
