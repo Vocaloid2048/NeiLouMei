@@ -16,12 +16,21 @@ dependencies {
     implementation(libs.jna.core)
     implementation(libs.jna.platform)
 
-    implementation(libs.compose.uiToolingPreview)
+    compileOnly(libs.compose.uiToolingPreview)
 }
 
 compose.desktop {
     application {
         mainClass = "com.voc2048.neiloumei.MainKt"
+
+        jvmArgs += listOf(
+            "-Xms24m",
+            "-Xmx128m",
+            "-XX:+UseG1GC",
+            "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=25",
+            "-XX:+UseStringDeduplication",
+        )
 
         buildTypes.release.proguard {
             configurationFiles.from(project.file("proguard-rules.pro"))
@@ -29,6 +38,7 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            modules("java.base", "java.desktop", "java.logging", "java.sql", "jdk.unsupported")
             packageName = "你滷味"
             packageVersion = "1.0.0"
             vendor = "voc2048"
