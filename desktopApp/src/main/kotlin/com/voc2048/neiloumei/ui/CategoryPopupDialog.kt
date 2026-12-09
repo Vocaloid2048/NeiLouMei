@@ -114,6 +114,7 @@ internal fun CategoryPopupDialog(
     onToggleGameMode: (Boolean) -> Unit,
     onToggleAutoGameModeFullscreen: (Boolean) -> Unit,
     onUpsertSchedule: (ScheduleEntry) -> Unit,
+    onReplaceSchedule: (List<ScheduleEntry>) -> Unit,
     onRemoveSchedule: (String) -> Unit,
     onToggleSchedule: (String, Boolean) -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
@@ -238,96 +239,106 @@ internal fun CategoryPopupDialog(
                                 .fillMaxHeight()
                                 .background(Color(0xFFF6EFE6)),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(scrollState)
-                                    .padding(start = 20.dp, top = 20.dp, bottom = 20.dp, end = 28.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                when (selectedCategory) {
-                                    MenuCategory.FEED -> FeedShopPanel(
-                                        state = state,
-                                        onToggleAutoFeed = onToggleAutoFeed,
-                                        onToggleAutoBuyNecessities = onToggleAutoBuyNecessities,
-                                        onToggleAutoBuyGift = onToggleAutoBuyGift,
-                                        onToggleStar = onToggleStar,
-                                        onBuyItem = onBuyItem,
-                                        onUseItem = onUseItem,
-                                    )
-
-                                    MenuCategory.ACTIVITY -> ActivityExpeditionPanel(
-                                        state = state,
-                                        nowMs = nowMs,
-                                        onStartActivity = onStartActivity,
-                                        onStartCustomActivity = onStartCustomActivity,
-                                        onStartExpedition = onStartExpedition,
-                                        onRecallExpedition = onRecallExpedition,
-                                        onReviveWithBroth = onReviveWithBroth,
-                                    )
-
-                                    MenuCategory.SCHEDULE -> SchedulePanel(
+                            if (selectedCategory == MenuCategory.SCHEDULE) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(16.dp),
+                                ) {
+                                    SchedulePanel(
                                         state = state,
                                         onUpsertEntry = onUpsertSchedule,
+                                        onReplaceAll = onReplaceSchedule,
                                         onRemoveEntry = onRemoveSchedule,
-                                        onToggleEntry = onToggleSchedule,
-                                    )
-
-                                    MenuCategory.APPEARANCE -> AppearancePanel(
-                                        state = state,
-                                        onSelectSkin = onSelectSkin,
-                                        onSelectContainer = onSelectContainer,
-                                        onEquipAccessory = onEquipAccessory,
-                                    )
-
-                                    MenuCategory.MODS -> ModManagerPanel(
-                                        state = state,
-                                        mods = loadedMods,
-                                        onToggleMod = onToggleMod,
-                                        onRescanMods = onRescanMods,
-                                    )
-
-                                    MenuCategory.BACKUP -> BackupPanel(
-                                        state = state,
-                                        onRestoreState = onRestoreState,
-                                    )
-
-                                    MenuCategory.SETTINGS -> SettingsPanel(
-                                        state = state,
-                                        renameDraft = renameDraft,
-                                        petScale = petScale,
-                                        discordEnabled = discordEnabled,
-                                        discordStatus = discordStatus,
-                                        autoStartEnabled = autoStartEnabled,
-                                        onDraftChange = { if (it.length <= 16) renameDraft = it },
-                                        onRename = { onRename(renameDraft) },
-                                        onChangePetScale = onChangePetScale,
-                                        onToggleDiscord = onToggleDiscord,
-                                        onSelectSkin = onSelectSkin,
-                                        onSelectContainer = onSelectContainer,
-                                        onEquipAccessory = onEquipAccessory,
-                                        onToggleSoundMuted = onToggleSoundMuted,
-                                        onChangeFpsCap = onChangeFpsCap,
-                                        onToggleAlwaysOnTop = onToggleAlwaysOnTop,
-                                        onChangeHoverOpacity = onChangeHoverOpacity,
-                                        onToggleGameMode = onToggleGameMode,
-                                        onToggleAutoGameModeFullscreen = onToggleAutoGameModeFullscreen,
-                                        onToggleAutoStart = onToggleAutoStart,
-                                        onHide = {
-                                            onHide()
-                                            onDismiss()
-                                        },
-                                        onExit = onExit,
                                     )
                                 }
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(scrollState)
+                                        .padding(start = 20.dp, top = 20.dp, bottom = 20.dp, end = 28.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    when (selectedCategory) {
+                                        MenuCategory.FEED -> FeedShopPanel(
+                                            state = state,
+                                            onToggleAutoFeed = onToggleAutoFeed,
+                                            onToggleAutoBuyNecessities = onToggleAutoBuyNecessities,
+                                            onToggleAutoBuyGift = onToggleAutoBuyGift,
+                                            onToggleStar = onToggleStar,
+                                            onBuyItem = onBuyItem,
+                                            onUseItem = onUseItem,
+                                        )
+
+                                        MenuCategory.ACTIVITY -> ActivityExpeditionPanel(
+                                            state = state,
+                                            nowMs = nowMs,
+                                            onStartActivity = onStartActivity,
+                                            onStartCustomActivity = onStartCustomActivity,
+                                            onStartExpedition = onStartExpedition,
+                                            onRecallExpedition = onRecallExpedition,
+                                            onReviveWithBroth = onReviveWithBroth,
+                                        )
+
+                                        MenuCategory.SCHEDULE -> Unit
+
+                                        MenuCategory.APPEARANCE -> AppearancePanel(
+                                            state = state,
+                                            onSelectSkin = onSelectSkin,
+                                            onSelectContainer = onSelectContainer,
+                                            onEquipAccessory = onEquipAccessory,
+                                        )
+
+                                        MenuCategory.MODS -> ModManagerPanel(
+                                            state = state,
+                                            mods = loadedMods,
+                                            onToggleMod = onToggleMod,
+                                            onRescanMods = onRescanMods,
+                                        )
+
+                                        MenuCategory.BACKUP -> BackupPanel(
+                                            state = state,
+                                            onRestoreState = onRestoreState,
+                                        )
+
+                                        MenuCategory.SETTINGS -> SettingsPanel(
+                                            state = state,
+                                            renameDraft = renameDraft,
+                                            petScale = petScale,
+                                            discordEnabled = discordEnabled,
+                                            discordStatus = discordStatus,
+                                            autoStartEnabled = autoStartEnabled,
+                                            onDraftChange = { if (it.length <= 16) renameDraft = it },
+                                            onRename = { onRename(renameDraft) },
+                                            onChangePetScale = onChangePetScale,
+                                            onToggleDiscord = onToggleDiscord,
+                                            onSelectSkin = onSelectSkin,
+                                            onSelectContainer = onSelectContainer,
+                                            onEquipAccessory = onEquipAccessory,
+                                            onToggleSoundMuted = onToggleSoundMuted,
+                                            onChangeFpsCap = onChangeFpsCap,
+                                            onToggleAlwaysOnTop = onToggleAlwaysOnTop,
+                                            onChangeHoverOpacity = onChangeHoverOpacity,
+                                            onToggleGameMode = onToggleGameMode,
+                                            onToggleAutoGameModeFullscreen = onToggleAutoGameModeFullscreen,
+                                            onToggleAutoStart = onToggleAutoStart,
+                                            onHide = {
+                                                onHide()
+                                                onDismiss()
+                                            },
+                                            onExit = onExit,
+                                        )
+                                    }
+                                }
+                                VerticalScrollbar(
+                                    adapter = rememberScrollbarAdapter(scrollState),
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .fillMaxHeight()
+                                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                                )
                             }
-                            VerticalScrollbar(
-                                adapter = rememberScrollbarAdapter(scrollState),
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .fillMaxHeight()
-                                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                            )
                         }
                     }
                 }

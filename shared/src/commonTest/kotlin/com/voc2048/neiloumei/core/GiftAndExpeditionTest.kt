@@ -18,6 +18,7 @@ import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.core.schedule.ScheduleActionKind
 import com.voc2048.neiloumei.core.schedule.ScheduleCodec
 import com.voc2048.neiloumei.core.schedule.ScheduleEntry
+import com.voc2048.neiloumei.core.schedule.ScheduleOverlapResolver
 import com.voc2048.neiloumei.core.state.PetStateMachine
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -351,5 +352,30 @@ class GiftAndExpeditionTest {
         assertNotNull(machine.state.activeExpedition)
         // 同一天不重複觸發
         assertNull(machine.checkAndRunScheduledTasks(9, 33, 20000L))
+
+        // 測試重疊裁切／拆分：09:00-12:00 被 10:00-11:00 覆蓋，應拆成 09:00-10:00 與 11:00-12:00
+        val longBlock = ScheduleEntry(
+            id = "long",
+            hour = 9,
+            minute = 0,
+            targetId = ActivityType.CODING.name,
+            durationMinutes = 180,
+            dayOfWeek = 1,
+        )
+        val insertMid = ScheduleEntry(
+            id = "mid",
+            hour = 10,
+            minute = 0,
+            targetId = ActivityType.GAMING.name,
+            durationMinutes = 60,
+            dayOfWeek = 1,
+        )
+        val overlaps = ScheduleOverlapResolver.findOverlaps(listOf(longBlock), insertMid)
+        assertEquals(1, overlaps.size)
+        val resolved = ScheduleOverlapResolver.applyWithOverlapTrim(listOf(longBlock), insertMid)
+        assertEquals(3, resolved.size)
+        assertEquals("09:00 - 10:00", resolved[0].formattedRange)
+        assertEquals("10:00 - 11:00", resolved[1].formattedRange)
+        assertEquals("11:00 - 12:00", resolved[2].formattedRange)
     }
 }

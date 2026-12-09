@@ -183,6 +183,7 @@ fun main() {
                         currentHour = localNow.hour,
                         currentMinute = localNow.minute,
                         epochDay = localNow.toLocalDate().toEpochDay(),
+                        dayOfWeek = localNow.dayOfWeek.value,
                     )?.let { result ->
                         if (result.executed) {
                             giftToastText = "日程觸發：${result.entry.formattedTime}"
@@ -411,6 +412,10 @@ fun main() {
                 },
                 onUpsertSchedule = { entry ->
                     petState = stateMachine.upsertScheduleEntry(entry)
+                    persistNow()
+                },
+                onReplaceSchedule = { entries ->
+                    petState = stateMachine.replaceScheduleEntries(entries)
                     persistNow()
                 },
                 onRemoveSchedule = { id ->

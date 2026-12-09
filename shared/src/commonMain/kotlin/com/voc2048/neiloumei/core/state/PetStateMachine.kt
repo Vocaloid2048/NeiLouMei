@@ -23,6 +23,7 @@ import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.core.schedule.ScheduleActionKind
 import com.voc2048.neiloumei.core.schedule.ScheduleEntry
+import com.voc2048.neiloumei.core.schedule.ScheduleOverlapResolver
 import com.voc2048.neiloumei.core.schedule.ScheduleTriggerResult
 
 /**
@@ -895,11 +896,14 @@ class PetStateMachine(
     }
 
     fun upsertScheduleEntry(entry: ScheduleEntry): PetState {
-        val list = state.scheduleEntries.toMutableList()
-        val idx = list.indexOfFirst { it.id == entry.id }
-        if (idx >= 0) list[idx] = entry else list += entry
+        val next = ScheduleOverlapResolver.applyWithOverlapTrim(state.scheduleEntries, entry)
+        state = state.copy(scheduleEntries = next)
+        return state
+    }
+
+    fun replaceScheduleEntries(entries: List<ScheduleEntry>): PetState {
         state = state.copy(
-            scheduleEntries = list.sortedWith(compareBy({ it.hour }, { it.minute }, { it.id })),
+            scheduleEntries = entries.sortedWith(compareBy({ it.dayOfWeek }, { it.hour }, { it.minute }, { it.id })),
         )
         return state
     }
@@ -917,17 +921,19 @@ class PetStateMachine(
     }
 
     /**
-     * 依目前本機時刻檢查並觸發當日尚未執行的排程（觸發視窗為預定時間後 5 分鐘內）。
+     * 依目前本機時刻與星期 (1=週一..7=週日) 檢查並觸發當日尚未執行的排程（觸發視窗為預定時間後 5 分鐘內）。
      */
     fun checkAndRunScheduledTasks(
         currentHour: Int,
         currentMinute: Int,
         epochDay: Long,
+        dayOfWeek: Int = 0,
     ): ScheduleTriggerResult? {
         if (state.isDead || state.chilledThrough) return null
         val nowMins = currentHour * 60 + currentMinute
         val due = state.scheduleEntries.firstOrNull { entry ->
-            if (!entry.enabled || entry.lastTriggeredDay == epochDay) return@firstOrNull false
+            val dayMatches = entry.dayOfWeek == 0 || dayOfWeek == 0 || entry.dayOfWeek == dayOfWeek
+            if (!entry.enabled || !dayMatches || entry.lastTriggeredDay == epochDay) return@firstOrNull false
             val schedMins = entry.hour * 60 + entry.minute
             val diff = nowMins - schedMins
             diff in 0..5
