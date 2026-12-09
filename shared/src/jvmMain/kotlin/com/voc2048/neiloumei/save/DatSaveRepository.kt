@@ -70,6 +70,7 @@ class DatSaveRepository(
                 hoverOpacity = (props.getProperty("hoverOpacity")?.toFloatOrNull() ?: 0.4f).coerceIn(0.2f, 1.0f),
                 gameModeEnabled = props.getProperty("gameModeEnabled") == "1",
                 autoGameModeOnFullscreen = props.getProperty("autoGameModeOnFullscreen") != "0",
+                weekStartsOnSunday = props.getProperty("weekStartsOnSunday") != "0",
                 scheduleEncoded = props.getProperty("scheduleEncoded") ?: "",
                 disabledModsEncoded = props.getProperty("disabledModsEncoded") ?: "",
                 inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
@@ -124,6 +125,7 @@ class DatSaveRepository(
             setProperty("hoverOpacity", snapshot.hoverOpacity.coerceIn(0.2f, 1.0f).toString())
             setProperty("gameModeEnabled", if (snapshot.gameModeEnabled) "1" else "0")
             setProperty("autoGameModeOnFullscreen", if (snapshot.autoGameModeOnFullscreen) "1" else "0")
+            setProperty("weekStartsOnSunday", if (snapshot.weekStartsOnSunday) "1" else "0")
             setProperty("scheduleEncoded", snapshot.scheduleEncoded)
             setProperty("disabledModsEncoded", snapshot.disabledModsEncoded)
             setProperty("inventoryEncoded", snapshot.inventoryEncoded)

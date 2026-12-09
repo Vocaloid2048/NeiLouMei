@@ -61,6 +61,7 @@ data class PetState(
     val hoverOpacity: Float = 0.4f,
     val gameModeEnabled: Boolean = false,
     val autoGameModeOnFullscreen: Boolean = true,
+    val weekStartsOnSunday: Boolean = true,
     val scheduleEntries: List<ScheduleEntry> = emptyList(),
     val failMarks: Int = 0,
     val isDead: Boolean = false,

@@ -377,5 +377,26 @@ class GiftAndExpeditionTest {
         assertEquals("09:00 - 10:00", resolved[0].formattedRange)
         assertEquals("10:00 - 11:00", resolved[1].formattedRange)
         assertEquals("11:00 - 12:00", resolved[2].formattedRange)
+
+        // 測試修改日程後若無進行中活動且正處於時段內，應立即開始；且支援 weekStartsOnSunday 設定
+        assertTrue(machine.state.weekStartsOnSunday)
+        machine.setWeekStartsOnSunday(false)
+        assertFalse(machine.state.weekStartsOnSunday)
+
+        val idleMachine = PetStateMachine(clock, PetState(temperature = 90.0, mood = 80, lastTickMs = 1_000L))
+        idleMachine.upsertScheduleEntry(
+            ScheduleEntry(
+                id = "now_slot",
+                hour = 14,
+                minute = 0,
+                targetId = ActivityType.STUDY.name,
+                durationMinutes = 120,
+                dayOfWeek = 3,
+            ),
+        )
+        val startedNow = idleMachine.checkAndRunActiveSlotNow(14, 30, 20001L, dayOfWeek = 3)
+        assertNotNull(startedNow)
+        assertTrue(startedNow.executed)
+        assertNotNull(idleMachine.state.activeExpedition)
     }
 }

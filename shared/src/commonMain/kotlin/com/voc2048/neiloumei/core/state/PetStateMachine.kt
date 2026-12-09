@@ -895,6 +895,11 @@ class PetStateMachine(
         return state
     }
 
+    fun setWeekStartsOnSunday(startsOnSunday: Boolean): PetState {
+        state = state.copy(weekStartsOnSunday = startsOnSunday)
+        return state
+    }
+
     fun upsertScheduleEntry(entry: ScheduleEntry): PetState {
         val next = ScheduleOverlapResolver.applyWithOverlapTrim(state.scheduleEntries, entry)
         state = state.copy(scheduleEntries = next)
@@ -974,6 +979,53 @@ class PetStateMachine(
             entry = due,
             executed = started,
             reason = if (started) "已按日程開始" else "條件不足無法開始",
+        )
+    }
+
+    /**
+     * 改動日程表後，若目前無進行中的活動，立即檢查當前時刻是否正處於某個已啟用排程時段內並開始執行。
+     */
+    fun checkAndRunActiveSlotNow(
+        currentHour: Int,
+        currentMinute: Int,
+        epochDay: Long,
+        dayOfWeek: Int = 0,
+    ): ScheduleTriggerResult? {
+        if (state.isDead || state.chilledThrough || state.activeExpedition != null) return null
+        val nowMins = currentHour * 60 + currentMinute
+        val activeEntry = state.scheduleEntries.firstOrNull { entry ->
+            val dayMatches = entry.dayOfWeek == 0 || dayOfWeek == 0 || entry.dayOfWeek == dayOfWeek
+            entry.enabled && dayMatches && nowMins in entry.startMinutes until entry.endMinutes
+        } ?: return null
+
+        val remainingMins = (activeEntry.endMinutes - nowMins).coerceAtLeast(15)
+        state = state.copy(
+            scheduleEntries = state.scheduleEntries.map {
+                if (it.id == activeEntry.id) it.copy(lastTriggeredDay = epochDay) else it
+            },
+        )
+
+        val started = when (activeEntry.actionKind) {
+            ScheduleActionKind.ACTIVITY -> {
+                val act = ActivityType.entries.firstOrNull { it.name == activeEntry.targetId }
+                if (act != null) {
+                    startActivity(act, remainingMins, activeEntry.multiplier)
+                } else {
+                    val custom = ModRegistry.activeCustomActivities(state.disabledModIds)
+                        .firstOrNull { it.id == activeEntry.targetId }
+                    if (custom != null) startCustomActivity(custom, remainingMins, activeEntry.multiplier) else false
+                }
+            }
+
+            ScheduleActionKind.EXPEDITION -> {
+                val loc = ExpeditionLocation.entries.firstOrNull { it.name == activeEntry.targetId }
+                if (loc != null) startExpedition(loc, remainingMins) else false
+            }
+        }
+        return ScheduleTriggerResult(
+            entry = activeEntry,
+            executed = started,
+            reason = if (started) "已立即開始當前時段日程" else "條件不足無法開始",
         )
     }
 }

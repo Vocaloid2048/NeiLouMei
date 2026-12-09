@@ -410,12 +410,36 @@ fun main() {
                     petState = stateMachine.setAutoGameModeOnFullscreen(enabled)
                     persistNow()
                 },
+                onToggleWeekStartsOnSunday = { startsOnSunday ->
+                    petState = stateMachine.setWeekStartsOnSunday(startsOnSunday)
+                    persistNow()
+                },
                 onUpsertSchedule = { entry ->
-                    petState = stateMachine.upsertScheduleEntry(entry)
+                    stateMachine.upsertScheduleEntry(entry)
+                    val localNow = java.time.ZonedDateTime.now()
+                    stateMachine.checkAndRunActiveSlotNow(
+                        currentHour = localNow.hour,
+                        currentMinute = localNow.minute,
+                        epochDay = localNow.toLocalDate().toEpochDay(),
+                        dayOfWeek = localNow.dayOfWeek.value,
+                    )?.let { res ->
+                        if (res.executed) giftToastText = "日程立即開始：${res.entry.formattedTime}"
+                    }
+                    petState = stateMachine.state
                     persistNow()
                 },
                 onReplaceSchedule = { entries ->
-                    petState = stateMachine.replaceScheduleEntries(entries)
+                    stateMachine.replaceScheduleEntries(entries)
+                    val localNow = java.time.ZonedDateTime.now()
+                    stateMachine.checkAndRunActiveSlotNow(
+                        currentHour = localNow.hour,
+                        currentMinute = localNow.minute,
+                        epochDay = localNow.toLocalDate().toEpochDay(),
+                        dayOfWeek = localNow.dayOfWeek.value,
+                    )?.let { res ->
+                        if (res.executed) giftToastText = "日程立即開始：${res.entry.formattedTime}"
+                    }
+                    petState = stateMachine.state
                     persistNow()
                 },
                 onRemoveSchedule = { id ->

@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -73,7 +74,7 @@ private data class TimetablePaletteItem(
     val borderColor: Color,
 )
 
-private val DAY_LABELS = listOf(
+private val DAY_LABELS_MON_FIRST = listOf(
     1 to "週一",
     2 to "週二",
     3 to "週三",
@@ -83,7 +84,17 @@ private val DAY_LABELS = listOf(
     7 to "週日",
 )
 
-private val HOUR_HEIGHT_DP = 40.dp
+private val DAY_LABELS_SUN_FIRST = listOf(
+    7 to "週日",
+    1 to "週一",
+    2 to "週二",
+    3 to "週三",
+    4 to "週四",
+    5 to "週五",
+    6 to "週六",
+)
+
+private val HOUR_HEIGHT_DP = 56.dp
 private const val TOTAL_HOURS = 24
 
 @Composable
@@ -97,6 +108,8 @@ internal fun SchedulePanel(
     val hourHeightPx = with(density) { HOUR_HEIGHT_DP.toPx() }
     val timetableScroll = rememberScrollState()
     val paletteScroll = rememberScrollState()
+
+    val dayLabels = if (state.weekStartsOnSunday) DAY_LABELS_SUN_FIRST else DAY_LABELS_MON_FIRST
 
     // 預設捲動到 08:00，方便立即瀏覽常用時段
     LaunchedEffect(Unit) {
@@ -151,9 +164,11 @@ internal fun SchedulePanel(
     }
 
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var trashCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val dayColumnCoords = remember { mutableStateMapOf<Int, LayoutCoordinates>() }
 
     var draggingItem by remember { mutableStateOf<TimetablePaletteItem?>(null) }
+    var draggingExisting by remember { mutableStateOf<ScheduleEntry?>(null) }
     var dragPosInRoot by remember { mutableStateOf(Offset.Zero) }
 
     var editingEntry by remember { mutableStateOf<ScheduleEntry?>(null) }
@@ -167,6 +182,19 @@ internal fun SchedulePanel(
                 ?: entry.targetId
         ScheduleActionKind.EXPEDITION ->
             ExpeditionLocation.entries.firstOrNull { it.name == entry.targetId }?.title ?: entry.targetId
+    }
+
+    fun estimateBrothForEntry(entry: ScheduleEntry): Int = when (entry.actionKind) {
+        ScheduleActionKind.ACTIVITY -> {
+            val perMin = ActivityType.entries.firstOrNull { it.name == entry.targetId }?.brothPerMin
+                ?: ModRegistry.activeCustomActivities(state.disabledModIds).firstOrNull { it.id == entry.targetId }?.brothPerMin
+                ?: 1.5
+            (perMin * entry.durationMinutes * entry.multiplier).roundToInt()
+        }
+        ScheduleActionKind.EXPEDITION -> {
+            val loc = ExpeditionLocation.entries.firstOrNull { it.name == entry.targetId }
+            ((loc?.minReward ?: 20) + (loc?.maxReward ?: 40)) / 2
+        }
     }
 
     fun resolveColors(entry: ScheduleEntry): Pair<Color, Color> {
@@ -185,9 +213,19 @@ internal fun SchedulePanel(
         }
     }
 
-    // 計算拖曳懸停目標日與 30 分鐘對齊時段
+    fun isInsideTrash(posInRoot: Offset): Boolean {
+        val root = rootCoords ?: return false
+        val tc = trashCoords ?: return false
+        if (!root.isAttached || !tc.isAttached) return false
+        val tl = tc.positionInRoot() - root.positionInRoot()
+        val sz = tc.size
+        return posInRoot.x >= tl.x && posInRoot.x <= tl.x + sz.width &&
+            posInRoot.y >= tl.y && posInRoot.y <= tl.y + sz.height
+    }
+
     fun computeDropSlot(posInRoot: Offset): Pair<Int, Int>? {
         val root = rootCoords ?: return null
+        if (!root.isAttached) return null
         val rootWinPos = root.positionInRoot()
         for ((day, coords) in dayColumnCoords) {
             if (!coords.isAttached) continue
@@ -205,8 +243,12 @@ internal fun SchedulePanel(
         return null
     }
 
-    val hoverSlot = remember(draggingItem, dragPosInRoot) {
-        if (draggingItem != null) computeDropSlot(dragPosInRoot) else null
+    val isDraggingAnything = draggingItem != null || draggingExisting != null
+    val hoverTrash = remember(isDraggingAnything, dragPosInRoot) {
+        isDraggingAnything && isInsideTrash(dragPosInRoot)
+    }
+    val hoverSlot = remember(isDraggingAnything, dragPosInRoot, hoverTrash) {
+        if (isDraggingAnything && !hoverTrash) computeDropSlot(dragPosInRoot) else null
     }
 
     Box(
@@ -218,7 +260,7 @@ internal fun SchedulePanel(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 左側可拖曳活動／出遊列表
+            // 左側可拖曳活動／出遊列表 + 丟棄區
             Column(
                 modifier = Modifier
                     .width(208.dp)
@@ -231,7 +273,7 @@ internal fun SchedulePanel(
             ) {
                 Text("活動與出遊項目", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
                 Text(
-                    text = "按住拖曳至右側時間表，或點擊已排程方塊編輯。",
+                    text = "可從左側拖曳新增，或直接在右側時間表拖曳移動／拖入下方丟棄區刪除。",
                     fontSize = 11.sp,
                     color = Color(0xFF7D6654),
                 )
@@ -259,6 +301,7 @@ internal fun SchedulePanel(
                                         detectDragGestures(
                                             onDragStart = { startOffset ->
                                                 draggingItem = item
+                                                draggingExisting = null
                                                 dragPosInRoot = itemTopLeft + startOffset
                                             },
                                             onDrag = { change, dragAmount ->
@@ -301,6 +344,31 @@ internal fun SchedulePanel(
                         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
                     )
                 }
+
+                // 丟棄區
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .onGloballyPositioned { trashCoords = it }
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (hoverTrash) Color(0xFFFFD8D4) else Color(0xFFFAF0EE))
+                        .border(
+                            width = if (hoverTrash) 2.dp else 1.dp,
+                            color = if (hoverTrash) Color(0xFFD32F2F) else Color(0xFFE0B4AE),
+                            shape = RoundedCornerShape(8.dp),
+                        )
+                        .padding(horizontal = 8.dp),
+                ) {
+                    Text(
+                        text = if (hoverTrash) "放開以刪除此排程" else "丟棄區（拖曳排程至此刪除）",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFB53B30),
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
 
             // 右側 7 天 Timetable 時間表
@@ -338,17 +406,18 @@ internal fun SchedulePanel(
                         }
                         OutlinedButton(
                             onClick = {
-                                val monEntries = state.scheduleEntries.filter { it.dayOfWeek == 1 }
-                                if (monEntries.isNotEmpty()) {
+                                val firstDay = dayLabels.first().first
+                                val srcEntries = state.scheduleEntries.filter { it.dayOfWeek == firstDay }
+                                if (srcEntries.isNotEmpty()) {
                                     val copied = (1..7).flatMap { d ->
-                                        monEntries.map { e -> e.copy(id = UUID.randomUUID().toString().take(8), dayOfWeek = d) }
+                                        srcEntries.map { e -> e.copy(id = UUID.randomUUID().toString().take(8), dayOfWeek = d) }
                                     }
                                     onReplaceAll(copied)
                                 }
                             },
                             shape = RoundedCornerShape(8.dp),
                         ) {
-                            Text("複製週一至每日", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("複製首日至每日", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = { onReplaceAll(emptyList()) },
@@ -360,13 +429,14 @@ internal fun SchedulePanel(
                     }
                 }
 
-                // 星期表頭
+                // 星期表頭（於此處顯示當日累積時數與預估滷汁）
                 Row(modifier = Modifier.fillMaxWidth().padding(end = 10.dp)) {
                     Box(modifier = Modifier.width(44.dp))
-                    DAY_LABELS.forEach { (day, label) ->
-                        val dayHours = state.scheduleEntries
+                    dayLabels.forEach { (day, label) ->
+                        val activeDayEntries = state.scheduleEntries
                             .filter { it.enabled && (it.dayOfWeek == day || it.dayOfWeek == 0) }
-                            .sumOf { it.durationMinutes } / 60.0
+                        val dayHours = activeDayEntries.sumOf { it.durationMinutes } / 60.0
+                        val dayBroth = activeDayEntries.sumOf { estimateBrothForEntry(it) }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
@@ -377,9 +447,10 @@ internal fun SchedulePanel(
                         ) {
                             Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
                             Text(
-                                text = String.format("%.1fh", dayHours),
+                                text = String.format("%.1fh · +%d", dayHours, dayBroth),
                                 fontSize = 10.sp,
-                                color = Color(0xFF7D6654),
+                                color = Color(0xFF9E531A),
+                                fontWeight = FontWeight.Medium,
                             )
                         }
                     }
@@ -410,8 +481,8 @@ internal fun SchedulePanel(
                             }
                         }
 
-                        // 週一～週日 7 欄
-                        DAY_LABELS.forEach { (day, _) ->
+                        // 7 天欄位（可右拖右放）
+                        dayLabels.forEach { (day, _) ->
                             val dayEntries = state.scheduleEntries.filter { it.dayOfWeek == day || it.dayOfWeek == 0 }
                             Box(
                                 modifier = Modifier
@@ -440,12 +511,14 @@ internal fun SchedulePanel(
 
                                 // 拖曳預覽框
                                 if (hoverSlot != null && hoverSlot.first == day) {
+                                    val previewDur = draggingExisting?.durationMinutes ?: 60
                                     val topDp = HOUR_HEIGHT_DP * (hoverSlot.second / 60f)
+                                    val previewHeightDp = HOUR_HEIGHT_DP * (previewDur / 60f)
                                     Box(
                                         modifier = Modifier
                                             .offset(y = topDp)
                                             .fillMaxWidth()
-                                            .height(HOUR_HEIGHT_DP)
+                                            .height(previewHeightDp)
                                             .padding(horizontal = 2.dp)
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(Color(0x559E531A))
@@ -453,42 +526,75 @@ internal fun SchedulePanel(
                                     )
                                 }
 
-                                // 已排程區塊
+                                // 已排程區塊（僅顯示活動名字，支援點擊編輯與右拖右放）
                                 dayEntries.forEach { entry ->
                                     val topDp = HOUR_HEIGHT_DP * (entry.startMinutes / 60f)
                                     val blockHeightDp = (HOUR_HEIGHT_DP * ((entry.endMinutes - entry.startMinutes) / 60f))
-                                        .coerceAtLeast(18.dp)
+                                        .coerceAtLeast(24.dp)
                                     val (bg, border) = resolveColors(entry)
-                                    Column(
+                                    var blockTopLeft by remember(entry.id) { mutableStateOf(Offset.Zero) }
+                                    val isBeingDragged = draggingExisting?.id == entry.id
+                                    Box(
+                                        contentAlignment = Alignment.CenterStart,
                                         modifier = Modifier
                                             .offset(y = topDp)
                                             .fillMaxWidth()
                                             .height(blockHeightDp)
                                             .padding(horizontal = 2.dp, vertical = 1.dp)
-                                            .alpha(if (entry.enabled) 1f else 0.45f)
+                                            .alpha(if (isBeingDragged) 0.35f else if (entry.enabled) 1f else 0.45f)
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(bg)
                                             .border(1.dp, border, RoundedCornerShape(6.dp))
+                                            .onGloballyPositioned { coords ->
+                                                val rootPos = rootCoords?.positionInRoot() ?: Offset.Zero
+                                                blockTopLeft = coords.positionInRoot() - rootPos
+                                            }
+                                            .pointerInput(entry) {
+                                                detectDragGestures(
+                                                    onDragStart = { startOffset ->
+                                                        draggingExisting = entry
+                                                        draggingItem = null
+                                                        dragPosInRoot = blockTopLeft + startOffset
+                                                    },
+                                                    onDrag = { change, dragAmount ->
+                                                        change.consume()
+                                                        dragPosInRoot += dragAmount
+                                                    },
+                                                    onDragEnd = {
+                                                        val dragged = draggingExisting
+                                                        val pos = dragPosInRoot
+                                                        draggingExisting = null
+                                                        if (dragged != null) {
+                                                            if (isInsideTrash(pos)) {
+                                                                onRemoveEntry(dragged.id)
+                                                            } else {
+                                                                computeDropSlot(pos)?.let { (newDay, newStartMins) ->
+                                                                    val maxDur = (24 * 60 - newStartMins).coerceAtLeast(15)
+                                                                    val moved = dragged.copy(
+                                                                        dayOfWeek = newDay,
+                                                                        hour = newStartMins / 60,
+                                                                        minute = newStartMins % 60,
+                                                                        durationMinutes = dragged.durationMinutes.coerceAtMost(maxDur),
+                                                                    )
+                                                                    tryCommitEntry(moved)
+                                                                }
+                                                            }
+                                                        }
+                                                    },
+                                                    onDragCancel = { draggingExisting = null },
+                                                )
+                                            }
                                             .clickable { editingEntry = entry }
-                                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                                            .padding(horizontal = 6.dp, vertical = 3.dp),
                                     ) {
                                         Text(
                                             text = resolveTargetTitle(entry),
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color(0xFF2B2118),
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        if (blockHeightDp >= 30.dp) {
-                                            Text(
-                                                text = "${entry.formattedRange} · x${entry.multiplier}",
-                                                fontSize = 9.sp,
-                                                color = Color(0xFF4A382B),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -504,8 +610,9 @@ internal fun SchedulePanel(
         }
 
         // 拖曳跟隨浮動卡
-        val activeDrag = draggingItem
-        if (activeDrag != null) {
+        val activeDragTitle = draggingItem?.title ?: draggingExisting?.let { resolveTargetTitle(it) }
+        val activeDragBg = draggingItem?.bgColor ?: draggingExisting?.let { resolveColors(it).first }
+        if (activeDragTitle != null && activeDragBg != null) {
             Box(
                 modifier = Modifier
                     .offset {
@@ -515,11 +622,20 @@ internal fun SchedulePanel(
                         )
                     }
                     .clip(RoundedCornerShape(8.dp))
-                    .background(activeDrag.bgColor.copy(alpha = 0.92f))
-                    .border(1.5.dp, Color(0xFF9E531A), RoundedCornerShape(8.dp))
+                    .background(activeDragBg.copy(alpha = 0.92f))
+                    .border(
+                        1.5.dp,
+                        if (hoverTrash) Color(0xFFD32F2F) else Color(0xFF9E531A),
+                        RoundedCornerShape(8.dp),
+                    )
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
-                Text(activeDrag.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                Text(
+                    text = if (hoverTrash) "刪除：$activeDragTitle" else activeDragTitle,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF2B2118),
+                )
             }
         }
     }
@@ -545,7 +661,7 @@ internal fun SchedulePanel(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        DAY_LABELS.forEach { (d, lbl) ->
+                        dayLabels.forEach { (d, lbl) ->
                             val selected = editDay == d
                             Text(
                                 text = lbl,
@@ -584,7 +700,7 @@ internal fun SchedulePanel(
                         listOf(30, 60, 90, 120, 180).forEach { mins ->
                             val selected = editDuration == mins
                             Text(
-                                text = if (mins < 60) "${mins}分" else "${mins / 60.0}h".removeSuffix(".0h") + if (mins % 60 == 0) "h" else "",
+                                text = if (mins < 60) "${mins}分" else if (mins % 60 == 0) "${mins / 60}h" else "${mins / 60.0}h",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
