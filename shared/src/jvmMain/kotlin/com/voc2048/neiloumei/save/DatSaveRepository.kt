@@ -1,0 +1,125 @@
+package com.voc2048.neiloumei.save
+
+import com.voc2048.neiloumei.core.save.SaveRepository
+import com.voc2048.neiloumei.core.save.SaveSnapshot
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.Properties
+
+/**
+ * Key-Value `.dat` 本機存檔實作（附 CRC32 校驗與舊版 SQLite `.db` 自動遷移）。
+ * Key-value `.dat` local save repository with CRC32 verification and automatic legacy `.db` migration.
+ */
+class DatSaveRepository(
+    private val saveFile: File,
+    private val legacyDbFile: File? = null,
+) : SaveRepository {
+
+    init {
+        saveFile.parentFile?.mkdirs()
+    }
+
+    override fun load(): SaveSnapshot? {
+        if (!saveFile.exists() && legacyDbFile != null && legacyDbFile.exists()) {
+            val migrated = SqliteSaveRepository(legacyDbFile).load()
+            if (migrated != null) {
+                save(migrated)
+                return migrated
+            }
+        }
+        if (!saveFile.exists()) return null
+
+        return runCatching {
+            val props = Properties()
+            saveFile.bufferedReader(StandardCharsets.UTF_8).use { props.load(it) }
+            val snapshot = SaveSnapshot(
+                schemaVersion = props.getProperty("schemaVersion")?.toIntOrNull() ?: SaveSnapshot.CURRENT_SCHEMA_VERSION,
+                petName = props.getProperty("petName") ?: return null,
+                temperature = props.getProperty("temperature")?.toDoubleOrNull() ?: return null,
+                cracks = props.getProperty("cracks")?.toIntOrNull() ?: 0,
+                chilledThrough = props.getProperty("chilledThrough") == "1",
+                mood = props.getProperty("mood")?.toIntOrNull() ?: 60,
+                broth = props.getProperty("broth")?.toIntOrNull() ?: 30,
+                totalEarnedBroth = props.getProperty("totalEarnedBroth")?.toIntOrNull() ?: 30,
+                charcoalCount = props.getProperty("charcoalCount")?.toIntOrNull() ?: 1,
+                presenceDay = props.getProperty("presenceDay")?.toLongOrNull() ?: 0L,
+                presenceEarnedToday = props.getProperty("presenceEarnedToday")?.toIntOrNull() ?: 0,
+                autoHeatUnlocked = props.getProperty("autoHeatUnlocked") != "0",
+                autoHeatEnabled = props.getProperty("autoHeatEnabled") == "1",
+                autoBuyNecessitiesEnabled = props.getProperty("autoBuyNecessitiesEnabled") == "1",
+                autoBuyGiftEnabled = props.getProperty("autoBuyGiftEnabled") == "1",
+                inputCounter = props.getProperty("inputCounter")?.toIntOrNull() ?: 0,
+                totalInteractions = props.getProperty("totalInteractions")?.toLongOrNull() ?: 0L,
+                totalKeystrokes = props.getProperty("totalKeystrokes")?.toLongOrNull() ?: 0L,
+                keystrokeBrothRemainder = props.getProperty("keystrokeBrothRemainder")?.toIntOrNull() ?: 0,
+                pendingGifts = props.getProperty("pendingGifts")?.toIntOrNull() ?: 0,
+                lastGiftGeneratedMs = props.getProperty("lastGiftGeneratedMs")?.toLongOrNull() ?: -1L,
+                isDead = props.getProperty("isDead") == "1",
+                failMarks = props.getProperty("failMarks")?.toIntOrNull() ?: 0,
+                characterId = props.getProperty("characterId") ?: "tea_egg",
+                containerId = props.getProperty("containerId") ?: "lou_mei_pot",
+                unlockedSkinsEncoded = props.getProperty("unlockedSkinsEncoded") ?: "tea_egg,endchi_lv1",
+                unlockedAccessoriesEncoded = props.getProperty("unlockedAccessoriesEncoded") ?: "acc_leaf_hat",
+                equippedHatId = props.getProperty("equippedHatId") ?: "",
+                equippedGlassesId = props.getProperty("equippedGlassesId") ?: "",
+                equippedNeckId = props.getProperty("equippedNeckId") ?: "",
+                soundMuted = props.getProperty("soundMuted") == "1",
+                inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
+                starredEncoded = props.getProperty("starredEncoded") ?: "",
+                activeExpeditionEncoded = props.getProperty("activeExpeditionEncoded") ?: "",
+                lastSavedAtMs = props.getProperty("lastSavedAtMs")?.toLongOrNull() ?: return null,
+                lastStokeMs = props.getProperty("lastStokeMs")?.toLongOrNull() ?: -1L,
+            )
+            val storedCrc = props.getProperty("crc32")?.toLongOrNull() ?: return null
+            val expectedCrc = SqliteSaveRepository.computeCrc32(snapshot)
+            if (storedCrc != expectedCrc) null else snapshot
+        }.getOrNull()
+    }
+
+    override fun save(snapshot: SaveSnapshot) {
+        val crc = SqliteSaveRepository.computeCrc32(snapshot)
+        val props = Properties().apply {
+            setProperty("schemaVersion", snapshot.schemaVersion.toString())
+            setProperty("petName", snapshot.petName)
+            setProperty("temperature", snapshot.temperature.toString())
+            setProperty("cracks", snapshot.cracks.toString())
+            setProperty("chilledThrough", if (snapshot.chilledThrough) "1" else "0")
+            setProperty("mood", snapshot.mood.toString())
+            setProperty("broth", snapshot.broth.toString())
+            setProperty("totalEarnedBroth", snapshot.totalEarnedBroth.toString())
+            setProperty("charcoalCount", snapshot.charcoalCount.toString())
+            setProperty("presenceDay", snapshot.presenceDay.toString())
+            setProperty("presenceEarnedToday", snapshot.presenceEarnedToday.toString())
+            setProperty("autoHeatUnlocked", if (snapshot.autoHeatUnlocked) "1" else "0")
+            setProperty("autoHeatEnabled", if (snapshot.autoHeatEnabled) "1" else "0")
+            setProperty("autoBuyNecessitiesEnabled", if (snapshot.autoBuyNecessitiesEnabled) "1" else "0")
+            setProperty("autoBuyGiftEnabled", if (snapshot.autoBuyGiftEnabled) "1" else "0")
+            setProperty("inputCounter", snapshot.inputCounter.toString())
+            setProperty("totalInteractions", snapshot.totalInteractions.toString())
+            setProperty("totalKeystrokes", snapshot.totalKeystrokes.toString())
+            setProperty("keystrokeBrothRemainder", snapshot.keystrokeBrothRemainder.toString())
+            setProperty("pendingGifts", snapshot.pendingGifts.toString())
+            setProperty("lastGiftGeneratedMs", snapshot.lastGiftGeneratedMs.toString())
+            setProperty("isDead", if (snapshot.isDead) "1" else "0")
+            setProperty("failMarks", snapshot.failMarks.toString())
+            setProperty("characterId", snapshot.characterId)
+            setProperty("containerId", snapshot.containerId)
+            setProperty("unlockedSkinsEncoded", snapshot.unlockedSkinsEncoded)
+            setProperty("unlockedAccessoriesEncoded", snapshot.unlockedAccessoriesEncoded)
+            setProperty("equippedHatId", snapshot.equippedHatId)
+            setProperty("equippedGlassesId", snapshot.equippedGlassesId)
+            setProperty("equippedNeckId", snapshot.equippedNeckId)
+            setProperty("soundMuted", if (snapshot.soundMuted) "1" else "0")
+            setProperty("inventoryEncoded", snapshot.inventoryEncoded)
+            setProperty("starredEncoded", snapshot.starredEncoded)
+            setProperty("activeExpeditionEncoded", snapshot.activeExpeditionEncoded)
+            setProperty("lastSavedAtMs", snapshot.lastSavedAtMs.toString())
+            setProperty("lastStokeMs", snapshot.lastStokeMs.toString())
+            setProperty("crc32", crc.toString())
+        }
+        saveFile.parentFile?.mkdirs()
+        saveFile.bufferedWriter(StandardCharsets.UTF_8).use { writer ->
+            props.store(writer, "NeiLouMei Save Data")
+        }
+    }
+}

@@ -1,0 +1,422 @@
+package com.voc2048.neiloumei
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.core.economy.OfflineSummary
+import com.voc2048.neiloumei.core.model.TemperatureTier
+import com.voc2048.neiloumei.core.save.SaveSnapshot
+import com.voc2048.neiloumei.core.state.PetStateMachine
+import com.voc2048.neiloumei.platform.DEFAULT_DISCORD_APP_ID
+import com.voc2048.neiloumei.platform.DesktopAutoStart
+import com.voc2048.neiloumei.platform.DesktopInputEdgeCounter
+import com.voc2048.neiloumei.platform.DesktopSoundEngine
+import com.voc2048.neiloumei.platform.DesktopSystemProbe
+import com.voc2048.neiloumei.platform.DiscordIpcClient
+import com.voc2048.neiloumei.platform.SystemClock
+import com.voc2048.neiloumei.save.AppDataPaths
+import com.voc2048.neiloumei.save.DatSaveRepository
+import com.voc2048.neiloumei.tray.PetTray
+import com.voc2048.neiloumei.tray.createPetBufferedImage
+import com.voc2048.neiloumei.ui.CategoryPopupDialog
+import com.voc2048.neiloumei.ui.MenuCategory
+import com.voc2048.neiloumei.ui.OfflineSummaryDialog
+import com.voc2048.neiloumei.ui.PetHoverMenu
+import com.voc2048.neiloumei.ui.RenameDialog
+import com.voc2048.neiloumei.window.BASE_PET_SIZE_DP
+import com.voc2048.neiloumei.window.DesktopOs
+import com.voc2048.neiloumei.window.PetWindowHost
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import java.awt.Taskbar
+import java.awt.Window
+
+fun main() {
+    // macOS: 不設 UIElement，並將 Dock 圖示設為阿茶、確保視窗可被 Discord 擷取
+    if (DesktopOs.isMac && Taskbar.isTaskbarSupported()) {
+        runCatching {
+            val tb = Taskbar.getTaskbar()
+            if (tb.isSupported(Taskbar.Feature.ICON_IMAGE)) {
+                tb.iconImage = createPetBufferedImage(128)
+            }
+        }
+    }
+
+    application {
+        val saveRepo = remember {
+            DatSaveRepository(
+                saveFile = AppDataPaths.defaultSaveFile(),
+                legacyDbFile = AppDataPaths.defaultDbFile(),
+            )
+        }
+        val discordClient = remember { DiscordIpcClient() }
+        val inputCounter = remember { DesktopInputEdgeCounter() }
+        val soundEngine = remember { DesktopSoundEngine() }
+        var offlineSummary by remember { mutableStateOf<OfflineSummary?>(null) }
+        val stateMachine = remember {
+            val loaded = saveRepo.load()
+            PetStateMachine(SystemClock, loaded?.toPetState()).also { machine ->
+                if (loaded != null) {
+                    offlineSummary = machine.settleOfflineSession()
+                }
+            }
+        }
+        var petState by remember { mutableStateOf(stateMachine.state) }
+        var nowMs by remember { mutableLongStateOf(SystemClock.nowMs()) }
+        var petScale by remember { mutableFloatStateOf(1.0f) }
+        var userVisible by remember { mutableStateOf(true) }
+        var hiddenByFullscreen by remember { mutableStateOf(false) }
+        var activePopupCategory by remember { mutableStateOf<MenuCategory?>(null) }
+        var showRenameDialog by remember { mutableStateOf(false) }
+        var discordEnabled by remember { mutableStateOf(true) }
+        var discordStatus by remember { mutableStateOf(discordClient.statusText) }
+        var autoStartEnabled by remember { mutableStateOf(DesktopAutoStart.isEnabled()) }
+        var idleSeconds by remember { mutableDoubleStateOf(0.0) }
+        var petWindowRef by remember { mutableStateOf<Window?>(null) }
+        var giftToastText by remember { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(giftToastText) {
+            if (giftToastText != null) {
+                delay(3_200L)
+                giftToastText = null
+            }
+        }
+
+        val persistNow = {
+            saveRepo.save(SaveSnapshot.fromPetState(stateMachine.state, SystemClock.nowMs()))
+        }
+        val exitWithSave = {
+            persistNow()
+            discordClient.disconnect()
+            soundEngine.shutdown()
+            exitApplication()
+        }
+
+        LaunchedEffect(petState.soundMuted) {
+            soundEngine.muted = petState.soundMuted
+        }
+
+        DisposableEffect(Unit) {
+            onDispose {
+                discordClient.disconnect()
+                soundEngine.shutdown()
+            }
+        }
+
+        val windowState = rememberWindowState(
+            size = DpSize(BASE_PET_SIZE_DP.dp, BASE_PET_SIZE_DP.dp),
+            position = WindowPosition(Alignment.BottomEnd),
+        )
+
+        LaunchedEffect(discordEnabled) {
+            if (discordEnabled) {
+                withContext(Dispatchers.IO) {
+                    discordClient.updatePresence(DEFAULT_DISCORD_APP_ID, petState)
+                }
+                discordStatus = discordClient.statusText
+            } else {
+                discordClient.disconnect()
+                discordStatus = discordClient.statusText
+            }
+        }
+
+        // 30ms 誠實按鍵／滑鼠邊緣計數：按下瞬間更新、長按只算一次、滾輪不算，打滿 100 字額外 +1 滷汁
+        LaunchedEffect(Unit) {
+            while (isActive) {
+                val counts = inputCounter.pollNewPresses()
+                if (counts.total > 0) {
+                    stateMachine.recordInputActivity(counts.total)
+                    if (counts.keyPresses > 0) {
+                        stateMachine.recordKeystrokes(counts.keyPresses)
+                    }
+                    petState = stateMachine.state
+                }
+                delay(30)
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            var probeTicks = 0
+            var lastPresenceCheckMs = SystemClock.nowMs()
+            while (isActive) {
+                nowMs = SystemClock.nowMs()
+                petState = stateMachine.tick()
+                stateMachine.checkExpeditionCompletion(rollFraction = ((nowMs % 100) / 100.0))?.let {
+                    petState = stateMachine.state
+                    persistNow()
+                }
+                if (probeTicks % 7 == 0) {
+                    val elapsedPresenceMs = (nowMs - lastPresenceCheckMs).coerceAtLeast(0L)
+                    lastPresenceCheckMs = nowMs
+                    idleSeconds = DesktopSystemProbe.getIdleSeconds()
+                    stateMachine.recordPresenceTick(idleSeconds, elapsedPresenceMs)
+                    petState = stateMachine.state
+                    hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
+                }
+                if (probeTicks % 33 == 0 && discordEnabled) {
+                    withContext(Dispatchers.IO) {
+                        discordClient.updatePresence(DEFAULT_DISCORD_APP_ID, petState)
+                    }
+                    discordStatus = discordClient.statusText
+                }
+                if (probeTicks % 55 == 0 && petState.temperatureTier == TemperatureTier.BOILING) {
+                    soundEngine.playBubbleSoft()
+                }
+                if (probeTicks % 67 == 0) {
+                    persistNow()
+                }
+                probeTicks++
+                delay(150)
+            }
+        }
+
+        val doStoke = {
+            if (stateMachine.stoke()) {
+                petState = stateMachine.state
+                persistNow()
+            }
+        }
+        val doUseCharcoal = {
+            if (stateMachine.useCharcoal()) {
+                petState = stateMachine.state
+                persistNow()
+            }
+        }
+        val doRename: (String) -> Unit = { newName ->
+            petState = stateMachine.rename(newName)
+            persistNow()
+        }
+
+        PetTray(
+            petName = petState.petName,
+            temperature = petState.temperature,
+            broth = petState.broth,
+            idleSeconds = idleSeconds,
+            userVisible = userVisible,
+            onOpenCategory = { category -> activePopupCategory = category },
+            onToggleVisible = { userVisible = !userVisible },
+            onResetPosition = {
+                userVisible = true
+                windowState.position = WindowPosition(Alignment.BottomEnd)
+            },
+            onExit = exitWithSave,
+        )
+
+        val hasFourthBar = (petState.activeExpedition?.let { !it.isEndless } == true) || petState.chilledThrough
+        PetWindowHost(
+            visible = userVisible && !hiddenByFullscreen,
+            petScale = petScale,
+            hasFourthBar = hasFourthBar,
+            windowState = windowState,
+            onWindowReady = { petWindowRef = it },
+            onHoverChanged = { hovered -> petState = stateMachine.onHoverChanged(hovered) },
+            onPoke = {
+                stateMachine.poke()
+                petState = stateMachine.state
+                soundEngine.playPoke()
+            },
+            onDragStart = { petState = stateMachine.startDrag() },
+            onDragEnd = { petState = stateMachine.endDrag() },
+            onCloseRequest = exitWithSave,
+            hoverMenuContent = { menuVisible ->
+                PetHoverMenu(
+                    visible = menuVisible,
+                    state = petState,
+                    nowMs = nowMs,
+                    onOpenCategory = { category -> activePopupCategory = category },
+                    onOpenGift = {
+                        val reward = stateMachine.openGift(seed = (nowMs % 1000).toInt())
+                        if (reward != null) {
+                            petState = stateMachine.state
+                            giftToastText = "獲得禮物：${reward.label}"
+                            soundEngine.playGift()
+                            persistNow()
+                        }
+                    },
+                )
+            },
+        ) {
+            App(
+                state = petState,
+                nowMs = nowMs,
+                onStopActivity = {
+                    stateMachine.recallExpeditionEarly()
+                    petState = stateMachine.state
+                    persistNow()
+                },
+            )
+        }
+
+        activePopupCategory?.let { category ->
+            CategoryPopupDialog(
+                initialCategory = category,
+                state = petState,
+                nowMs = nowMs,
+                petScale = petScale,
+                discordEnabled = discordEnabled,
+                discordStatus = discordStatus,
+                autoStartEnabled = autoStartEnabled,
+                onToggleAutoFeed = { enabled ->
+                    petState = stateMachine.setAutoHeatEnabled(enabled)
+                    persistNow()
+                },
+                onToggleAutoBuyNecessities = { enabled ->
+                    petState = stateMachine.setAutoBuyNecessitiesEnabled(enabled)
+                    persistNow()
+                },
+                onToggleAutoBuyGift = { enabled ->
+                    petState = stateMachine.setAutoBuyGiftEnabled(enabled)
+                    persistNow()
+                },
+                onToggleStar = { itemId ->
+                    petState = stateMachine.toggleStarItem(itemId)
+                },
+                onBuyItem = { itemId, qty ->
+                    if (stateMachine.buyItem(itemId, qty)) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+                onUseItem = { itemId, qty ->
+                    if (stateMachine.useItem(itemId, qty) > 0) {
+                        petState = stateMachine.state
+                        soundEngine.playStoke()
+                        persistNow()
+                    }
+                },
+                onStartActivity = { activity, durationMin, multiplier ->
+                    if (stateMachine.startActivity(activity, durationMin, multiplier)) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+                onStartExpedition = { loc, durationMin ->
+                    if (stateMachine.startExpedition(loc, durationMin)) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+                onRecallExpedition = {
+                    stateMachine.recallExpeditionEarly()
+                    petState = stateMachine.state
+                    persistNow()
+                },
+                onReviveWithBroth = {
+                    if (stateMachine.reviveWithBroth()) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
+                onChangePetScale = { newScale -> petScale = newScale.coerceIn(0.5f, 2.0f) },
+                onToggleDiscord = { enabled -> discordEnabled = enabled },
+                onSelectSkin = { skinId ->
+                    petState = stateMachine.selectCharacterSkin(skinId)
+                    persistNow()
+                },
+                onSelectContainer = { containerId ->
+                    petState = stateMachine.selectContainer(containerId)
+                    persistNow()
+                },
+                onEquipAccessory = { slot, itemId ->
+                    petState = stateMachine.equipAccessory(slot, itemId)
+                    persistNow()
+                },
+                onToggleSoundMuted = { muted ->
+                    petState = stateMachine.setSoundMuted(muted)
+                    soundEngine.muted = muted
+                    persistNow()
+                },
+                onToggleAutoStart = { enabled ->
+                    if (DesktopAutoStart.setEnabled(enabled)) {
+                        autoStartEnabled = enabled
+                    }
+                },
+                onRename = doRename,
+                onHide = { userVisible = false },
+                onExit = exitWithSave,
+                onDismiss = { activePopupCategory = null },
+            )
+        }
+
+        offlineSummary?.let { summary ->
+            OfflineSummaryDialog(
+                petName = petState.petName,
+                summary = summary,
+                onDismiss = { offlineSummary = null },
+            )
+        }
+
+        giftToastText?.let { toast ->
+            val toastState = rememberWindowState(
+                size = DpSize(300.dp, 54.dp),
+                position = WindowPosition(Alignment.TopCenter),
+            )
+            Window(
+                onCloseRequest = { giftToastText = null },
+                state = toastState,
+                title = "禮物獎勵",
+                undecorated = true,
+                transparent = true,
+                alwaysOnTop = true,
+                focusable = false,
+                resizable = false,
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xEB8C4A1C))
+                        .border(1.dp, Color(0xFFFFD180), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = toast,
+                        color = Color(0xFFFFFBF5),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        if (showRenameDialog) {
+            RenameDialog(
+                currentName = petState.petName,
+                onConfirm = { newName ->
+                    doRename(newName)
+                    showRenameDialog = false
+                },
+                onDismiss = { showRenameDialog = false },
+            )
+        }
+    }
+}

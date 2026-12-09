@@ -1,0 +1,52 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    alias(libs.plugins.kotlinJvm)
+    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.composeCompiler)
+}
+
+dependencies {
+    implementation(project(":shared"))
+
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.kotlinx.coroutinesSwing)
+    implementation(libs.jna.core)
+    implementation(libs.jna.platform)
+
+    implementation(libs.compose.uiToolingPreview)
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.voc2048.neiloumei.MainKt"
+
+        buildTypes.release.proguard {
+            configurationFiles.from(project.file("proguard-rules.pro"))
+        }
+
+        nativeDistributions {
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            packageName = "你滷味"
+            packageVersion = "1.0.0"
+            vendor = "voc2048"
+            description = "你滷味 / Your Lou Mei — 桌面像素茶葉蛋桌寵"
+
+            macOS {
+                bundleID = "com.voc2048.neiloumei"
+                dockName = "你滷味"
+                iconFile.set(project.file("src/main/resources/app-icon.icns"))
+            }
+            windows {
+                menuGroup = "你滷味"
+                shortcut = true
+                iconFile.set(project.file("src/main/resources/app-icon.ico"))
+            }
+            linux {
+                iconFile.set(project.file("src/main/resources/app-icon.png"))
+            }
+        }
+    }
+}

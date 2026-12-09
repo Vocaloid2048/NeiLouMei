@@ -1,0 +1,82 @@
+package com.voc2048.neiloumei.core.model
+
+import com.voc2048.neiloumei.core.economy.LevelCurve
+import com.voc2048.neiloumei.core.economy.LevelProgress
+import com.voc2048.neiloumei.core.economy.ShopCatalog
+import com.voc2048.neiloumei.core.expedition.ActiveExpedition
+import com.voc2048.neiloumei.render.skins.PetSkinRegistry
+
+enum class AccessorySlot(val title: String) {
+    HAT("頭飾"),
+    GLASSES("眼鏡"),
+    NECK("頸飾"),
+}
+
+/**
+ * 阿茶與滷水鍋的不可變核心狀態快照（區分寵物本體 characterId 與承載物 containerId）。
+ * Immutable core state snapshot separating pet characterId and containerId.
+ */
+data class PetState(
+    val petName: String = "阿茶",
+    val characterId: String = "tea_egg",
+    val containerId: String = "lou_mei_pot",
+    val temperature: Double = 80.0,
+    val cracks: Int = 0,
+    val chilledThrough: Boolean = false,
+    val presence: Presence = Presence.IN_POT,
+    val action: PetAction = PetAction.IDLE,
+    val mood: Int = 60,
+    val broth: Int = 100,
+    val totalEarnedBroth: Int = 100,
+    val charcoalCount: Int = 1,
+    val inventory: Map<String, Int> = mapOf(ShopCatalog.CHARCOAL_ID to 1),
+    val starredItemIds: Set<String> = emptySet(),
+    val presenceDay: Long = 0L,
+    val presenceEarnedToday: Int = 0,
+    val presenceRemainderProgress: Double = 0.0,
+    val autoHeatUnlocked: Boolean = true,
+    val autoHeatEnabled: Boolean = false,
+    val autoBuyNecessitiesEnabled: Boolean = false,
+    val autoBuyGiftEnabled: Boolean = false,
+    val activeSessionMs: Long = 0L,
+    val sessionEarnedBroth: Int = 0,
+    val inputCounter: Int = 0,
+    val totalInteractions: Long = 0L,
+    val totalKeystrokes: Long = 0L,
+    val keystrokeBrothRemainder: Int = 0,
+    val pendingGifts: Int = 0,
+    val lastGiftGeneratedMs: Long = -1L,
+    val unlockedSkins: Set<String> = PetSkinRegistry.allSkinIds,
+    val unlockedContainers: Set<String> = setOf("lou_mei_pot", "meadow_mat", "bamboo_steamer", "porcelain_bowl", "hot_spring"),
+    val unlockedAccessories: Set<String> = setOf("acc_leaf_hat"),
+    val equippedHatId: String? = null,
+    val equippedGlassesId: String? = null,
+    val equippedNeckId: String? = null,
+    val soundMuted: Boolean = false,
+    val failMarks: Int = 0,
+    val isDead: Boolean = false,
+    val moodDrainRemainder: Double = 0.0,
+    val naturalReviveProgressMs: Long = 0L,
+    val activeExpedition: ActiveExpedition? = null,
+    val lastTickMs: Long = 0L,
+    val lastStokeMs: Long = -1L,
+    val lastInteractionMs: Long = 0L,
+    val actionUntilMs: Long = 0L,
+) {
+    val temperatureTier: TemperatureTier
+        get() = TemperatureTier.fromTemperature(temperature)
+
+    val levelProgress: LevelProgress
+        get() = LevelCurve.progressFor(totalEarnedBroth)
+
+    val moodStatusLabel: String
+        get() = when {
+            isDead || mood <= -100 -> "已死亡"
+            mood <= -80 -> "需吃藥"
+            mood < 0 -> "需禮物"
+            mood == 0 -> "不太開心"
+            else -> "正常"
+        }
+
+    fun itemCount(itemId: String): Int = inventory[itemId] ?: 0
+}

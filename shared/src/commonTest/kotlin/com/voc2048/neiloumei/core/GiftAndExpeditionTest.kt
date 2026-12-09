@@ -1,0 +1,209 @@
+package com.voc2048.neiloumei.core
+
+import com.voc2048.neiloumei.core.economy.GiftRules
+import com.voc2048.neiloumei.core.expedition.ActivityRules
+import com.voc2048.neiloumei.core.expedition.ActivityType
+import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
+import com.voc2048.neiloumei.core.expedition.ExpeditionRules
+import com.voc2048.neiloumei.core.model.AccessorySlot
+import com.voc2048.neiloumei.core.model.PetState
+import com.voc2048.neiloumei.core.model.Presence
+import com.voc2048.neiloumei.core.state.PetStateMachine
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class GiftAndExpeditionTest {
+
+    @Test
+    fun inputCounterGrantsGiftWithThirtyMinuteCooldownAndCap() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(clock)
+
+        assertFalse(machine.recordInputActivity(999))
+        assertTrue(machine.recordInputActivity(1))
+        assertEquals(1, machine.state.pendingGifts)
+
+        // 冷卻 30 分鐘內不可再產出第二份禮物
+        clock.advanceMs(10 * 60_000L)
+        assertFalse(machine.recordInputActivity(1000))
+        assertEquals(1, machine.state.pendingGifts)
+
+        // 過了 30 分鐘可產出
+        clock.advanceMs(25 * 60_000L)
+        assertTrue(machine.recordInputActivity(1000))
+        assertEquals(2, machine.state.pendingGifts)
+
+        val reward = machine.openGift(seed = 2)
+        assertNotNull(reward)
+        assertEquals(1, machine.state.pendingGifts)
+    }
+
+    @Test
+    fun expeditionLifecycleSettlementAndRecall() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(temperature = 85.0, broth = 100, totalEarnedBroth = 100, lastTickMs = 0L),
+        )
+
+        assertTrue(machine.startExpedition(ExpeditionLocation.STOVE_EDGE, 60))
+        assertEquals(Presence.EXPEDITION, machine.state.presence)
+        assertEquals(90, machine.state.broth)
+
+        // 60 分鐘後返程溫度 85 - 12 = 73 (>=70, 1.0 倍率)
+        clock.advanceMs(60 * 60_000L)
+        val settlement = machine.checkExpeditionCompletion(rollFraction = 0.5)
+        assertNotNull(settlement)
+        assertEquals(Presence.IN_POT, machine.state.presence)
+        assertFalse(settlement.failedMarkAdded)
+        assertEquals(23, settlement.earnedBroth)
+
+        // 提前召回測試
+        assertTrue(machine.startExpedition(ExpeditionLocation.STOVE_EDGE, 60))
+        clock.advanceMs(30 * 60_000L)
+        val recall = machine.recallExpeditionEarly()
+        assertNotNull(recall)
+        assertTrue(recall.recalledEarly)
+        assertEquals(Presence.IN_POT, machine.state.presence)
+    }
+
+    @Test
+    fun threeFailuresEnterChilledThroughAndRevive() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(temperature = 40.0, broth = 500, totalEarnedBroth = 500, lastTickMs = 0L),
+        )
+
+        repeat(ExpeditionRules.MAX_FAIL_MARKS) {
+            machine.setPresence(Presence.IN_POT)
+            machine.tick()
+            // 模擬出發，出遊 5 小時後返程溫度必 < 15
+            machine.startExpedition(ExpeditionLocation.STOVE_EDGE, 60)
+            clock.advanceMs(300 * 60_000L)
+            machine.checkExpeditionCompletion()
+            // 恢復溫度準備下一次觸發失敗
+            if (!machine.state.chilledThrough) {
+                machine.buyItem("fuel_charcoal", 2)
+                machine.useItem("fuel_charcoal", 2)
+            }
+        }
+        assertTrue(machine.state.chilledThrough)
+        assertTrue(machine.reviveWithBroth())
+        assertFalse(machine.state.chilledThrough)
+    }
+
+    @Test
+    fun activityCurveMultiplierAndEndlessStopWork() {
+        assertEquals(1, ActivityRules.maxMultiplier(1))
+        assertEquals(2, ActivityRules.maxMultiplier(10))
+        assertEquals(3, ActivityRules.maxMultiplier(25))
+
+        val d1 = ActivityRules.costFactor(2) - ActivityRules.costFactor(1)
+        val d2 = ActivityRules.costFactor(3) - ActivityRules.costFactor(2)
+        assertTrue(d1 > 0.0 && d2 > 0.0 && d2 < d1)
+
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(temperature = 90.0, mood = 80, broth = 50, totalEarnedBroth = 50, lastTickMs = 0L),
+        )
+        assertTrue(machine.startActivity(ActivityType.ENDLESS, 30, multiplier = 1))
+        assertEquals(Presence.IN_POT, machine.state.presence)
+        clock.advanceMs(5 * 60_000L)
+        machine.tick()
+        assertNull(machine.checkExpeditionCompletion())
+        assertTrue((machine.state.activeExpedition?.earnedBroth ?: 0) >= 10)
+        assertTrue(machine.state.temperature < 90.0)
+        assertEquals(80, machine.state.mood)
+
+        val stopped = machine.recallExpeditionEarly()
+        assertNotNull(stopped)
+        assertNull(machine.state.activeExpedition)
+        assertEquals(Presence.IN_POT, machine.state.presence)
+    }
+
+    @Test
+    fun lowHeatDrainsMoodToDeathAndCanRevive() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(temperature = 10.0, mood = 10, broth = 0, totalEarnedBroth = 300, lastTickMs = 0L),
+        )
+        clock.advanceMs(120 * 60_000L)
+        machine.tick()
+        assertTrue(machine.state.mood <= -100)
+        assertTrue(machine.state.isDead)
+        // Lv 2 -> 免費復活，扣 1 等回到 Lv 1 (totalEarnedBroth = 0)
+        assertEquals(2, machine.state.levelProgress.level)
+        assertTrue(machine.reviveWithBroth())
+        assertFalse(machine.state.isDead)
+        assertEquals(1, machine.state.levelProgress.level)
+        assertTrue(machine.state.mood > 0)
+    }
+
+    @Test
+    fun autoBuyGiftTriggersWhenMoodLow() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(
+                mood = -10,
+                broth = 100,
+                totalEarnedBroth = 100,
+                autoBuyGiftEnabled = true,
+                lastTickMs = 0L,
+            ),
+        )
+        clock.advanceMs(1_000L)
+        machine.tick()
+        assertTrue(machine.state.mood > -10)
+        assertTrue(machine.state.broth < 100)
+    }
+
+    @Test
+    fun keystrokesGrantOneBrothPer100WithoutTouchingSessionOrCounter() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(clock, PetState(broth = 10, totalEarnedBroth = 10, lastTickMs = 0L))
+        assertEquals(0, machine.recordKeystrokes(60))
+        assertEquals(1, machine.recordKeystrokes(50))
+        assertEquals(11, machine.state.broth)
+        assertEquals(110L, machine.state.totalKeystrokes)
+        assertEquals(10, machine.state.keystrokeBrothRemainder)
+        assertEquals(0, machine.state.sessionEarnedBroth)
+        assertEquals(0, machine.state.inputCounter)
+    }
+
+    @Test
+    fun accessoriesSkinsContainersAndMuteWork() {
+        val clock = FakeClock(0L)
+        val machine = PetStateMachine(
+            clock,
+            PetState(
+                broth = 200,
+                totalEarnedBroth = 200,
+                unlockedSkins = setOf("tea_egg", "endchi_lv1"),
+                lastTickMs = 0L,
+            ),
+        )
+        assertTrue(machine.buyItem("acc_round_glasses", 1))
+        assertEquals(1, machine.useItem("acc_round_glasses", 1))
+        assertEquals("acc_round_glasses", machine.state.equippedGlassesId)
+
+        machine.equipAccessory(AccessorySlot.HAT, "acc_leaf_hat")
+        assertEquals("acc_leaf_hat", machine.state.equippedHatId)
+
+        machine.selectCharacterSkin("endchi_lv1")
+        assertEquals("endchi_lv1", machine.state.characterId)
+
+        machine.selectContainer("meadow_mat")
+        assertEquals("meadow_mat", machine.state.containerId)
+
+        machine.setSoundMuted(true)
+        assertTrue(machine.state.soundMuted)
+    }
+}
