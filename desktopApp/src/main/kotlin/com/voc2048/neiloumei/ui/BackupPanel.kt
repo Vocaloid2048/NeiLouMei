@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.render.PetLayersCanvas
 import com.voc2048.neiloumei.save.BackupEntry
@@ -49,6 +50,8 @@ internal fun BackupPanel(
     onChangeBackupInterval: (Int) -> Unit,
     onChangeMaxBackupCount: (Int) -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     var backups by remember { mutableStateOf(DesktopBackupManager.listBackups()) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
     var maxCountDraft by remember(state.maxBackupCount) { mutableStateOf(state.maxBackupCount.toString()) }
@@ -62,16 +65,16 @@ internal fun BackupPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("存檔備份與還原系統", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+        Text(I18n.t("backup.title", lang), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
         Text(
             text = "備份採用與主存檔相同之 `.dat` 格式（內含 CRC32 校驗），儲存於 `${DesktopBackupManager.backupsDirectory().absolutePath}`。",
             fontSize = 12.sp,
-            color = Color(0xFF6B5544),
+            color = theme.mutedOnCard,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -86,7 +89,7 @@ internal fun BackupPanel(
                 },
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("立即建立備份", fontWeight = FontWeight.Bold)
+                Text(I18n.t("backup.create_now", lang), fontWeight = FontWeight.Bold)
             }
 
             OutlinedButton(
@@ -104,7 +107,7 @@ internal fun BackupPanel(
                 },
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("匯出 .dat", fontWeight = FontWeight.Bold)
+                Text(I18n.t("backup.export", lang), fontWeight = FontWeight.Bold)
             }
 
             OutlinedButton(
@@ -128,7 +131,7 @@ internal fun BackupPanel(
                 },
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("匯入還原", fontWeight = FontWeight.Bold)
+                Text(I18n.t("backup.import", lang), fontWeight = FontWeight.Bold)
             }
 
             OutlinedButton(
@@ -142,7 +145,7 @@ internal fun BackupPanel(
                 },
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("開啟資料夾", fontWeight = FontWeight.Bold)
+                Text(I18n.t("backup.open_dir", lang), fontWeight = FontWeight.Bold)
             }
         }
 
@@ -166,12 +169,12 @@ internal fun BackupPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("自動備份排程與保留上限", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+        Text(I18n.t("backup.schedule_title", lang), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -192,11 +195,11 @@ internal fun BackupPanel(
                     text = lbl,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (selected) Color(0xFFFFFBF5) else Color(0xFF6B4226),
+                    color = if (selected) theme.onPrimary else theme.onCard,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                        .background(if (selected) theme.primary else theme.background)
+                        .border(1.dp, theme.borderColor, RoundedCornerShape(8.dp))
                         .clickable { onChangeBackupInterval(mins) }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 )
@@ -207,7 +210,7 @@ internal fun BackupPanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("最大備份保留數量 (1–1000，預設 48)：", fontSize = 12.sp, color = Color(0xFF5C4738))
+            Text("最大備份保留數量 (1–1000，預設 48)：", fontSize = 12.sp, color = theme.mutedOnCard)
             OutlinedTextField(
                 value = maxCountDraft,
                 onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) maxCountDraft = it },
@@ -235,13 +238,13 @@ internal fun BackupPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFFF9F4EE))
-                .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                .background(theme.card)
+                .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("尚無本機備份", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4A382B))
-            Text("按下「立即建立備份」即可儲存目前進度快照，隨時安全回溯。", fontSize = 12.sp, color = Color(0xFF7D6654))
+            Text("尚無本機備份", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+            Text("按下「立即建立備份」即可儲存目前進度快照，隨時安全回溯。", fontSize = 12.sp, color = theme.mutedOnCard)
         }
     } else {
         backups.forEach { entry ->
@@ -275,12 +278,14 @@ private fun BackupEntryCard(
     onRestore: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -290,19 +295,20 @@ private fun BackupEntryCard(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFFF6EFE6)),
+                .background(theme.background),
+            animate = false,
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = "${entry.petName} · Lv.${entry.level} · 滷汁 ${entry.broth}",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF2B2118),
+                color = theme.onCard,
             )
             Text(
                 text = "$formattedTime · ${entry.fileName}",
                 fontSize = 11.sp,
-                color = Color(0xFF7D6654),
+                color = theme.mutedOnCard,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

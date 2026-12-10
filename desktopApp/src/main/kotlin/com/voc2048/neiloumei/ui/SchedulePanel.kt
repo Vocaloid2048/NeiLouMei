@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.voc2048.neiloumei.core.expedition.ActivityRules
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.schedule.ScheduleActionKind
@@ -104,6 +105,8 @@ internal fun SchedulePanel(
     onReplaceAll: (List<ScheduleEntry>) -> Unit,
     onRemoveEntry: (String) -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     val density = LocalDensity.current
     val hourHeightPx = with(density) { HOUR_HEIGHT_DP.toPx() }
     val timetableScroll = rememberScrollState()
@@ -266,16 +269,16 @@ internal fun SchedulePanel(
                     .width(208.dp)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFFFFDF9))
-                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                    .background(theme.card)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("活動與出遊項目", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                Text(I18n.t("schedule.palette_title", lang), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                 Text(
                     text = "可從左側拖曳新增，或直接在右側時間表拖曳移動／拖入下方丟棄區刪除。",
                     fontSize = 11.sp,
-                    color = Color(0xFF7D6654),
+                    color = theme.mutedOnCard,
                 )
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Column(
@@ -377,8 +380,8 @@ internal fun SchedulePanel(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFFFFDF9))
-                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                    .background(theme.card)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -387,7 +390,7 @@ internal fun SchedulePanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("週課表時間表 (00:00 – 24:00)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                    Text(I18n.t("schedule.grid_title", lang), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(
                             onClick = {
@@ -441,15 +444,15 @@ internal fun SchedulePanel(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .weight(1f)
-                                .border(0.5.dp, Color(0xFFE6D9CA))
-                                .background(Color(0xFFF6EFE6))
+                                .border(0.5.dp, theme.borderColor)
+                                .background(theme.background)
                                 .padding(vertical = 4.dp),
                         ) {
-                            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                             Text(
                                 text = String.format("%.1fh · +%d", dayHours, dayBroth),
                                 fontSize = 10.sp,
-                                color = Color(0xFF9E531A),
+                                color = theme.primary,
                                 fontWeight = FontWeight.Medium,
                             )
                         }

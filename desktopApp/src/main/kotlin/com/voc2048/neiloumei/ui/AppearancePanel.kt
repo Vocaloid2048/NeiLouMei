@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
 import com.voc2048.neiloumei.core.expedition.ActivityType
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
@@ -64,6 +65,8 @@ internal fun AppearancePanel(
     onSelectContainer: (String) -> Unit,
     onEquipAccessory: (AccessorySlot, String?) -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     var activeTab by remember { mutableStateOf(AppearanceTab.CHARACTER) }
     var selectedSeries by remember { mutableStateOf(SkinSeries.ALL) }
     var previewActivityId by remember { mutableStateOf<String?>(null) }
@@ -88,13 +91,13 @@ internal fun AppearancePanel(
                     val selected = activeTab == tab
                     Text(
                         text = tab.title,
-                        color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
+                        color = if (selected) theme.onPrimary else theme.onCard,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) Color(0xFF9E531A) else Color(0xFFFFFDF9))
-                            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                            .background(if (selected) theme.primary else theme.card)
+                            .border(1.dp, theme.borderColor, RoundedCornerShape(8.dp))
                             .clickable { activeTab = tab }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
@@ -105,8 +108,8 @@ internal fun AppearancePanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFFFFDF9))
-                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                    .background(theme.card)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -122,13 +125,13 @@ internal fun AppearancePanel(
                                 val selected = selectedSeries == series
                                 Text(
                                     text = series.title,
-                                    color = if (selected) Color(0xFFFFFBF5) else Color(0xFF5C4738),
+                                    color = if (selected) theme.onPrimary else theme.onCard,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(6.dp))
+                                        .background(if (selected) theme.primary else theme.background)
+                                        .border(1.dp, theme.borderColor, RoundedCornerShape(6.dp))
                                         .clickable { selectedSeries = series }
                                         .padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
@@ -254,15 +257,15 @@ internal fun AppearancePanel(
             modifier = Modifier
                 .weight(0.42f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFFFFFDF9))
-                .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(12.dp))
+                .background(theme.card)
+                .border(1.dp, theme.borderColor, RoundedCornerShape(12.dp))
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "即時外觀預覽 · ${PetSkinRegistry.displayNameFor(state.characterId)}",
-                color = Color(0xFF2B2118),
+                text = "${I18n.t("appearance.preview_title", lang)} · ${PetSkinRegistry.displayNameFor(state.characterId)}",
+                color = theme.onCard,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -280,8 +283,8 @@ internal fun AppearancePanel(
                 modifier = Modifier
                     .size(220.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFF6EFE6))
-                    .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(16.dp)),
+                    .background(theme.background)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(16.dp)),
             ) {
                 PetLayersCanvas(
                     state = previewState,
@@ -290,8 +293,8 @@ internal fun AppearancePanel(
             }
 
             Text(
-                text = "預覽動畫",
-                color = Color(0xFF5C4738),
+                text = I18n.t("appearance.preview_anim", lang),
+                color = theme.mutedOnCard,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -315,14 +318,14 @@ internal fun AppearancePanel(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(7.dp))
-                                .background(if (active) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                                .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(7.dp))
+                                .background(if (active) theme.primary else theme.background)
+                                .border(1.dp, theme.borderColor, RoundedCornerShape(7.dp))
                                 .clickable { previewActivityId = id }
                                 .padding(vertical = 6.dp),
                         ) {
                             Text(
                                 text = label,
-                                color = if (active) Color(0xFFFFFBF5) else Color(0xFF4A382B),
+                                color = if (active) theme.onPrimary else theme.onCard,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -343,13 +346,19 @@ private fun VisualOptionCard(
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Color(0xFFF3E2CF) else if (enabled) Color(0xFFF9F4EE) else Color(0xFFF0ECE7))
-            .border(if (selected) 2.dp else 1.dp, if (selected) Color(0xFF9E531A) else Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+            .background(
+                if (selected) theme.secondary.copy(alpha = 0.35f)
+                else if (enabled) theme.background
+                else theme.background.copy(alpha = 0.5f),
+            )
+            .border(if (selected) 2.dp else 1.dp, if (selected) theme.primary else theme.borderColor, RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(8.dp),
     ) {
@@ -358,7 +367,7 @@ private fun VisualOptionCard(
             text = title,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (enabled) Color(0xFF2B2118) else Color(0xFF9E9287),
+            color = if (enabled) theme.onCard else theme.mutedOnCard,
         )
     }
 }

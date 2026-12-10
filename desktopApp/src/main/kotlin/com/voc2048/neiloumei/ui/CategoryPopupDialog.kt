@@ -131,6 +131,7 @@ internal fun CategoryPopupDialog(
         resizable = true,
         bringToFrontKey = initialCategory to selectedCategory,
         theme = theme,
+        langCode = langCode,
         windowState = windowState,
         headerControls = {
             ChromeControlButton("—") { windowState.isMinimized = true }

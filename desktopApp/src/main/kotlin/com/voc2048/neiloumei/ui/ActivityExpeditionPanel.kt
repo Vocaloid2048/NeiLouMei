@@ -35,6 +35,7 @@ import com.voc2048.neiloumei.core.expedition.ActivityRules
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.ModActivityDef
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
@@ -59,6 +60,8 @@ internal fun ActivityExpeditionPanel(
     onRecallExpedition: () -> Unit,
     onReviveWithBroth: () -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     if (state.isDead || state.chilledThrough) {
         val level = state.levelProgress.level
         val title = if (state.isDead) "心情歸零已倒下" else "涼透鎖定中"
@@ -154,8 +157,8 @@ internal fun ActivityExpeditionPanel(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (selected) Color(0xFF9E531A) else Color(0xFFFFFDF9))
-                    .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                    .background(if (selected) theme.primary else theme.card)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(8.dp))
                     .clickable { activeTab = tab }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             )
@@ -181,14 +184,14 @@ internal fun ActivityExpeditionPanel(
                 modifier = Modifier
                     .weight(0.36f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFFFFDF9))
-                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                    .background(theme.card)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "活動列表",
-                    color = Color(0xFF9E531A),
+                    text = I18n.t("activity.list_title", lang),
+                    color = theme.primary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -199,8 +202,8 @@ internal fun ActivityExpeditionPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(7.dp))
-                            .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(7.dp))
+                            .background(if (selected) theme.primary else theme.background)
+                            .border(1.dp, theme.borderColor, RoundedCornerShape(7.dp))
                             .clickable {
                                 selectedActivity = act
                                 selectedCustom = null
@@ -211,13 +214,13 @@ internal fun ActivityExpeditionPanel(
                     ) {
                         Text(
                             text = act.title,
-                            color = if (selected) Color(0xFFFFFBF5) else Color(0xFF2B2118),
+                            color = if (selected) theme.onPrimary else theme.onCard,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
                             text = "+${formatOneDecimal(act.brothPerMin)}/分",
-                            color = if (selected) Color(0xFFFCE8D2) else Color(0xFF6B5544),
+                            color = if (selected) theme.onPrimary.copy(alpha = 0.85f) else theme.mutedOnCard,
                             fontSize = 11.sp,
                         )
                     }
@@ -267,14 +270,14 @@ internal fun ActivityExpeditionPanel(
                 modifier = Modifier
                     .weight(0.64f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFFFFDF9))
-                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                    .background(theme.card)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     text = "$activeTitle · 詳細數值",
-                    color = Color(0xFF2B2118),
+                    color = theme.onCard,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -283,13 +286,13 @@ internal fun ActivityExpeditionPanel(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFF6EFE6))
+                        .background(theme.background)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    MetricItem("滷汁產出", "+${formatOneDecimal(brothRate)} / 分", Color(0xFF9E531A))
+                    MetricItem("滷汁產出", "+${formatOneDecimal(brothRate)} / 分", theme.primary)
                     MetricItem("熱度消耗", "-${formatOneDecimal(heatCost)} / 分", Color(0xFFD97925))
-                    MetricItem("心情影響", "不變", Color(0xFF5C4738))
+                    MetricItem("心情影響", "不變", theme.mutedOnCard)
                 }
 
                 Text(
@@ -400,15 +403,15 @@ internal fun ActivityExpeditionPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("選擇出遊地點（出遊期間阿茶會暫時離鍋）", color = Color(0xFF2B2118), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text("選擇出遊地點（出遊期間阿茶會暫時離鍋）", color = theme.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Text(
             text = "提醒：若透過「日程表」自動出遊時熱度或心情不足，將依「投餵」分頁開啟的自動購買設定先行補給後再出發。",
-            color = Color(0xFF9E531A),
+            color = theme.primary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
         )
@@ -423,8 +426,8 @@ internal fun ActivityExpeditionPanel(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                        .background(if (selected) theme.primary else theme.background)
+                        .border(1.dp, theme.borderColor, RoundedCornerShape(8.dp))
                         .clickable(enabled = unlocked) { selectedLoc = loc }
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),

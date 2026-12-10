@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.LoadedMod
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
@@ -56,20 +57,22 @@ internal fun ModManagerPanel(
     onRescanMods: () -> Unit,
 ) {
     val modsDir = DesktopModLoader.modsDirectory()
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
             .padding(14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("模組目錄（Mods）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-            Text(modsDir.absolutePath, fontSize = 11.sp, color = Color(0xFF6B5544))
+            Text(I18n.t("mods.dir_title", lang), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+            Text(modsDir.absolutePath, fontSize = 11.sp, color = theme.mutedOnCard)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
@@ -82,13 +85,13 @@ internal fun ModManagerPanel(
                 },
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("開啟資料夾", fontWeight = FontWeight.Bold)
+                Text(I18n.t("mods.open_dir", lang), fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onRescanMods,
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("重新掃描 Mod", fontWeight = FontWeight.Bold)
+                Text(I18n.t("mods.rescan", lang), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -100,13 +103,13 @@ internal fun ModManagerPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFFFFFDF9))
-                .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                .background(theme.card)
+                .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                 .padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ModIconView(mod = mod)
+            ModIconView(mod = mod, theme = theme)
 
             val isOfficial = m.isBuiltin || m.id == ModRegistry.SCHEDULE_MOD_ID
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -114,31 +117,31 @@ internal fun ModManagerPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(m.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                    Text(m.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                     Text(
                         text = when {
                             m.isBuiltin -> "官方核心 v${m.version}"
                             isOfficial -> "官方附加模組 v${m.version}"
                             else -> "第三方 v${m.version}"
                         },
-                        color = if (isOfficial) Color(0xFF9E531A) else Color(0xFF4D8FD6),
+                        color = if (isOfficial) theme.primary else Color(0xFF4D8FD6),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFFF6EFE6))
+                            .background(theme.background)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
                 if (m.description.isNotBlank()) {
-                    Text(m.description, fontSize = 12.sp, color = Color(0xFF5C4738))
+                    Text(m.description, fontSize = 12.sp, color = theme.mutedOnCard)
                 }
                 val metaText = if (isOfficial) {
                     "作者：${m.author} · 官方維護模組"
                 } else {
                     "作者：${m.author} · ID: ${m.id} · 道具 ${mod.itemCount} / 活動 ${mod.activityCount} / 皮膚 ${mod.skinCount}"
                 }
-                Text(metaText, fontSize = 11.sp, color = Color(0xFF7D6654))
+                Text(metaText, fontSize = 11.sp, color = theme.mutedOnCard)
 
                 val categories = mod.detectedCategories()
                 if (categories.isNotEmpty()) {
@@ -153,11 +156,11 @@ internal fun ModManagerPanel(
                                 text = tag,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF6B4226),
+                                color = theme.onCard,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(5.dp))
-                                    .background(Color(0xFFF3E6D8))
-                                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(5.dp))
+                                    .background(theme.background)
+                                    .border(1.dp, theme.borderColor, RoundedCornerShape(5.dp))
                                     .padding(horizontal = 8.dp, vertical = 3.dp),
                             )
                         }
@@ -177,8 +180,8 @@ internal fun ModManagerPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFF9F4EE))
-            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -186,23 +189,23 @@ internal fun ModManagerPanel(
             text = "第三方 Mod 標準規範（Core v${ModRegistry.CORE_VERSION}）",
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF4A382B),
+            color = theme.onCard,
         )
         Text(
             text = "於 Mods 資料夾下建立子資料夾並放入 `mod.json` 與 `icon.png`（建議 256×256），支援自訂 `items`（道具）、`activities`（活動）、`skins`（方團團皮膚）與 `features`（功能申報標籤）。詳細範例已自動產生於目錄內的 `MOD_SPEC.md`。",
             fontSize = 12.sp,
-            color = Color(0xFF6B5544),
+            color = theme.mutedOnCard,
         )
     }
 }
 
 @Composable
-private fun ModIconView(mod: LoadedMod) {
+private fun ModIconView(mod: LoadedMod, theme: AppThemePalette) {
     val modifier = Modifier
         .size(72.dp)
         .clip(RoundedCornerShape(14.dp))
-        .background(Color(0xFFF6EFE6))
-        .border(1.dp, Color(0xFFD9C3AA), RoundedCornerShape(14.dp))
+        .background(theme.background)
+        .border(1.dp, theme.borderColor, RoundedCornerShape(14.dp))
 
     if (mod.manifest.isBuiltin) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {

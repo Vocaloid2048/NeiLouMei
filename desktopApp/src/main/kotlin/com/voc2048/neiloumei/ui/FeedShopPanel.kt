@@ -52,6 +52,7 @@ import androidx.compose.ui.window.rememberDialogState
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.economy.ShopCategory
 import com.voc2048.neiloumei.core.economy.ShopItem
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 
@@ -83,6 +84,8 @@ internal fun FeedShopPanel(
     onBuyItem: (String, Int) -> Unit,
     onUseItem: (String, Int) -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     var selectedCategory by remember { mutableStateOf<ShopCategory?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var sortMode by remember { mutableStateOf(ShopSortMode.DEFAULT) }
@@ -93,8 +96,8 @@ internal fun FeedShopPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -103,21 +106,21 @@ internal fun FeedShopPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("自動加熱", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            Text(I18n.t("feed.auto_heat", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
             Switch(checked = state.autoHeatEnabled, onCheckedChange = onToggleAutoFeed)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("自動買必需品", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            Text(I18n.t("feed.auto_buy_need", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
             Switch(checked = state.autoBuyNecessitiesEnabled, onCheckedChange = onToggleAutoBuyNecessities)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("自動買禮物", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+            Text(I18n.t("feed.auto_buy_gift", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
             Switch(checked = state.autoBuyGiftEnabled, onCheckedChange = onToggleAutoBuyGift)
         }
     }
@@ -250,11 +253,13 @@ private fun ShopItemCard(
     onClickBuy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, if (starred) Color(0xFFD97925) else Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, if (starred) theme.primary else theme.borderColor, RoundedCornerShape(10.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -265,13 +270,13 @@ private fun ShopItemCard(
         ) {
             Text(
                 text = item.name,
-                color = Color(0xFF2B2118),
+                color = theme.onCard,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 text = if (starred) "★" else "☆",
-                color = if (starred) Color(0xFFD97925) else Color(0xFFA08D7B),
+                color = if (starred) theme.primary else theme.mutedOnCard,
                 fontSize = 16.sp,
                 modifier = Modifier.clickable(onClick = onToggleStar).padding(horizontal = 4.dp),
             )
@@ -290,14 +295,14 @@ private fun ShopItemCard(
                     BrothDropletIcon()
                     Text(
                         text = "${item.price}",
-                        color = Color(0xFF9E531A),
+                        color = theme.primary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Text(
                     text = "持有: $owned",
-                    color = Color(0xFF5C4738),
+                    color = theme.mutedOnCard,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 )
@@ -306,7 +311,7 @@ private fun ShopItemCard(
 
         Text(
             text = item.description,
-            color = Color(0xFF7A6B5D),
+            color = theme.mutedOnCard,
             fontSize = 12.sp,
             minLines = 2,
             maxLines = 2,
@@ -323,7 +328,7 @@ private fun ShopItemCard(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("使用", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(I18n.t("feed.use", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onClickBuy,
@@ -332,7 +337,7 @@ private fun ShopItemCard(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("購買", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(I18n.t("feed.buy", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -423,15 +428,17 @@ private fun FilterChipPill(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     Text(
         text = label,
-        color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
+        color = if (selected) theme.onPrimary else theme.onCard,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Color(0xFF9E531A) else Color(0xFFFFFDF9))
-            .border(1.dp, if (selected) Color(0xFF9E531A) else Color(0xFFD9C5B2), RoundedCornerShape(8.dp))
+            .background(if (selected) theme.primary else theme.card)
+            .border(1.dp, if (selected) theme.primary else theme.borderColor, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     )

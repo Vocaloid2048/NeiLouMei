@@ -37,6 +37,8 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.rememberWindowState
 import com.voc2048.neiloumei.tray.createPetWindowIcon
 
+internal val LocalAppLang = androidx.compose.runtime.compositionLocalOf { "zh_TW" }
+
 /**
  * 統一 32dp 圓角彈窗容器：所有桌面彈窗（功能選單、離線結算、禮物領取、改名等）共用同一套外框與主題色彩。
  * Unified 32dp rounded popup window container shared across all desktop popups.
@@ -50,6 +52,7 @@ internal fun TeaPopupWindow(
     alwaysOnTop: Boolean = false,
     bringToFrontKey: Any? = null,
     theme: AppThemePalette = AppThemeRegistry.presets.first(),
+    langCode: String = "zh_TW",
     windowState: WindowState = rememberWindowState(size = size, position = WindowPosition(Alignment.Center)),
     headerControls: (@Composable RowScope.() -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -74,7 +77,10 @@ internal fun TeaPopupWindow(
             }
         }
         val windowShape = RoundedCornerShape(32.dp)
-        CompositionLocalProvider(LocalAppTheme provides theme) {
+        CompositionLocalProvider(
+            LocalAppTheme provides theme,
+            LocalAppLang provides langCode,
+        ) {
             MaterialTheme(colorScheme = theme.toColorScheme()) {
                 Surface(
                     shape = windowShape,
