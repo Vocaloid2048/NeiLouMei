@@ -1007,6 +1007,38 @@ class PetStateMachine(
         return state
     }
 
+    fun setOwnerProfile(name: String, birthday: String): PetState {
+        val cleanName = name.trim().ifEmpty { state.ownerName }
+        state = state.copy(ownerName = cleanName, ownerBirthday = birthday.trim())
+        return state
+    }
+
+    fun setVolumes(master: Float, pet: Float, ui: Float): PetState {
+        state = state.copy(
+            masterVolume = master.coerceIn(0f, 1f),
+            petSoundVolume = pet.coerceIn(0f, 1f),
+            uiSoundVolume = ui.coerceIn(0f, 1f),
+        )
+        return state
+    }
+
+    fun setTheme(
+        themeId: String,
+        customPrimaryHex: Long = state.customThemePrimaryHex,
+        customSecondaryHex: Long = state.customThemeSecondaryHex,
+        customBackgroundHex: Long = state.customThemeBackgroundHex,
+        customCardHex: Long = state.customThemeCardHex,
+    ): PetState {
+        state = state.copy(
+            themeId = themeId,
+            customThemePrimaryHex = customPrimaryHex,
+            customThemeSecondaryHex = customSecondaryHex,
+            customThemeBackgroundHex = customBackgroundHex,
+            customThemeCardHex = customCardHex,
+        )
+        return state
+    }
+
     private fun ensureScheduleRequirements(requiredMinTemp: Double) {
         if (state.temperature < requiredMinTemp && (state.autoHeatEnabled || state.autoBuyNecessitiesEnabled)) {
             var guard = 0

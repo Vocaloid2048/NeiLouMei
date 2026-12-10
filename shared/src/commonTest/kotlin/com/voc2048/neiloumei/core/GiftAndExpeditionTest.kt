@@ -442,5 +442,15 @@ class GiftAndExpeditionTest {
         assertTrue(PetSkinRegistry.optionsBySeries(SkinSeries.SILVER_CITY, emptySet()).isNotEmpty())
         assertTrue(PetSkinRegistry.optionsBySeries(SkinSeries.ENDFIELD, emptySet()).isNotEmpty())
         assertEquals(OfflineActivityResumeMode.ASK, idleMachine.state.offlineActivityResumeMode)
+
+        idleMachine.setOwnerProfile("夜芷冰", "05-25")
+        idleMachine.setVolumes(0.8f, 0.6f, 0.5f)
+        idleMachine.setTheme("crimson_sunset", customPrimaryHex = 0xFFE35252L)
+        assertEquals("夜芷冰", idleMachine.state.ownerName)
+        assertEquals("05-25", idleMachine.state.ownerBirthday)
+        assertEquals(0.8f, idleMachine.state.masterVolume)
+        assertEquals(0.6f, idleMachine.state.petSoundVolume)
+        assertEquals(0.5f, idleMachine.state.uiSoundVolume)
+        assertEquals("crimson_sunset", idleMachine.state.themeId)
     }
 }

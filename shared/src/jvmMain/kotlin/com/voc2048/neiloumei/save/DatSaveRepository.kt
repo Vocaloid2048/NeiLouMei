@@ -77,6 +77,16 @@ class DatSaveRepository(
                 languageCode = props.getProperty("languageCode") ?: "",
                 totalUptimeSeconds = (props.getProperty("totalUptimeSeconds")?.toLongOrNull() ?: 0L).coerceAtLeast(0L),
                 offlineActivityResumeMode = props.getProperty("offlineActivityResumeMode") ?: "ASK",
+                ownerName = props.getProperty("ownerName") ?: "主人",
+                ownerBirthday = props.getProperty("ownerBirthday") ?: "",
+                masterVolume = (props.getProperty("masterVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
+                petSoundVolume = (props.getProperty("petSoundVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
+                uiSoundVolume = (props.getProperty("uiSoundVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
+                themeId = props.getProperty("themeId") ?: "tea_light",
+                customThemePrimaryHex = props.getProperty("customThemePrimaryHex")?.toLongOrNull() ?: 0xFF9E531AL,
+                customThemeSecondaryHex = props.getProperty("customThemeSecondaryHex")?.toLongOrNull() ?: 0xFFD4BEA7L,
+                customThemeBackgroundHex = props.getProperty("customThemeBackgroundHex")?.toLongOrNull() ?: 0xFFF6EFE6L,
+                customThemeCardHex = props.getProperty("customThemeCardHex")?.toLongOrNull() ?: 0xFFFFFDF9L,
                 scheduleEncoded = props.getProperty("scheduleEncoded") ?: "",
                 disabledModsEncoded = props.getProperty("disabledModsEncoded") ?: "",
                 inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
@@ -138,6 +148,16 @@ class DatSaveRepository(
             setProperty("languageCode", snapshot.languageCode)
             setProperty("totalUptimeSeconds", snapshot.totalUptimeSeconds.coerceAtLeast(0L).toString())
             setProperty("offlineActivityResumeMode", snapshot.offlineActivityResumeMode)
+            setProperty("ownerName", snapshot.ownerName)
+            setProperty("ownerBirthday", snapshot.ownerBirthday)
+            setProperty("masterVolume", snapshot.masterVolume.coerceIn(0f, 1f).toString())
+            setProperty("petSoundVolume", snapshot.petSoundVolume.coerceIn(0f, 1f).toString())
+            setProperty("uiSoundVolume", snapshot.uiSoundVolume.coerceIn(0f, 1f).toString())
+            setProperty("themeId", snapshot.themeId)
+            setProperty("customThemePrimaryHex", snapshot.customThemePrimaryHex.toString())
+            setProperty("customThemeSecondaryHex", snapshot.customThemeSecondaryHex.toString())
+            setProperty("customThemeBackgroundHex", snapshot.customThemeBackgroundHex.toString())
+            setProperty("customThemeCardHex", snapshot.customThemeCardHex.toString())
             setProperty("scheduleEncoded", snapshot.scheduleEncoded)
             setProperty("disabledModsEncoded", snapshot.disabledModsEncoded)
             setProperty("inventoryEncoded", snapshot.inventoryEncoded)
