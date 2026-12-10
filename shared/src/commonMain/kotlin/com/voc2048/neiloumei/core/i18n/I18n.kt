@@ -7,8 +7,8 @@ data class AppLanguageDef(
 )
 
 /**
- * 多語言與模組翻譯註冊表：內建四種語言以編譯期常數儲存，同時支援第三方 Mod 擴充新語言與鍵值。
- * Built-in compiled i18n registry (zh_TW, zh_HK, zh_CN, en) with mod-extensible languages and keys.
+ * 多語言與模組翻譯註冊表：內建四種語言由獨立 JSON 資源檔 (`i18n/<lang>.json`) 打包載入，方便 Crowdin 翻譯；同時支援第三方 Mod 擴充新語言與鍵值。
+ * Crowdin-friendly bundled JSON i18n loader with mod-extensible languages and translation keys.
  */
 object I18n {
     val builtinLanguages = listOf(
@@ -18,6 +18,7 @@ object I18n {
         AppLanguageDef("en", "English", true),
     )
 
+    private val cachedBuiltinTables = mutableMapOf<String, Map<String, String>>()
     private val modLanguages = linkedMapOf<String, AppLanguageDef>()
     private val modTranslations = linkedMapOf<String, MutableMap<String, String>>()
 
@@ -67,171 +68,51 @@ object I18n {
 
     fun t(key: String, langCode: String): String {
         modTranslations[langCode]?.get(key)?.let { return it }
-        builtinTables[langCode]?.get(key)?.let { return it }
+        loadBuiltinTable(langCode)[key]?.let { return it }
         modTranslations["zh_TW"]?.get(key)?.let { return it }
-        return zhTw[key] ?: key
+        return loadBuiltinTable("zh_TW")[key] ?: key
     }
 
-    private val zhTw = mapOf(
-        "menu.feed" to "投餵",
-        "menu.activity" to "活動",
-        "menu.schedule" to "日程",
-        "menu.appearance" to "外觀",
-        "menu.mods" to "模組",
-        "menu.backup" to "備份",
-        "menu.settings" to "設定",
-        "menu.title" to "功能選單",
-        "settings.search_hint" to "搜尋設定項目（例如：幀率、縮放、置頂、備份、語言、關於...）",
-        "settings.cat.all" to "全部",
-        "settings.cat.window" to "視窗",
-        "settings.cat.performance" to "效能",
-        "settings.cat.backup_lang" to "語言",
-        "settings.cat.schedule_social" to "互動",
-        "settings.cat.system" to "系統",
-        "settings.cat.about" to "關於",
-        "settings.sub.window_behavior" to "視窗",
-        "settings.sub.pet_scale" to "尺寸",
-        "settings.sub.performance" to "效能",
-        "settings.sub.audio" to "音效",
-        "settings.sub.backup" to "備份",
-        "settings.sub.language" to "語言",
-        "settings.sub.schedule_social" to "互動",
-        "settings.sub.pet_profile" to "系統",
-        "settings.sub.about" to "關於",
-        "settings.language.title" to "顯示語言",
-        "settings.language.auto" to "跟隨系統",
-        "settings.hover_fade.title" to "滑鼠懸浮透明漸變時間",
-        "about.version" to "版本號（組建號）",
-        "about.author_repo" to "作者與 GitHub Repo",
-        "about.device" to "設備相關資訊",
-        "about.uptime" to "執行總時數",
-        "about.memory" to "當前記憶體用量",
-        "about.disclaimer" to "免責聲明",
-        "about.libraries" to "使用之開源函式庫",
-        "about.libraries.btn" to "查看函式庫列表",
-    )
+    private fun loadBuiltinTable(code: String): Map<String, String> {
+        cachedBuiltinTables[code]?.let { return it }
+        val json = loadBundledI18nJson(code)
+        val parsed = if (json != null) parseFlatJson(json) else emptyMap()
+        cachedBuiltinTables[code] = parsed
+        return parsed
+    }
 
-    private val zhHk = mapOf(
-        "menu.feed" to "餵食",
-        "menu.activity" to "活動",
-        "menu.schedule" to "日程",
-        "menu.appearance" to "外觀",
-        "menu.mods" to "模組",
-        "menu.backup" to "備份",
-        "menu.settings" to "設定",
-        "menu.title" to "功能選單",
-        "settings.search_hint" to "搜尋設定項目（例如：幀率、縮放、置頂、備份、語言、關於...）",
-        "settings.cat.all" to "全部",
-        "settings.cat.window" to "視窗",
-        "settings.cat.performance" to "效能",
-        "settings.cat.backup_lang" to "語言",
-        "settings.cat.schedule_social" to "互動",
-        "settings.cat.system" to "系統",
-        "settings.cat.about" to "關於",
-        "settings.sub.window_behavior" to "視窗",
-        "settings.sub.pet_scale" to "大細",
-        "settings.sub.performance" to "效能",
-        "settings.sub.audio" to "音效",
-        "settings.sub.backup" to "備份",
-        "settings.sub.language" to "語言",
-        "settings.sub.schedule_social" to "互動",
-        "settings.sub.pet_profile" to "系統",
-        "settings.sub.about" to "關於",
-        "settings.language.title" to "顯示語言",
-        "settings.language.auto" to "跟隨系統",
-        "settings.hover_fade.title" to "滑鼠移入透明漸變時間",
-        "about.version" to "版本號（組建號）",
-        "about.author_repo" to "作者同 GitHub Repo",
-        "about.device" to "裝置相關資訊",
-        "about.uptime" to "累計運行時間",
-        "about.memory" to "目前記憶體用量",
-        "about.disclaimer" to "免責聲明",
-        "about.libraries" to "用到嘅開源函式庫",
-        "about.libraries.btn" to "睇函式庫列表",
-    )
+    internal fun parseFlatJson(raw: String): Map<String, String> {
+        val result = linkedMapOf<String, String>()
+        val pairRegex = Regex(""""((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+        pairRegex.findAll(raw).forEach { m ->
+            val k = unescapeJson(m.groupValues[1])
+            val v = unescapeJson(m.groupValues[2])
+            if (k.isNotEmpty()) result[k] = v
+        }
+        return result
+    }
 
-    private val zhCn = mapOf(
-        "menu.feed" to "投喂",
-        "menu.activity" to "活动",
-        "menu.schedule" to "日程",
-        "menu.appearance" to "外观",
-        "menu.mods" to "模组",
-        "menu.backup" to "备份",
-        "menu.settings" to "设置",
-        "menu.title" to "功能菜单",
-        "settings.search_hint" to "搜索设置项目（例如：帧率、缩放、置顶、备份、语言、关于...）",
-        "settings.cat.all" to "全部",
-        "settings.cat.window" to "窗口",
-        "settings.cat.performance" to "性能",
-        "settings.cat.backup_lang" to "语言",
-        "settings.cat.schedule_social" to "互动",
-        "settings.cat.system" to "系统",
-        "settings.cat.about" to "关于",
-        "settings.sub.window_behavior" to "窗口",
-        "settings.sub.pet_scale" to "尺寸",
-        "settings.sub.performance" to "性能",
-        "settings.sub.audio" to "音效",
-        "settings.sub.backup" to "备份",
-        "settings.sub.language" to "语言",
-        "settings.sub.schedule_social" to "互动",
-        "settings.sub.pet_profile" to "系统",
-        "settings.sub.about" to "关于",
-        "settings.language.title" to "显示语言",
-        "settings.language.auto" to "跟随系统",
-        "settings.hover_fade.title" to "鼠标悬停透明渐变时间",
-        "about.version" to "版本号（构建号）",
-        "about.author_repo" to "作者与 GitHub 仓库",
-        "about.device" to "设备相关信息",
-        "about.uptime" to "累计运行时长",
-        "about.memory" to "当前内存占用",
-        "about.disclaimer" to "免责声明",
-        "about.libraries" to "使用的开源库",
-        "about.libraries.btn" to "查看开源库列表",
-    )
-
-    private val en = mapOf(
-        "menu.feed" to "Feed",
-        "menu.activity" to "Activity",
-        "menu.schedule" to "Schedule",
-        "menu.appearance" to "Style",
-        "menu.mods" to "Mods",
-        "menu.backup" to "Backup",
-        "menu.settings" to "Settings",
-        "menu.title" to "Menu",
-        "settings.search_hint" to "Search settings (e.g. FPS, scale, top, backup, language, about...)",
-        "settings.cat.all" to "All",
-        "settings.cat.window" to "Window",
-        "settings.cat.performance" to "Performance",
-        "settings.cat.backup_lang" to "Language",
-        "settings.cat.schedule_social" to "Social",
-        "settings.cat.system" to "System",
-        "settings.cat.about" to "About",
-        "settings.sub.window_behavior" to "Window",
-        "settings.sub.pet_scale" to "Scale",
-        "settings.sub.performance" to "Performance",
-        "settings.sub.audio" to "Audio",
-        "settings.sub.backup" to "Backup",
-        "settings.sub.language" to "Language",
-        "settings.sub.schedule_social" to "Social",
-        "settings.sub.pet_profile" to "System",
-        "settings.sub.about" to "About",
-        "settings.language.title" to "Language",
-        "settings.language.auto" to "Follow System",
-        "settings.hover_fade.title" to "Hover Opacity Fade Duration",
-        "about.version" to "Version (Build)",
-        "about.author_repo" to "Author & GitHub Repo",
-        "about.device" to "Device Info",
-        "about.uptime" to "Total Runtime",
-        "about.memory" to "Current Memory Usage",
-        "about.disclaimer" to "Disclaimer",
-        "about.libraries" to "Open Source Libraries",
-        "about.libraries.btn" to "View Libraries",
-    )
-
-    private val builtinTables = mapOf(
-        "zh_TW" to zhTw,
-        "zh_HK" to zhHk,
-        "zh_CN" to zhCn,
-        "en" to en,
-    )
+    private fun unescapeJson(s: String): String {
+        if (!s.contains('\\')) return s
+        val sb = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val ch = s[i]
+            if (ch == '\\' && i + 1 < s.length) {
+                when (val next = s[i + 1]) {
+                    '"' -> sb.append('"')
+                    '\\' -> sb.append('\\')
+                    'n' -> sb.append('\n')
+                    'r' -> sb.append('\r')
+                    't' -> sb.append('\t')
+                    else -> sb.append(next)
+                }
+                i += 2
+            } else {
+                sb.append(ch)
+                i++
+            }
+        }
+        return sb.toString()
+    }
 }
