@@ -303,6 +303,7 @@ fun main() {
         )
         val hasFourthBar = (petState.activeExpedition?.let { !it.isEndless } == true) || petState.chilledThrough
         PetWindowHost(
+            langCode = effectiveLang,
             visible = userVisible && !gameModeActive,
             petScale = petState.petScale,
             alwaysOnTop = petState.alwaysOnTop,

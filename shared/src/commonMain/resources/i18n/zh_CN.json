@@ -1,4 +1,6 @@
 {
+  "app.name": "你卤味",
+  "app.window_title": "你卤味 - 阿茶",
   "menu.feed": "投喂",
   "menu.activity": "活动",
   "menu.schedule": "日程",

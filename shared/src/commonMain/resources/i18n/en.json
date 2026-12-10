@@ -1,4 +1,6 @@
 {
+  "app.name": "NeiLouMei",
+  "app.window_title": "NeiLouMei - Ahcha",
   "menu.feed": "Feed",
   "menu.activity": "Activity",
   "menu.schedule": "Schedule",

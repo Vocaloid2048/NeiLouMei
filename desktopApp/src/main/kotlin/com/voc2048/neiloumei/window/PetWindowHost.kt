@@ -38,6 +38,7 @@ import androidx.compose.ui.window.WindowDecoration
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.tray.createPetWindowIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -50,7 +51,6 @@ import java.awt.event.ComponentEvent
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-internal const val PET_WINDOW_TITLE = "你滷味 - 阿茶"
 private const val MENU_HIDE_GRACE_MS = 450L
 
 /**
@@ -62,6 +62,7 @@ private const val MENU_HIDE_GRACE_MS = 450L
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun PetWindowHost(
+    langCode: String = "zh_TW",
     visible: Boolean,
     petScale: Float,
     alwaysOnTop: Boolean = true,
@@ -79,6 +80,7 @@ internal fun PetWindowHost(
     hoverMenuContent: @Composable (visible: Boolean) -> Unit,
     petContent: @Composable () -> Unit,
 ) {
+    val windowTitle = I18n.t("app.window_title", langCode).let { if (it == "app.window_title") "你滷味 - 阿茶" else it }
     var isDragging by remember { mutableStateOf(false) }
     var isPetHovered by remember { mutableStateOf(false) }
     var showHoverMenu by remember { mutableStateOf(false) }
@@ -155,7 +157,7 @@ internal fun PetWindowHost(
         onCloseRequest = onCloseRequest,
         visible = visible,
         state = windowState,
-        title = PET_WINDOW_TITLE,
+        title = windowTitle,
         icon = petIcon,
         decoration = WindowDecoration.Undecorated(),
         transparent = true,
@@ -183,7 +185,7 @@ internal fun PetWindowHost(
                 }
                 var attempts = 0
                 while (nsWindow == null && attempts < 20 && isActive) {
-                    nsWindow = MacOsWindowBridge.findNsWindowByTitle(PET_WINDOW_TITLE)
+                    nsWindow = MacOsWindowBridge.findNsWindowByTitle(windowTitle)
                     if (nsWindow == null) delay(50)
                     attempts++
                 }

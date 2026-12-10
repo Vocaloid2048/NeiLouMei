@@ -1,4 +1,6 @@
 {
+  "app.name": "你滷味",
+  "app.window_title": "你滷味 - 阿茶",
   "menu.feed": "餵食",
   "menu.activity": "活動",
   "menu.schedule": "日程",
