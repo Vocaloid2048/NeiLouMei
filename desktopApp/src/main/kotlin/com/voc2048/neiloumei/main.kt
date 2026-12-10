@@ -28,6 +28,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.core.economy.GiftReward
 import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.ModRegistry
@@ -48,6 +49,7 @@ import com.voc2048.neiloumei.platform.SystemClock
 import com.voc2048.neiloumei.tray.PetTray
 import com.voc2048.neiloumei.tray.createPetBufferedImage
 import com.voc2048.neiloumei.ui.CategoryPopupDialog
+import com.voc2048.neiloumei.ui.GiftRewardDialog
 import com.voc2048.neiloumei.ui.MenuCategory
 import com.voc2048.neiloumei.ui.OfflineSummaryDialog
 import com.voc2048.neiloumei.ui.PetHoverMenu
@@ -105,6 +107,7 @@ fun main() {
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
         var giftToastText by remember { mutableStateOf<String?>(null) }
+        var pendingGiftReward by remember { mutableStateOf<GiftReward?>(null) }
 
         LaunchedEffect(giftToastText) {
             if (giftToastText != null) {
@@ -305,7 +308,7 @@ fun main() {
                         val reward = stateMachine.openGift(seed = (nowMs % 1000).toInt())
                         if (reward != null) {
                             petState = stateMachine.state
-                            giftToastText = "獲得禮物：${reward.label}"
+                            pendingGiftReward = reward
                             soundEngine.playGift()
                             persistNow()
                         }
@@ -464,6 +467,10 @@ fun main() {
                     petState = stateMachine.setWeekStartsOnSunday(startsOnSunday)
                     persistNow()
                 },
+                onChangeOfflineResumeMode = { mode ->
+                    petState = stateMachine.setOfflineActivityResumeMode(mode)
+                    persistNow()
+                },
                 onUpsertSchedule = { entry ->
                     stateMachine.upsertScheduleEntry(entry)
                     val localNow = java.time.ZonedDateTime.now()
@@ -516,7 +523,23 @@ fun main() {
             OfflineSummaryDialog(
                 petName = petState.petName,
                 summary = summary,
+                onResumeInterrupted = {
+                    petState = stateMachine.resumeInterruptedActivity()
+                    persistNow()
+                },
+                onSettleInterrupted = {
+                    petState = stateMachine.settleInterruptedActivity()
+                    persistNow()
+                },
                 onDismiss = { offlineSummary = null },
+            )
+        }
+
+        pendingGiftReward?.let { reward ->
+            GiftRewardDialog(
+                petName = petState.petName,
+                reward = reward,
+                onDismiss = { pendingGiftReward = null },
             )
         }
 

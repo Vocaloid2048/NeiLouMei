@@ -406,6 +406,12 @@ internal fun ActivityExpeditionPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("選擇出遊地點（出遊期間阿茶會暫時離鍋）", color = Color(0xFF2B2118), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = "提醒：若透過「日程表」自動出遊時熱度或心情不足，將依「投餵」分頁開啟的自動購買設定先行補給後再出發。",
+            color = Color(0xFF9E531A),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -38,6 +38,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,7 @@ import com.voc2048.neiloumei.core.mod.LoadedMod
 import com.voc2048.neiloumei.core.mod.ModActivityDef
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.AccessorySlot
+import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.schedule.ScheduleEntry
 import com.voc2048.neiloumei.core.state.TemperatureRules
@@ -127,6 +129,7 @@ internal fun CategoryPopupDialog(
     onToggleGameMode: (Boolean) -> Unit,
     onToggleAutoGameModeFullscreen: (Boolean) -> Unit,
     onToggleWeekStartsOnSunday: (Boolean) -> Unit,
+    onChangeOfflineResumeMode: (OfflineActivityResumeMode) -> Unit,
     onUpsertSchedule: (ScheduleEntry) -> Unit,
     onReplaceSchedule: (List<ScheduleEntry>) -> Unit,
     onRemoveSchedule: (String) -> Unit,
@@ -166,6 +169,10 @@ internal fun CategoryPopupDialog(
         undecorated = true,
         resizable = true,
     ) {
+        LaunchedEffect(initialCategory, selectedCategory) {
+            window.toFront()
+            window.requestFocus()
+        }
         val windowShape = RoundedCornerShape(32.dp)
         MaterialTheme(colorScheme = TeaLightColors) {
             Surface(
@@ -363,6 +370,7 @@ internal fun CategoryPopupDialog(
                                             onToggleGameMode = onToggleGameMode,
                                             onToggleAutoGameModeFullscreen = onToggleAutoGameModeFullscreen,
                                             onToggleWeekStartsOnSunday = onToggleWeekStartsOnSunday,
+                                            onChangeOfflineResumeMode = onChangeOfflineResumeMode,
                                             onToggleAutoStart = onToggleAutoStart,
                                             onHide = {
                                                 onHide()
@@ -425,10 +433,10 @@ private enum class SettingsTab(val titleKey: String) {
 private fun SubCategoryHeader(title: String) {
     Text(
         text = title,
-        fontSize = 13.sp,
+        fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
         color = Color(0xFF9E531A),
-        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp, start = 2.dp),
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp, start = 2.dp),
     )
 }
 
@@ -457,6 +465,7 @@ private fun ColumnScope.SettingsPanel(
     onToggleGameMode: (Boolean) -> Unit,
     onToggleAutoGameModeFullscreen: (Boolean) -> Unit,
     onToggleWeekStartsOnSunday: (Boolean) -> Unit,
+    onChangeOfflineResumeMode: (OfflineActivityResumeMode) -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
@@ -876,6 +885,41 @@ private fun ColumnScope.SettingsPanel(
                             .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
                             .clickable { onToggleWeekStartsOnSunday(sunFirst) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (matches(SettingsTab.SCHEDULE_AND_SOCIAL, "離線", "繼續", "活動", "重開", "詢問")) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFFFFFDF9))
+                .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("離線前活動續接方式", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
+                Text("重開程式時若上次尚有進行中活動／出遊的處理方式", fontSize = 11.sp, color = Color(0xFF7D6654))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OfflineActivityResumeMode.entries.forEach { mode ->
+                    val selected = state.offlineActivityResumeMode == mode
+                    Text(
+                        text = mode.title,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selected) Color(0xFFFFFBF5) else Color(0xFF6B4226),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
+                            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                            .clickable { onChangeOfflineResumeMode(mode) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
             }
