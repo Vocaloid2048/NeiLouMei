@@ -48,6 +48,7 @@ import com.voc2048.neiloumei.platform.DiscordIpcClient
 import com.voc2048.neiloumei.platform.SystemClock
 import com.voc2048.neiloumei.tray.PetTray
 import com.voc2048.neiloumei.tray.createPetBufferedImage
+import com.voc2048.neiloumei.ui.AppThemeRegistry
 import com.voc2048.neiloumei.ui.CategoryPopupDialog
 import com.voc2048.neiloumei.ui.GiftRewardDialog
 import com.voc2048.neiloumei.ui.MenuCategory
@@ -126,8 +127,11 @@ fun main() {
             exitApplication()
         }
 
-        LaunchedEffect(petState.soundMuted) {
+        LaunchedEffect(petState.soundMuted, petState.masterVolume, petState.petSoundVolume, petState.uiSoundVolume) {
             soundEngine.muted = petState.soundMuted
+            soundEngine.masterVolume = petState.masterVolume
+            soundEngine.petVolume = petState.petSoundVolume
+            soundEngine.uiVolume = petState.uiSoundVolume
         }
 
         DisposableEffect(Unit) {
@@ -277,6 +281,16 @@ fun main() {
         )
 
         val gameModeActive = petState.gameModeEnabled || (petState.autoGameModeOnFullscreen && hiddenByFullscreen)
+        LaunchedEffect(gameModeActive) {
+            soundEngine.gameModePaused = gameModeActive
+        }
+        val activeTheme = AppThemeRegistry.resolve(
+            themeId = petState.themeId,
+            customPrimaryHex = petState.customThemePrimaryHex,
+            customSecondaryHex = petState.customThemeSecondaryHex,
+            customBackgroundHex = petState.customThemeBackgroundHex,
+            customCardHex = petState.customThemeCardHex,
+        )
         val hasFourthBar = (petState.activeExpedition?.let { !it.isEndless } == true) || petState.chilledThrough
         PetWindowHost(
             visible = userVisible && !gameModeActive,
@@ -333,6 +347,7 @@ fun main() {
                 state = petState,
                 nowMs = nowMs,
                 petScale = petState.petScale,
+                theme = activeTheme,
                 discordEnabled = discordEnabled,
                 discordStatus = discordStatus,
                 autoStartEnabled = autoStartEnabled,
@@ -422,9 +437,12 @@ fun main() {
                     petState = stateMachine.restoreState(restored)
                     persistNow()
                 },
-                onToggleSoundMuted = { muted ->
-                    petState = stateMachine.setSoundMuted(muted)
-                    soundEngine.muted = muted
+                onSaveOwnerProfile = { name, birthday ->
+                    petState = stateMachine.setOwnerProfile(name, birthday)
+                    persistNow()
+                },
+                onChangeVolumes = { master, pet, ui ->
+                    petState = stateMachine.setVolumes(master, pet, ui)
                     persistNow()
                 },
                 onChangeFpsCap = { fps ->
@@ -453,6 +471,10 @@ fun main() {
                 },
                 onChangeLanguageCode = { code ->
                     petState = stateMachine.setLanguageCode(code)
+                    persistNow()
+                },
+                onSelectTheme = { themeId, pHex, sHex, bHex, cHex ->
+                    petState = stateMachine.setTheme(themeId, pHex, sHex, bHex, cHex)
                     persistNow()
                 },
                 onToggleGameMode = { enabled ->
@@ -523,6 +545,7 @@ fun main() {
             OfflineSummaryDialog(
                 petName = petState.petName,
                 summary = summary,
+                theme = activeTheme,
                 onResumeInterrupted = {
                     petState = stateMachine.resumeInterruptedActivity()
                     persistNow()
@@ -539,6 +562,7 @@ fun main() {
             GiftRewardDialog(
                 petName = petState.petName,
                 reward = reward,
+                theme = activeTheme,
                 onDismiss = { pendingGiftReward = null },
             )
         }
@@ -546,6 +570,7 @@ fun main() {
         if (showRenameDialog) {
             RenameDialog(
                 currentName = petState.petName,
+                theme = activeTheme,
                 onConfirm = { newName ->
                     doRename(newName)
                     showRenameDialog = false
