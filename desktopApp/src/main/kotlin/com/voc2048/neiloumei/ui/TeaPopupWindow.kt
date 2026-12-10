@@ -70,6 +70,11 @@ internal fun TeaPopupWindow(
         resizable = resizable,
         alwaysOnTop = alwaysOnTop,
     ) {
+        LaunchedEffect(window) {
+            if (resizable) {
+                window.minimumSize = java.awt.Dimension(800, 640)
+            }
+        }
         if (bringToFrontKey != null) {
             LaunchedEffect(bringToFrontKey) {
                 window.toFront()
