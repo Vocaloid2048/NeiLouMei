@@ -291,6 +291,16 @@ fun main() {
             customBackgroundHex = petState.customThemeBackgroundHex,
             customCardHex = petState.customThemeCardHex,
         )
+        val petCardTheme = com.voc2048.neiloumei.ui.PetCardTheme(
+            card = activeTheme.card,
+            onCard = activeTheme.onCard,
+            mutedOnCard = activeTheme.mutedOnCard,
+            primary = activeTheme.primary,
+            onPrimary = activeTheme.onPrimary,
+            secondary = activeTheme.secondary,
+            borderColor = activeTheme.borderColor,
+            background = activeTheme.background,
+        )
         val hasFourthBar = (petState.activeExpedition?.let { !it.isEndless } == true) || petState.chilledThrough
         PetWindowHost(
             visible = userVisible && !gameModeActive,
@@ -317,6 +327,7 @@ fun main() {
                     state = petState,
                     nowMs = nowMs,
                     langCode = effectiveLang,
+                    cardTheme = petCardTheme,
                     onOpenCategory = { category -> activePopupCategory = category },
                     onOpenGift = {
                         val reward = stateMachine.openGift(seed = (nowMs % 1000).toInt())
@@ -333,6 +344,8 @@ fun main() {
             App(
                 state = petState,
                 nowMs = nowMs,
+                langCode = effectiveLang,
+                cardTheme = petCardTheme,
                 onStopActivity = {
                     stateMachine.recallExpeditionEarly()
                     petState = stateMachine.state

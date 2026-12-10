@@ -41,9 +41,20 @@ import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.state.TemperatureRules
 import kotlin.math.roundToInt
 
+data class PetCardTheme(
+    val card: Color = Color(0xFFFFFDF9),
+    val onCard: Color = Color(0xFF2B2118),
+    val mutedOnCard: Color = Color(0xFF7D6654),
+    val primary: Color = Color(0xFF9E531A),
+    val onPrimary: Color = Color(0xFFFFFBF5),
+    val secondary: Color = Color(0xFFF3E4D2),
+    val borderColor: Color = Color(0xFFD4BEA7),
+    val background: Color = Color(0xFFEDE4D8),
+)
+
 /**
- * 懸浮狀態面板：暖茶色調、高對比斜紋進度條、獎勵水平禮物列與「投餵／活動／設定」分組按鈕。
- * Floating status panel with warm tea palette, striped bars, horizontal gift scrolllist, and category buttons.
+ * 懸浮狀態面板：支援動態佈景主題、高對比斜紋進度條、獎勵水平禮物列與功能分組按鈕。
+ * Floating status panel with dynamic theme, striped bars, horizontal gift scrolllist, and category buttons.
  */
 @Composable
 fun PetHoverMenu(
@@ -51,6 +62,7 @@ fun PetHoverMenu(
     state: PetState,
     nowMs: Long = 0L,
     langCode: String = state.languageCode.ifBlank { "zh_TW" },
+    cardTheme: PetCardTheme = PetCardTheme(),
     onOpenCategory: (MenuCategory) -> Unit,
     onOpenGift: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -75,8 +87,8 @@ fun PetHoverMenu(
                 .fillMaxWidth()
                 .wrapContentHeight()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFAFFFDF9))
-                .border(1.5.dp, Color(0xFFD4BEA7), RoundedCornerShape(12.dp))
+                .background(cardTheme.card.copy(alpha = 0.98f))
+                .border(1.5.dp, cardTheme.borderColor, RoundedCornerShape(12.dp))
                 .padding(horizontal = 11.dp, vertical = 9.dp),
         ) {
             Row(
@@ -90,45 +102,47 @@ fun PetHoverMenu(
                 ) {
                     Text(
                         text = "Lv ${levelInfo.level}",
-                        color = Color(0xFF7A3E15),
+                        color = cardTheme.primary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xFFF3E4D2))
+                            .background(cardTheme.secondary.copy(alpha = 0.25f))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                     Text(
                         text = state.petName,
-                        color = Color(0xFF2B2118),
+                        color = cardTheme.onCard,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Text(
-                    text = "滷汁 ${state.broth}",
-                    color = Color(0xFF9E4F16),
+                    text = "${I18n.t("hud.broth", langCode)} ${state.broth}",
+                    color = cardTheme.primary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFFF7EDE1))
+                        .background(cardTheme.secondary.copy(alpha = 0.22f))
                         .padding(horizontal = 7.dp, vertical = 2.dp),
                 )
             }
 
             StripedProgressRow(
-                label = "經驗",
+                label = I18n.t("hud.exp", langCode),
                 value = levelInfo.currentInLevel,
                 max = levelInfo.requiredForNext,
                 barColor = Color(0xFF4D8FD6),
+                cardTheme = cardTheme,
             )
 
             StripedProgressRow(
-                label = "熱度",
+                label = I18n.t("hud.heat", langCode),
                 value = state.temperature.roundToInt(),
                 max = maxTemp.roundToInt(),
                 barColor = tempColor,
+                cardTheme = cardTheme,
             )
 
             val moodColor = when {
@@ -138,11 +152,12 @@ fun PetHoverMenu(
             }
             val moodText = if (state.mood <= 0) "${state.mood} / 100 · ${state.moodStatusLabel}" else "${state.mood} / 100"
             StripedProgressRow(
-                label = "心情",
+                label = I18n.t("hud.mood", langCode),
                 value = state.mood.coerceAtLeast(0),
                 max = 100,
                 displayText = moodText,
                 barColor = moodColor,
+                cardTheme = cardTheme,
             )
 
             val activeExp = state.activeExpedition
@@ -150,19 +165,21 @@ fun PetHoverMenu(
                 val elapsedMin = ((nowMs - activeExp.startedAtMs).coerceAtLeast(0L) / 60_000L).toInt()
                 val totalMin = (activeExp.durationMs / 60_000L).toInt().coerceAtLeast(1)
                 StripedProgressRow(
-                    label = activeExp.displayTitle().take(2),
+                    label = activeExp.displayTitle().take(4),
                     value = elapsedMin.coerceAtMost(totalMin),
                     max = totalMin,
-                    barColor = Color(0xFF9E531A),
+                    barColor = cardTheme.primary,
+                    cardTheme = cardTheme,
                 )
             } else if (state.chilledThrough) {
                 val reviveMin = (state.naturalReviveProgressMs / 60_000L).toInt()
                 val totalReviveMin = (ExpeditionRules.NATURAL_REVIVE_DURATION_MS / 60_000L).toInt()
                 StripedProgressRow(
-                    label = "回暖",
+                    label = I18n.t("hud.warm_up", langCode),
                     value = reviveMin.coerceAtMost(totalReviveMin),
                     max = totalReviveMin,
                     barColor = Color(0xFFB84A39),
+                    cardTheme = cardTheme,
                 )
             }
 
@@ -178,9 +195,9 @@ fun PetHoverMenu(
                 val sec = (cdRemainingMs / 1000L).toInt()
                 "CD ${(sec / 60).toString().padStart(2, '0')}:${(sec % 60).toString().padStart(2, '0')}"
             } else if (state.pendingGifts >= GiftRules.activeCap) {
-                "已滿 (${GiftRules.activeCap}/${GiftRules.activeCap})"
+                "${I18n.t("hud.cd_full", langCode)} (${GiftRules.activeCap}/${GiftRules.activeCap})"
             } else {
-                "CD 就緒"
+                I18n.t("hud.cd_ready", langCode)
             }
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -192,14 +209,14 @@ fun PetHoverMenu(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "獎勵禮物 (${state.pendingGifts}/${GiftRules.activeCap})",
-                        color = Color(0xFF5C4738),
+                        text = "${I18n.t("hud.gifts", langCode)} (${state.pendingGifts}/${GiftRules.activeCap})",
+                        color = cardTheme.mutedOnCard,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = cdText,
-                        color = Color(0xFF9E4F16),
+                        color = cardTheme.primary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -217,7 +234,7 @@ fun PetHoverMenu(
                         if (idx < state.pendingGifts) {
                             PixelGiftBoxButton(onClick = onOpenGift)
                         } else {
-                            EmptyGiftSlot()
+                            EmptyGiftSlot(cardTheme)
                         }
                     }
                 }
@@ -247,6 +264,7 @@ fun PetHoverMenu(
                             }
                             CategoryButton(
                                 label = I18n.t(labelKey, langCode),
+                                cardTheme = cardTheme,
                                 onClick = { onOpenCategory(category) },
                                 modifier = Modifier.weight(1f),
                             )
@@ -264,6 +282,7 @@ private fun StripedProgressRow(
     value: Int,
     max: Int,
     barColor: Color,
+    cardTheme: PetCardTheme,
     displayText: String? = null,
 ) {
     val ratio = if (max > 0) (value.toFloat() / max.toFloat()).coerceIn(0f, 1f) else 0f
@@ -276,10 +295,11 @@ private fun StripedProgressRow(
     ) {
         Text(
             text = label,
-            color = Color(0xFF4A382B),
-            fontSize = 13.sp,
+            color = cardTheme.onCard,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.width(34.dp),
+            maxLines = 1,
+            modifier = Modifier.width(38.dp),
         )
         Box(
             contentAlignment = Alignment.Center,
@@ -287,8 +307,8 @@ private fun StripedProgressRow(
                 .weight(1f)
                 .height(18.dp)
                 .clip(RoundedCornerShape(5.dp))
-                .background(Color(0xFFEDE4D8))
-                .border(0.75.dp, Color(0xFFD9CBB9), RoundedCornerShape(5.dp)),
+                .background(cardTheme.background)
+                .border(0.75.dp, cardTheme.borderColor, RoundedCornerShape(5.dp)),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val fillW = size.width * ratio
@@ -311,7 +331,7 @@ private fun StripedProgressRow(
             }
             Text(
                 text = displayText ?: "$value / $max",
-                color = if (ratio > 0.52f) Color(0xFFFFFFFF) else Color(0xFF2B2118),
+                color = if (ratio > 0.52f) Color(0xFFFFFFFF) else cardTheme.onCard,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -322,6 +342,7 @@ private fun StripedProgressRow(
 @Composable
 private fun CategoryButton(
     label: String,
+    cardTheme: PetCardTheme,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -329,14 +350,14 @@ private fun CategoryButton(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(RoundedCornerShape(7.dp))
-            .background(Color(0xFFF1E6D8))
-            .border(1.dp, Color(0xFFD3BCA4), RoundedCornerShape(7.dp))
+            .background(cardTheme.background)
+            .border(1.dp, cardTheme.borderColor, RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 5.dp),
     ) {
         Text(
             text = label,
-            color = Color(0xFF473222),
+            color = cardTheme.onCard,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -345,13 +366,13 @@ private fun CategoryButton(
 }
 
 @Composable
-private fun EmptyGiftSlot() {
+private fun EmptyGiftSlot(cardTheme: PetCardTheme) {
     Box(
         modifier = Modifier
             .size(24.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFFF3EAE0))
-            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(4.dp)),
+            .background(cardTheme.background)
+            .border(1.dp, cardTheme.borderColor, RoundedCornerShape(4.dp)),
     )
 }
 

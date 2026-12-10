@@ -53,5 +53,19 @@
   "backup.open_dir": "開啟資料夾",
   "backup.schedule_title": "自動備份排程與保留上限",
   "schedule.palette_title": "活動與出遊項目",
-  "schedule.grid_title": "週課表時間表 (00:00 – 24:00)"
+  "schedule.grid_title": "週課表時間表 (00:00 – 24:00)",
+  "hud.broth": "滷汁",
+  "hud.exp": "經驗",
+  "hud.heat": "熱度",
+  "hud.mood": "心情",
+  "hud.warm_up": "回暖",
+  "hud.gifts": "獎勵禮物",
+  "hud.cd_ready": "CD 就緒",
+  "hud.cd_full": "已滿",
+  "hud.interactions": "互動 {0} 次",
+  "hud.stop": "提前結束",
+  "hud.hide": "隱藏",
+  "hud.show": "顯示卡片",
+  "hud.min_unit": "分鐘",
+  "hud.elapsed": "已進行 {0}"
 }

@@ -53,5 +53,19 @@
   "backup.open_dir": "Open Folder",
   "backup.schedule_title": "Auto-Backup & Retention",
   "schedule.palette_title": "Activities & Expeditions",
-  "schedule.grid_title": "Weekly Timetable (00:00 – 24:00)"
+  "schedule.grid_title": "Weekly Timetable (00:00 – 24:00)",
+  "hud.broth": "Broth",
+  "hud.exp": "EXP",
+  "hud.heat": "Heat",
+  "hud.mood": "Mood",
+  "hud.warm_up": "Warm",
+  "hud.gifts": "Gifts",
+  "hud.cd_ready": "CD Ready",
+  "hud.cd_full": "Full",
+  "hud.interactions": "{0} Inputs",
+  "hud.stop": "Stop Early",
+  "hud.hide": "Hide",
+  "hud.show": "Show Card",
+  "hud.min_unit": "min",
+  "hud.elapsed": "Elapsed {0}"
 }

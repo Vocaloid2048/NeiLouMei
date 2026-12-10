@@ -3,6 +3,7 @@ package com.voc2048.neiloumei
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.voc2048.neiloumei.core.model.PetState
+import com.voc2048.neiloumei.ui.PetCardTheme
 import com.voc2048.neiloumei.ui.PetRoot
 
 /**
@@ -13,12 +14,16 @@ import com.voc2048.neiloumei.ui.PetRoot
 fun App(
     state: PetState = PetState(),
     nowMs: Long = 0L,
+    langCode: String = state.languageCode.ifBlank { "zh_TW" },
+    cardTheme: PetCardTheme = PetCardTheme(),
     onStopActivity: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     PetRoot(
         state = state,
         nowMs = nowMs,
+        langCode = langCode,
+        cardTheme = cardTheme,
         onStopActivity = onStopActivity,
         modifier = modifier,
     )
