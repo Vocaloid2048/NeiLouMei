@@ -1,5 +1,7 @@
 package com.voc2048.neiloumei.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +18,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,10 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voc2048.neiloumei.core.model.PetState
+import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.render.PetLayersCanvas
 import kotlin.math.roundToInt
 
@@ -44,10 +50,32 @@ fun PetRoot(
     onStopActivity: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var prevPresence by remember { mutableStateOf(state.presence) }
+    var returnTarget by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(state.presence) {
+        if (prevPresence == Presence.EXPEDITION && state.presence == Presence.IN_POT) {
+            returnTarget = 0f
+            kotlinx.coroutines.delay(16)
+            returnTarget = 1f
+        }
+        prevPresence = state.presence
+    }
+    val returnProgress by animateFloatAsState(
+        targetValue = returnTarget,
+        animationSpec = tween(durationMillis = 550),
+        label = "petReturnAnim",
+    )
+
     Box(modifier = modifier.fillMaxSize()) {
         PetLayersCanvas(
             state = state,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = returnProgress
+                    translationY = (1f - returnProgress) * 26f
+                    translationX = (1f - returnProgress) * 20f
+                },
         )
 
         // 1. 僅在有進行中的活動／出遊時顯示鍋中央卡片（右上角可切換隱藏／顯示）

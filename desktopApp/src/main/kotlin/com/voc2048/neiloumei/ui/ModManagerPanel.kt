@@ -108,15 +108,20 @@ internal fun ModManagerPanel(
         ) {
             ModIconView(mod = mod)
 
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val isOfficial = m.isBuiltin || m.id == ModRegistry.SCHEDULE_MOD_ID
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(m.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
                     Text(
-                        text = if (m.isBuiltin) "核心內建 v${m.version}" else "第三方 v${m.version}",
-                        color = if (m.isBuiltin) Color(0xFF9E531A) else Color(0xFF4D8FD6),
+                        text = when {
+                            m.isBuiltin -> "官方核心 v${m.version}"
+                            isOfficial -> "官方附加模組 v${m.version}"
+                            else -> "第三方 v${m.version}"
+                        },
+                        color = if (isOfficial) Color(0xFF9E531A) else Color(0xFF4D8FD6),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
@@ -128,12 +133,12 @@ internal fun ModManagerPanel(
                 if (m.description.isNotBlank()) {
                     Text(m.description, fontSize = 12.sp, color = Color(0xFF5C4738))
                 }
-                val statsText = if (m.isBuiltin) {
-                    "作者：${m.author} · 含 23 位角色、5 種承載物、12 種飾物與核心玩法"
+                val metaText = if (isOfficial) {
+                    "作者：${m.author} · 官方維護模組"
                 } else {
                     "作者：${m.author} · ID: ${m.id} · 道具 ${mod.itemCount} / 活動 ${mod.activityCount} / 皮膚 ${mod.skinCount}"
                 }
-                Text(statsText, fontSize = 11.sp, color = Color(0xFF7D6654))
+                Text(metaText, fontSize = 11.sp, color = Color(0xFF7D6654))
 
                 val categories = mod.detectedCategories()
                 if (categories.isNotEmpty()) {
@@ -141,19 +146,19 @@ internal fun ModManagerPanel(
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         categories.forEach { tag ->
                             Text(
                                 text = tag,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF6B4226),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(RoundedCornerShape(5.dp))
                                     .background(Color(0xFFF3E6D8))
-                                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(5.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
                             )
                         }
                     }

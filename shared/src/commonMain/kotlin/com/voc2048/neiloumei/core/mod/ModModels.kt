@@ -108,7 +108,7 @@ object ModRegistry {
             name = "「你滷味」本體內容包",
             version = "1.0.0",
             author = "Vocaloid2048",
-            description = "包含阿茶與 22 位方團團角色、5 種承載物、三槽位飾物、商店道具與 9 種日常活動。",
+            description = "提供「你滷味」完整核心體驗：包含角色互動、加熱熬煮、經濟商店、飾物換裝與多項日常活動／出遊。",
             minCoreVersion = CORE_VERSION,
             isBuiltin = true,
             declaredFeatures = listOf(
