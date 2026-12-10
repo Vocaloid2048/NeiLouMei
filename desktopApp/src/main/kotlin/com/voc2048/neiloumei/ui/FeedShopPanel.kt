@@ -463,8 +463,8 @@ private fun FilterChipPill(
 }
 
 @Composable
-private fun BrothDropletIcon() {
-    Canvas(modifier = Modifier.size(14.dp)) {
+internal fun BrothDropletIcon(modifier: Modifier = Modifier.size(14.dp)) {
+    Canvas(modifier = modifier) {
         val px = size.width / 7f
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
             drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))

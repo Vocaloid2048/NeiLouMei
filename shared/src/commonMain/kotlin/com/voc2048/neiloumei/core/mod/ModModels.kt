@@ -132,7 +132,7 @@ object ModRegistry {
     val builtinScheduleMod = LoadedMod(
         manifest = ModManifest(
             id = SCHEDULE_MOD_ID,
-            name = "週課表日程模組",
+            name = "日程表模組",
             version = "1.0.0",
             author = "Vocaloid2048",
             description = "提供可拖放式週課表時間表、重疊時段自動裁切與每日定時觸發活動／出遊（預設啟用，可自由開關）。",

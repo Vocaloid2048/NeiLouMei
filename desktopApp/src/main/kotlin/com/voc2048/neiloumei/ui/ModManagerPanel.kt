@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.LoadedMod
+import com.voc2048.neiloumei.core.mod.ModFeature
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.mod.DesktopModLoader
@@ -112,17 +113,27 @@ internal fun ModManagerPanel(
             ModIconView(mod = mod, theme = theme)
 
             val isOfficial = m.isBuiltin || m.id == ModRegistry.SCHEDULE_MOD_ID
+            val modName = when (m.id) {
+                ModRegistry.BUILTIN_MOD_ID -> I18n.t("mods.core_name", lang)
+                ModRegistry.SCHEDULE_MOD_ID -> I18n.t("mods.schedule_name", lang)
+                else -> m.name
+            }
+            val modDesc = when (m.id) {
+                ModRegistry.BUILTIN_MOD_ID -> I18n.t("mods.core_desc", lang)
+                ModRegistry.SCHEDULE_MOD_ID -> I18n.t("mods.schedule_desc", lang)
+                else -> m.description
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(m.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                    Text(modName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                     Text(
                         text = when {
-                            m.isBuiltin -> "官方核心 v${m.version}"
-                            isOfficial -> "官方附加模組 v${m.version}"
-                            else -> "第三方 v${m.version}"
+                            m.isBuiltin -> I18n.t("mods.type_official_core", lang).replace("{0}", m.version)
+                            isOfficial -> I18n.t("mods.type_official_addon", lang).replace("{0}", m.version)
+                            else -> I18n.t("mods.type_third_party", lang).replace("{0}", m.version)
                         },
                         color = if (isOfficial) theme.primary else Color(0xFF4D8FD6),
                         fontSize = 11.sp,
@@ -133,13 +144,18 @@ internal fun ModManagerPanel(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
-                if (m.description.isNotBlank()) {
-                    Text(m.description, fontSize = 12.sp, color = theme.mutedOnCard)
+                if (modDesc.isNotBlank()) {
+                    Text(modDesc, fontSize = 12.sp, color = theme.mutedOnCard)
                 }
                 val metaText = if (isOfficial) {
-                    "作者：${m.author} · 官方維護模組"
+                    I18n.t("mods.meta_official", lang).replace("{0}", m.author)
                 } else {
-                    "作者：${m.author} · ID: ${m.id} · 道具 ${mod.itemCount} / 活動 ${mod.activityCount} / 皮膚 ${mod.skinCount}"
+                    I18n.t("mods.meta_third_party", lang)
+                        .replace("{0}", m.author)
+                        .replace("{1}", m.id)
+                        .replace("{2}", "${mod.itemCount}")
+                        .replace("{3}", "${mod.activityCount}")
+                        .replace("{4}", "${mod.skinCount}")
                 }
                 Text(metaText, fontSize = 11.sp, color = theme.mutedOnCard)
 
@@ -152,8 +168,11 @@ internal fun ModManagerPanel(
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         categories.forEach { tag ->
+                            val localizedTag = ModFeature.fromRawOrNull(tag)?.let {
+                                I18n.t("mod_feature.${it.name.lowercase()}", lang)
+                            } ?: tag
                             Text(
-                                text = tag,
+                                text = localizedTag,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = theme.onCard,
@@ -186,13 +205,13 @@ internal fun ModManagerPanel(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = "第三方 Mod 標準規範（Core v${ModRegistry.CORE_VERSION}）",
+            text = I18n.t("mods.spec_title", lang).replace("{0}", ModRegistry.CORE_VERSION),
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = theme.onCard,
         )
         Text(
-            text = "於 Mods 資料夾下建立子資料夾並放入 `mod.json` 與 `icon.png`（建議 256×256），支援自訂 `items`（道具）、`activities`（活動）、`skins`（方團團皮膚）與 `features`（功能申報標籤）。詳細範例已自動產生於目錄內的 `MOD_SPEC.md`。",
+            text = I18n.t("mods.spec_desc", lang),
             fontSize = 12.sp,
             color = theme.mutedOnCard,
         )
@@ -217,12 +236,21 @@ private fun ModIconView(mod: LoadedMod, theme: AppThemePalette) {
         return
     }
 
-    val iconBitmap: ImageBitmap? = remember(mod.sourcePath, mod.manifest.iconFile) {
-        if (mod.sourcePath.isBlank()) null
-        else runCatching {
-            val f = File(mod.sourcePath, mod.manifest.iconFile)
-            if (f.exists() && f.isFile) ImageIO.read(f)?.toComposeImageBitmap() else null
-        }.getOrNull()
+    val iconBitmap: ImageBitmap? = remember(mod.manifest.id, mod.sourcePath, mod.manifest.iconFile) {
+        if (mod.manifest.id == ModRegistry.SCHEDULE_MOD_ID) {
+            runCatching {
+                Thread.currentThread().contextClassLoader
+                    .getResourceAsStream("schedule_mod_icon.png")
+                    ?.use { ImageIO.read(it)?.toComposeImageBitmap() }
+            }.getOrNull()
+        } else if (mod.sourcePath.isBlank()) {
+            null
+        } else {
+            runCatching {
+                val f = File(mod.sourcePath, mod.manifest.iconFile)
+                if (f.exists() && f.isFile) ImageIO.read(f)?.toComposeImageBitmap() else null
+            }.getOrNull()
+        }
     }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {

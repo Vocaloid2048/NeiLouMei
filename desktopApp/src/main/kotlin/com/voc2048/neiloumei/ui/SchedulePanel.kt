@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
@@ -397,7 +398,7 @@ internal fun SchedulePanel(
                     Text(I18n.t("schedule.grid_title", lang), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     ) {
                         item {
                             OutlinedButton(
@@ -469,7 +470,6 @@ internal fun SchedulePanel(
                     dayLabels.forEach { (day, labelKey) ->
                         val activeDayEntries = state.scheduleEntries
                             .filter { it.enabled && (it.dayOfWeek == day || it.dayOfWeek == 0) }
-                        val dayHours = activeDayEntries.sumOf { it.durationMinutes } / 60.0
                         val dayBroth = activeDayEntries.sumOf { estimateBrothForEntry(it) }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -480,12 +480,18 @@ internal fun SchedulePanel(
                                 .padding(vertical = 4.dp),
                         ) {
                             Text(I18n.t(labelKey, lang), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                            Text(
-                                text = String.format("%.1fh · +%d", dayHours, dayBroth),
-                                fontSize = 10.sp,
-                                color = theme.primary,
-                                fontWeight = FontWeight.Medium,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                            ) {
+                                BrothDropletIcon(modifier = Modifier.size(12.dp))
+                                Text(
+                                    text = "$dayBroth",
+                                    fontSize = 11.sp,
+                                    color = theme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                 }
