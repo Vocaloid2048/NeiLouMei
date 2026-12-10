@@ -439,7 +439,8 @@ class GiftAndExpeditionTest {
         assertEquals("Settings", I18n.t("menu.settings", "en"))
         assertEquals("設定", I18n.t("menu.settings", "zh_TW"))
         assertEquals(SkinSeries.AHCHA, PetSkinRegistry.seriesFor("tea_egg"))
-        assertTrue(PetSkinRegistry.optionsBySeries(SkinSeries.SILVER_CITY, emptySet()).isNotEmpty())
+        assertTrue(PetSkinRegistry.optionsBySeries(SkinSeries.SILVER_PALACE, emptySet()).isNotEmpty())
+        assertEquals("Silver Palace", I18n.t("series.silver_palace", "en"))
         assertTrue(PetSkinRegistry.optionsBySeries(SkinSeries.ENDFIELD, emptySet()).isNotEmpty())
         assertEquals(OfflineActivityResumeMode.ASK, idleMachine.state.offlineActivityResumeMode)
 

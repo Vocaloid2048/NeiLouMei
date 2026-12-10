@@ -110,5 +110,14 @@ data class PetState(
             else -> "正常"
         }
 
+    val moodStatusKey: String
+        get() = when {
+            isDead || mood <= -100 -> "hud.mood_dead"
+            mood <= -80 -> "hud.mood_medicine"
+            mood < 0 -> "hud.mood_gift"
+            mood == 0 -> "hud.mood_unhappy"
+            else -> "hud.mood_normal"
+        }
+
     fun itemCount(itemId: String): Int = inventory[itemId] ?: 0
 }

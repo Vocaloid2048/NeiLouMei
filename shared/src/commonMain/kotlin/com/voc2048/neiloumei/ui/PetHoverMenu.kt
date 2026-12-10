@@ -152,7 +152,7 @@ fun PetHoverMenu(
                 state.mood <= 0 -> Color(0xFFD97925)
                 else -> Color(0xFF69AE49)
             }
-            val moodText = if (state.mood <= 0) "${state.mood} / 100 · ${state.moodStatusLabel}" else "${state.mood} / 100"
+            val moodText = if (state.mood <= 0) "${state.mood} / 100 · ${I18n.t(state.moodStatusKey, langCode)}" else "${state.mood} / 100"
             StripedProgressRow(
                 label = I18n.t("hud.mood", langCode),
                 value = state.mood.coerceAtLeast(0),

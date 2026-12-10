@@ -7,7 +7,7 @@ enum class SkinSeries(val title: String) {
     ALL("全部"),
     AHCHA("阿茶"),
     ENDFIELD("明日方舟：終末地"),
-    SILVER_CITY("白銀之城"),
+    SILVER_PALACE("白銀之城"),
     CUSTOM("Mod 自訂"),
 }
 
@@ -16,12 +16,8 @@ enum class SkinSeries(val title: String) {
  * Central registry for TeaEgg, all Square-Dango character skins, and external mod skins.
  */
 object PetSkinRegistry {
-    private val silverCityIds = setOf(
-        MifuSkin.id,
+    private val silverPalaceIds = setOf(
         DetectiveSkin.id,
-        TyphonSkin.id,
-        SiSkin.id,
-        JueSkin.id,
     )
 
     internal val allSkins: List<PetSkin> = listOf(
@@ -61,7 +57,7 @@ object PetSkinRegistry {
 
     fun seriesFor(id: String): SkinSeries = when {
         id == TeaEggSkin.id -> SkinSeries.AHCHA
-        id in silverCityIds -> SkinSeries.SILVER_CITY
+        id in silverPalaceIds -> SkinSeries.SILVER_PALACE
         id in byId -> SkinSeries.ENDFIELD
         else -> SkinSeries.CUSTOM
     }

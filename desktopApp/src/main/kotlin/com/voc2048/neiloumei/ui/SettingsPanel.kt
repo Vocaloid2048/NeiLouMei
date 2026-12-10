@@ -794,7 +794,7 @@ internal fun ColumnScope.SettingsPanel(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(I18n.t("settings.theme_custom", langCode), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(I18n.t("theme.custom", langCode), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Spacer(modifier = Modifier.width(16.dp))
                                     ThemeSwatchesRow(customPreview)
                                 }
