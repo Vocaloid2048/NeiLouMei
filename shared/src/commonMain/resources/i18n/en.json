@@ -276,6 +276,7 @@
   "settings.btn_close": "Close",
   "settings.btn_hide_pet": "Hide {0}",
   "settings.btn_exit_app": "Exit App",
+  "act.idle": "Idle",
   "act.study": "Study",
   "act.slack": "Slack Off",
   "act.coding": "Coding",

@@ -69,7 +69,7 @@ internal fun AppearancePanel(
     val lang = LocalAppLang.current
     var activeTab by remember { mutableStateOf(AppearanceTab.CHARACTER) }
     var selectedSeries by remember { mutableStateOf(SkinSeries.ALL) }
-    var previewActivityId by remember { mutableStateOf<String?>(null) }
+    var previewActivityId by remember { mutableStateOf<String?>("idle") }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -277,7 +277,8 @@ internal fun AppearancePanel(
                 fontWeight = FontWeight.Bold,
             )
 
-            val previewAct = previewActivityId?.let { id -> ActivityType.entries.firstOrNull { it.id == id } }
+            val effectiveId = previewActivityId ?: "idle"
+            val previewAct = if (effectiveId == "idle") null else ActivityType.entries.firstOrNull { it.id == effectiveId }
             val previewState = state.copy(
                 presence = Presence.IN_POT,
                 action = previewAct?.petAction ?: PetAction.IDLE,
@@ -305,13 +306,13 @@ internal fun AppearancePanel(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
             )
-            val previewOptions: List<Pair<String?, String>> = listOf(
-                null to I18n.t("appearance.idle", lang).let { if (it == "appearance.idle") "Idle" else it },
+            val previewOptions: List<Pair<String, String>> = listOf(
+                "idle" to I18n.t("act.idle", lang),
                 "study" to I18n.t("act.study", lang),
                 "coding" to I18n.t("act.coding", lang),
                 "singing" to I18n.t("act.singing", lang),
                 "rolling" to I18n.t("act.rolling", lang),
-                "workout" to I18n.t("act.workout", lang),
+                "workout" to I18n.t("act.workout", lang)
             )
             previewOptions.chunked(3).forEach { rowOpts ->
                 Row(
@@ -319,7 +320,7 @@ internal fun AppearancePanel(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     rowOpts.forEach { (id, label) ->
-                        val active = previewActivityId == id
+                        val active = (previewActivityId ?: "idle") == id
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
