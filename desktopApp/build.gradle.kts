@@ -58,9 +58,9 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            modules("java.base", "java.desktop", "java.logging", "java.sql", "jdk.unsupported")
+            modules("java.base", "java.desktop", "java.logging", "java.sql", "java.management", "jdk.unsupported")
             packageName = "NeiLouMei"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.1"
             vendor = "voc2048"
             description = "NeiLouMei Desktop Pet"
 
