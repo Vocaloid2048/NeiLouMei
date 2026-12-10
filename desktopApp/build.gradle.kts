@@ -7,6 +7,16 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+val versionProps = Properties().apply {
+    val propsFile = rootProject.layout.projectDirectory.file("version.properties").asFile
+    if (propsFile.exists()) {
+        propsFile.inputStream().use { load(it) }
+    }
+}
+val appVersion = versionProps.getProperty("appVersion") ?: "1.0.0"
+val buildNumber = versionProps.getProperty("buildNumber") ?: "100"
+val dynamicPackageVersion = "1.0.$buildNumber"
+
 val bumpBuildNumber by tasks.registering {
     val propsFile = rootProject.layout.projectDirectory.file("version.properties").asFile
     doLast {
@@ -60,7 +70,7 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             modules("java.base", "java.desktop", "java.logging", "java.sql", "java.management", "jdk.unsupported")
             packageName = "NeiLouMei"
-            packageVersion = "1.0.1"
+            packageVersion = dynamicPackageVersion
             vendor = "voc2048"
             description = "NeiLouMei Desktop Pet"
 
