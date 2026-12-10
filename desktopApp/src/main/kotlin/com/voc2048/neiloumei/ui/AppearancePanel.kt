@@ -46,12 +46,12 @@ import com.voc2048.neiloumei.render.PetLayersCanvas
 import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 import com.voc2048.neiloumei.render.skins.SkinSeries
 
-private enum class AppearanceTab(val title: String) {
-    CHARACTER("角色"),
-    CONTAINER("承載物"),
-    HAT("頭飾"),
-    GLASSES("眼鏡"),
-    NECK("頸飾"),
+private enum class AppearanceTab(val i18nKey: String) {
+    CHARACTER("appearance.tab_character"),
+    CONTAINER("appearance.tab_container"),
+    HAT("appearance.tab_hat"),
+    GLASSES("appearance.tab_glasses"),
+    NECK("appearance.tab_neck"),
 }
 
 /**
@@ -90,7 +90,7 @@ internal fun AppearancePanel(
                 AppearanceTab.entries.forEach { tab ->
                     val selected = activeTab == tab
                     Text(
-                        text = tab.title,
+                        text = I18n.t(tab.i18nKey, lang),
                         color = if (selected) theme.onPrimary else theme.onCard,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -124,7 +124,7 @@ internal fun AppearancePanel(
                             SkinSeries.entries.forEach { series ->
                                 val selected = selectedSeries == series
                                 Text(
-                                    text = series.title,
+                                    text = I18n.t("series.${series.name.lowercase()}", lang),
                                     color = if (selected) theme.onPrimary else theme.onCard,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
@@ -146,11 +146,12 @@ internal fun AppearancePanel(
                                 .fillMaxWidth()
                                 .heightIn(min = 120.dp, max = 460.dp),
                         ) {
-                            items(skinOptions, key = { it.first }) { (id, title) ->
+                            items(skinOptions, key = { it.first }) { (id, rawTitle) ->
                                 val isModSkin = id !in PetSkinRegistry.allSkinIds
                                 val unlocked = id in state.unlockedSkins || isModSkin
+                                val localizedName = I18n.t("skin.$id", lang).let { if (it == "skin.$id") rawTitle else it }
                                 VisualOptionCard(
-                                    title = if (unlocked) title else "$title（未解鎖）",
+                                    title = if (unlocked) localizedName else "$localizedName${I18n.t("appearance.locked", lang)}",
                                     selected = state.characterId == id,
                                     enabled = unlocked,
                                     onClick = { onSelectSkin(id) },
@@ -226,7 +227,7 @@ internal fun AppearancePanel(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             VisualOptionCard(
-                                title = "不配戴",
+                                title = I18n.t("appearance.none", lang),
                                 selected = currentEquipped == null,
                                 enabled = true,
                                 onClick = { onEquipAccessory(slot, null) },
@@ -237,7 +238,7 @@ internal fun AppearancePanel(
                             slotItems.forEach { item ->
                                 val unlocked = item.id in state.unlockedAccessories
                                 VisualOptionCard(
-                                    title = if (unlocked) item.name else "${item.name}(需購買)",
+                                    title = if (unlocked) item.name else "${item.name}${I18n.t("appearance.need_buy", lang)}",
                                     selected = currentEquipped == item.id,
                                     enabled = unlocked,
                                     onClick = { onEquipAccessory(slot, item.id) },
@@ -263,8 +264,11 @@ internal fun AppearancePanel(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            val currentSkinName = I18n.t("skin.${state.characterId}", lang).let {
+                if (it == "skin.${state.characterId}") PetSkinRegistry.displayNameFor(state.characterId) else it
+            }
             Text(
-                text = "${I18n.t("appearance.preview_title", lang)} · ${PetSkinRegistry.displayNameFor(state.characterId)}",
+                text = "${I18n.t("appearance.preview_title", lang)} · $currentSkinName",
                 color = theme.onCard,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,

@@ -41,9 +41,9 @@ import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 import kotlin.math.roundToInt
 
-private enum class ActivityPanelTab(val title: String) {
-    DAILY_ACTIVITY("日常活動"),
-    EXPEDITION("外出出遊"),
+private enum class ActivityPanelTab(val i18nKey: String) {
+    DAILY_ACTIVITY("activity.tab_daily"),
+    EXPEDITION("activity.tab_expedition"),
 }
 
 /**
@@ -150,7 +150,7 @@ internal fun ActivityExpeditionPanel(
         ActivityPanelTab.entries.forEach { tab ->
             val selected = activeTab == tab
             Text(
-                text = tab.title,
+                text = I18n.t(tab.i18nKey, lang),
                 color = if (selected) theme.onPrimary else theme.onCard,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -289,13 +289,14 @@ internal fun ActivityExpeditionPanel(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    MetricItem("滷汁產出", "+${formatOneDecimal(brothRate)} / 分", theme.primary)
-                    MetricItem("熱度消耗", "-${formatOneDecimal(heatCost)} / 分", Color(0xFFD97925))
-                    MetricItem("心情影響", "不變", theme.mutedOnCard)
+                    val perMin = I18n.t("activity.per_min", lang)
+                    MetricItem(I18n.t("activity.broth_rate", lang), "+${formatOneDecimal(brothRate)} $perMin", theme.primary)
+                    MetricItem(I18n.t("activity.heat_cost", lang), "-${formatOneDecimal(heatCost)} $perMin", Color(0xFFD97925))
+                    MetricItem(I18n.t("activity.mood_effect", lang), I18n.t("activity.mood_unchanged", lang), theme.mutedOnCard)
                 }
 
                 Text(
-                    text = "倍率選擇（每 10 級解鎖 +1x，目前上限 ×$maxMultiplier）",
+                    text = I18n.t("activity.multiplier", lang).replace("{0}", "$maxMultiplier"),
                     color = theme.onCard,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -319,9 +320,9 @@ internal fun ActivityExpeditionPanel(
                 }
 
                 if (!isEndless) {
-                    val durLabel = if (selectedDurationMin >= 60) "${selectedDurationMin / 60} 小時" else "$selectedDurationMin 分鐘"
+                    val durLabel = if (selectedDurationMin >= 60) "${selectedDurationMin / 60} h" else "$selectedDurationMin ${I18n.t("hud.min_unit", lang)}"
                     Text(
-                        text = "活動時長：$durLabel",
+                        text = I18n.t("activity.duration", lang).replace("{0}", durLabel),
                         color = theme.onCard,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -370,7 +371,7 @@ internal fun ActivityExpeditionPanel(
                     }
                 } else {
                     Text(
-                        text = "無盡模式：持續進行直到手動點擊「提前結束」",
+                        text = I18n.t("activity.endless_hint", lang),
                         color = theme.mutedOnCard,
                         fontSize = 12.sp,
                     )
@@ -388,7 +389,7 @@ internal fun ActivityExpeditionPanel(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("開始$activeTitle（進行中保留角色動畫）", fontWeight = FontWeight.Bold)
+                    Text(I18n.t("activity.start_btn", lang).replace("{0}", activeTitle), fontWeight = FontWeight.Bold)
                 }
             }
         }
