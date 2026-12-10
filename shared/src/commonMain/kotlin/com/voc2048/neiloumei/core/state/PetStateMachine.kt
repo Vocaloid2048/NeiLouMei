@@ -18,6 +18,7 @@ import com.voc2048.neiloumei.core.expedition.ExpeditionSettlement
 import com.voc2048.neiloumei.core.mod.ModActivityDef
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.AccessorySlot
+import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
@@ -243,49 +244,124 @@ class PetStateMachine(
      */
     fun settleOfflineSession(): OfflineSummary? {
         val now = clock.nowMs()
-        val elapsed = (now - state.lastTickMs).coerceAtLeast(0L)
+        val prevSavedAt = state.lastTickMs
+        val elapsed = (now - prevSavedAt).coerceAtLeast(0L)
         tick(isOffline = true)
 
         var refundNote = ""
+        var hasInterrupted = false
+        var interruptedTitle: String? = null
+        var interruptedEarned = 0
+
         val interrupted = state.activeExpedition
         if (interrupted != null) {
-            if (interrupted.isActivity) {
-                state = state.copy(
-                    presence = Presence.IN_POT,
-                    action = PetAction.IDLE,
-                    activeExpedition = null,
-                )
-                refundNote = "（上次「${interrupted.displayTitle()}」中斷，已結算已得滷汁 +${interrupted.earnedBroth}）"
-            } else if (now >= interrupted.endsAtMs) {
+            if (!interrupted.isActivity && now >= interrupted.endsAtMs) {
                 val settled = checkExpeditionCompletion()
                 if (settled != null) {
                     refundNote = "（上次出遊「${settled.locationTitle}」已完成，獲得 +${settled.earnedBroth} 滷汁）"
                 }
             } else {
-                val refund = interrupted.location().costBroth
-                state = state.copy(
-                    broth = state.broth + refund,
-                    presence = Presence.IN_POT,
-                    action = PetAction.IDLE,
-                    activeExpedition = null,
-                )
-                refundNote = "（上次出遊「${interrupted.displayTitle()}」中斷，已退回費用 $refund 滷汁）"
+                when (state.offlineActivityResumeMode) {
+                    OfflineActivityResumeMode.AUTO_RESUME -> {
+                        resumeInterruptedActivity(referenceSavedAtMs = prevSavedAt)
+                        refundNote = "（已自動接續「${interrupted.displayTitle()}」先前進度）"
+                    }
+                    OfflineActivityResumeMode.ASK -> {
+                        // 暫存中斷進度，等待使用者在歡迎回來彈窗選擇是否繼續
+                        val prevElapsed = (prevSavedAt - interrupted.startedAtMs).coerceAtLeast(0L)
+                        state = state.copy(
+                            activeExpedition = interrupted.copy(startedAtMs = now - prevElapsed),
+                            presence = Presence.IN_POT,
+                            action = PetAction.IDLE,
+                        )
+                        hasInterrupted = true
+                        interruptedTitle = interrupted.displayTitle()
+                        interruptedEarned = interrupted.earnedBroth
+                    }
+                    OfflineActivityResumeMode.AUTO_SETTLE -> {
+                        settleInterruptedActivity()
+                        refundNote = if (interrupted.isActivity) {
+                            "（上次「${interrupted.displayTitle()}」中斷，已結算已得滷汁 +${interrupted.earnedBroth}）"
+                        } else {
+                            "（上次出遊「${interrupted.displayTitle()}」中斷，已退回費用 ${interrupted.location().costBroth} 滷汁）"
+                        }
+                    }
+                }
             }
         }
 
-        if (elapsed < OfflineAndPresenceRules.MIN_OFFLINE_CARD_MS && refundNote.isEmpty()) {
-            return null
-        }
-        val earned = OfflineAndPresenceRules.calculateOfflineBroth(elapsed)
+        val earned = OfflineAndPresenceRules.calculateOfflineBroth(elapsed, state.levelProgress.level)
         if (earned > 0) {
             earnBroth(earned)
+        }
+        // 在產生歡迎回來摘要前先執行一次自動加熱，確保顯示的目前熱度與主畫面一致
+        autoHeatIfNeeded(now)
+
+        if (elapsed < OfflineAndPresenceRules.MIN_OFFLINE_CARD_MS && refundNote.isEmpty() && !hasInterrupted) {
+            return null
         }
         return OfflineSummary(
             elapsedMs = elapsed,
             earnedBroth = earned,
             currentTemperature = state.temperature,
             message = OfflineAndPresenceRules.offlineMessage(elapsed, state.temperature) + refundNote,
+            hasInterruptedActivity = hasInterrupted,
+            interruptedTitle = interruptedTitle,
+            interruptedEarnedBroth = interruptedEarned,
         )
+    }
+
+    fun resumeInterruptedActivity(referenceSavedAtMs: Long = clock.nowMs()): PetState {
+        val exp = state.activeExpedition ?: return state
+        val now = clock.nowMs()
+        val prevElapsed = (referenceSavedAtMs - exp.startedAtMs).coerceIn(0L, exp.durationMs)
+        val resumed = exp.copy(startedAtMs = now - prevElapsed)
+        state = state.copy(
+            activeExpedition = resumed,
+            presence = if (resumed.isActivity) Presence.IN_POT else Presence.EXPEDITION,
+            action = if (resumed.isActivity) (resumed.activity()?.petAction ?: PetAction.SPECIAL) else PetAction.IDLE,
+            lastTickMs = now,
+        )
+        return state
+    }
+
+    fun settleInterruptedActivity(): PetState {
+        val exp = state.activeExpedition ?: return state
+        val refund = if (exp.isActivity) 0 else exp.location().costBroth
+        state = state.copy(
+            broth = state.broth + refund,
+            presence = Presence.IN_POT,
+            action = PetAction.IDLE,
+            activeExpedition = null,
+        )
+        return state
+    }
+
+    private fun autoHeatIfNeeded(now: Long) {
+        val maxTemp = TemperatureRules.maxTemperature(state.cracks, state.chilledThrough)
+        if (state.isDead || !state.autoHeatEnabled || state.temperature >= OfflineAndPresenceRules.AUTO_HEAT_TRIGGER_TEMP) {
+            return
+        }
+        val deficit = (maxTemp - state.temperature).coerceAtLeast(1.0)
+        val bestOwnedHeat = ShopCatalog.items
+            .filter { it.tempDelta > 0 && state.itemCount(it.id) > 0 }
+            .minByOrNull { (it.tempDelta - deficit).coerceAtLeast(0.0) * 100.0 + it.price }
+        if (bestOwnedHeat != null) {
+            useItem(bestOwnedHeat.id, 1)
+        } else if (state.autoBuyNecessitiesEnabled) {
+            val bestBuyHeat = ShopCatalog.items
+                .filter { it.tempDelta > 0 && state.broth >= it.price }
+                .maxByOrNull { item ->
+                    val effectiveGain = item.tempDelta.coerceAtMost(deficit)
+                    val waste = (item.tempDelta - deficit).coerceAtLeast(0.0)
+                    (effectiveGain / item.price.toDouble()) - (waste * 0.02)
+                }
+            if (bestBuyHeat != null && buyItem(bestBuyHeat.id, 1)) {
+                useItem(bestBuyHeat.id, 1)
+            } else {
+                performStoke(now)
+            }
+        }
     }
 
     /**
@@ -616,14 +692,20 @@ class PetStateMachine(
         var nextGiftMs = state.lastGiftGeneratedMs
         var generated = false
 
-        val cooldownReady = nextGiftMs < 0L || (now - nextGiftMs >= GiftRules.COOLDOWN_MS)
+        // 滿 5 個獎勵格後才開始計算 30 分鐘冷卻時間
+        val cooldownActive = nextGiftMs >= 0L && (now - nextGiftMs < GiftRules.COOLDOWN_MS)
+        if (nextGiftMs >= 0L && !cooldownActive) {
+            nextGiftMs = -1L
+        }
         if (nextCount >= GiftRules.INPUT_THRESHOLD &&
             nextGifts < GiftRules.activeCap &&
-            cooldownReady
+            !cooldownActive
         ) {
             nextCount -= GiftRules.INPUT_THRESHOLD
             nextGifts += 1
-            nextGiftMs = now
+            if (nextGifts >= GiftRules.activeCap) {
+                nextGiftMs = now
+            }
             generated = true
         }
         state = state.copy(
@@ -920,6 +1002,46 @@ class PetStateMachine(
         return state
     }
 
+    fun setOfflineActivityResumeMode(mode: OfflineActivityResumeMode): PetState {
+        state = state.copy(offlineActivityResumeMode = mode)
+        return state
+    }
+
+    private fun ensureScheduleRequirements(requiredMinTemp: Double) {
+        if (state.temperature < requiredMinTemp && (state.autoHeatEnabled || state.autoBuyNecessitiesEnabled)) {
+            var guard = 0
+            while (state.temperature < requiredMinTemp && guard < 5) {
+                guard++
+                val deficit = (requiredMinTemp - state.temperature).coerceAtLeast(1.0)
+                val ownedFuel = ShopCatalog.items
+                    .filter { it.tempDelta > 0 && state.itemCount(it.id) > 0 }
+                    .minByOrNull { (it.tempDelta - deficit).coerceAtLeast(0.0) * 100.0 + it.price }
+                if (ownedFuel != null) {
+                    useItem(ownedFuel.id, 1)
+                } else if (state.autoBuyNecessitiesEnabled) {
+                    val buyFuel = ShopCatalog.items
+                        .filter { it.tempDelta > 0 && state.broth >= it.price }
+                        .maxByOrNull { it.tempDelta.coerceAtMost(deficit) / it.price.toDouble() }
+                    if (buyFuel != null && buyItem(buyFuel.id, 1)) {
+                        useItem(buyFuel.id, 1)
+                    } else {
+                        break
+                    }
+                } else {
+                    break
+                }
+            }
+        }
+        if (state.mood < 0 && state.autoBuyGiftEnabled) {
+            val moodItem = ShopCatalog.items
+                .filter { it.moodDelta > 0 && state.broth >= it.price }
+                .maxByOrNull { it.moodDelta.toDouble() / it.price.toDouble() }
+            if (moodItem != null && buyItem(moodItem.id, 1)) {
+                useItem(moodItem.id, 1)
+            }
+        }
+    }
+
     fun addUptimeSeconds(seconds: Long): PetState {
         if (seconds <= 0L) return state
         state = state.copy(totalUptimeSeconds = state.totalUptimeSeconds + seconds)
@@ -986,6 +1108,7 @@ class PetStateMachine(
 
         val started = when (due.actionKind) {
             ScheduleActionKind.ACTIVITY -> {
+                ensureScheduleRequirements(40.0)
                 val act = ActivityType.entries.firstOrNull { it.name == due.targetId }
                 if (act != null) {
                     startActivity(act, due.durationMinutes, due.multiplier)
@@ -998,7 +1121,12 @@ class PetStateMachine(
 
             ScheduleActionKind.EXPEDITION -> {
                 val loc = ExpeditionLocation.entries.firstOrNull { it.name == due.targetId }
-                if (loc != null) startExpedition(loc, due.durationMinutes) else false
+                if (loc != null) {
+                    ensureScheduleRequirements(loc.minTemp)
+                    startExpedition(loc, due.durationMinutes)
+                } else {
+                    false
+                }
             }
         }
         return ScheduleTriggerResult(
@@ -1033,6 +1161,7 @@ class PetStateMachine(
 
         val started = when (activeEntry.actionKind) {
             ScheduleActionKind.ACTIVITY -> {
+                ensureScheduleRequirements(40.0)
                 val act = ActivityType.entries.firstOrNull { it.name == activeEntry.targetId }
                 if (act != null) {
                     startActivity(act, remainingMins, activeEntry.multiplier)
@@ -1045,7 +1174,12 @@ class PetStateMachine(
 
             ScheduleActionKind.EXPEDITION -> {
                 val loc = ExpeditionLocation.entries.firstOrNull { it.name == activeEntry.targetId }
-                if (loc != null) startExpedition(loc, remainingMins) else false
+                if (loc != null) {
+                    ensureScheduleRequirements(loc.minTemp)
+                    startExpedition(loc, remainingMins)
+                } else {
+                    false
+                }
             }
         }
         return ScheduleTriggerResult(

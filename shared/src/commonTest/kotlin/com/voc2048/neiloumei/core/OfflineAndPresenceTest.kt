@@ -16,13 +16,15 @@ class OfflineAndPresenceTest {
         val clock = FakeClock(0L)
         val machine = PetStateMachine(clock, PetState(temperature = 90.0, broth = 10, totalEarnedBroth = 10, lastTickMs = 0L))
 
-        // 離線 20 小時：溫度 -60 (剩 30)，滷汁上限 48
+        // 離線 20 小時：溫度 -60 (剩 30)，滷汁上限為 12h * 60m * 1.5 * Lv1 = 1080
         clock.advanceMs(20 * 3_600_000L)
         val summary = machine.settleOfflineSession()
         assertNotNull(summary)
-        assertEquals(OfflineAndPresenceRules.OFFLINE_MAX_BROTH, summary.earnedBroth)
+        val expectedBroth = OfflineAndPresenceRules.calculateOfflineBroth(20 * 3_600_000L, level = 1)
+        assertEquals(1080, expectedBroth)
+        assertEquals(expectedBroth, summary.earnedBroth)
         assertEquals(30.0, summary.currentTemperature, 0.001)
-        assertEquals(58, machine.state.broth)
+        assertEquals(10 + expectedBroth, machine.state.broth)
     }
 
     @Test

@@ -14,6 +14,7 @@ import com.voc2048.neiloumei.core.mod.ModFeature
 import com.voc2048.neiloumei.core.mod.ModManifest
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.AccessorySlot
+import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.core.schedule.ScheduleActionKind
@@ -21,6 +22,8 @@ import com.voc2048.neiloumei.core.schedule.ScheduleCodec
 import com.voc2048.neiloumei.core.schedule.ScheduleEntry
 import com.voc2048.neiloumei.core.schedule.ScheduleOverlapResolver
 import com.voc2048.neiloumei.core.state.PetStateMachine
+import com.voc2048.neiloumei.render.skins.PetSkinRegistry
+import com.voc2048.neiloumei.render.skins.SkinSeries
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,19 +42,25 @@ class GiftAndExpeditionTest {
         assertTrue(machine.recordInputActivity(1))
         assertEquals(1, machine.state.pendingGifts)
 
-        // 冷卻 30 分鐘內不可再產出第二份禮物
-        clock.advanceMs(10 * 60_000L)
-        assertFalse(machine.recordInputActivity(1000))
-        assertEquals(1, machine.state.pendingGifts)
-
-        // 過了 30 分鐘可產出
-        clock.advanceMs(25 * 60_000L)
-        assertTrue(machine.recordInputActivity(1000))
-        assertEquals(2, machine.state.pendingGifts)
+        // 滿 5 個格前可連續獲得，滿 5 個格後才開始 30 分鐘冷卻
+        repeat(4) {
+            assertTrue(machine.recordInputActivity(1000))
+        }
+        assertEquals(5, machine.state.pendingGifts)
 
         val reward = machine.openGift(seed = 2)
         assertNotNull(reward)
-        assertEquals(1, machine.state.pendingGifts)
+        assertEquals(4, machine.state.pendingGifts)
+
+        // 冷卻 30 分鐘內不可再產出
+        clock.advanceMs(10 * 60_000L)
+        assertFalse(machine.recordInputActivity(1000))
+        assertEquals(4, machine.state.pendingGifts)
+
+        // 過了 30 分鐘可產出補滿第 5 格
+        clock.advanceMs(25 * 60_000L)
+        assertTrue(machine.recordInputActivity(1000))
+        assertEquals(5, machine.state.pendingGifts)
     }
 
     @Test
@@ -94,9 +103,9 @@ class GiftAndExpeditionTest {
         repeat(ExpeditionRules.MAX_FAIL_MARKS) {
             machine.setPresence(Presence.IN_POT)
             machine.tick()
-            // 模擬出發，出遊 5 小時後返程溫度必 < 15
+            // 模擬出發，出遊 8 小時後返程溫度必 < 15
             machine.startExpedition(ExpeditionLocation.STOVE_EDGE, 60)
-            clock.advanceMs(300 * 60_000L)
+            clock.advanceMs(480 * 60_000L)
             machine.checkExpeditionCompletion()
             // 恢復溫度準備下一次觸發失敗
             if (!machine.state.chilledThrough) {
@@ -425,5 +434,13 @@ class GiftAndExpeditionTest {
         assertEquals(120, idleMachine.state.maxBackupCount)
         assertEquals("en", idleMachine.state.languageCode)
         assertEquals(42L, idleMachine.state.totalUptimeSeconds)
+
+        // 測試 JSON 翻譯資源讀取與角色系列分類
+        assertEquals("Settings", I18n.t("menu.settings", "en"))
+        assertEquals("設定", I18n.t("menu.settings", "zh_TW"))
+        assertEquals(SkinSeries.AHCHA, PetSkinRegistry.seriesFor("tea_egg"))
+        assertTrue(PetSkinRegistry.optionsBySeries(SkinSeries.SILVER_CITY, emptySet()).isNotEmpty())
+        assertTrue(PetSkinRegistry.optionsBySeries(SkinSeries.ENDFIELD, emptySet()).isNotEmpty())
+        assertEquals(OfflineActivityResumeMode.ASK, idleMachine.state.offlineActivityResumeMode)
     }
 }

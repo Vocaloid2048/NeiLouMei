@@ -2,6 +2,7 @@ package com.voc2048.neiloumei.core.save
 
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
+import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.core.schedule.ScheduleCodec
@@ -55,6 +56,7 @@ data class SaveSnapshot(
     val maxBackupCount: Int = 48,
     val languageCode: String = "",
     val totalUptimeSeconds: Long = 0L,
+    val offlineActivityResumeMode: String = OfflineActivityResumeMode.ASK.name,
     val scheduleEncoded: String = "",
     val disabledModsEncoded: String = "",
     val inventoryEncoded: String = "",
@@ -103,6 +105,8 @@ data class SaveSnapshot(
             maxBackupCount = maxBackupCount.coerceIn(1, 1000),
             languageCode = languageCode,
             totalUptimeSeconds = totalUptimeSeconds.coerceAtLeast(0L),
+            offlineActivityResumeMode = runCatching { OfflineActivityResumeMode.valueOf(offlineActivityResumeMode) }
+                .getOrDefault(OfflineActivityResumeMode.ASK),
             scheduleEntries = ScheduleCodec.decode(scheduleEncoded),
             disabledModIds = disabledModsEncoded.split(',').filter { it.isNotBlank() }.toSet(),
             presenceDay = presenceDay,
@@ -171,6 +175,7 @@ data class SaveSnapshot(
             maxBackupCount = state.maxBackupCount.coerceIn(1, 1000),
             languageCode = state.languageCode,
             totalUptimeSeconds = state.totalUptimeSeconds.coerceAtLeast(0L),
+            offlineActivityResumeMode = state.offlineActivityResumeMode.name,
             scheduleEncoded = ScheduleCodec.encode(state.scheduleEntries),
             disabledModsEncoded = state.disabledModIds.joinToString(","),
             inventoryEncoded = encodeInventory(state.inventory),
@@ -205,18 +210,26 @@ data class SaveSnapshot(
                 exp.activityId ?: "",
                 exp.multiplier.toString(),
                 exp.earnedBroth.toString(),
+                exp.customTitle?.replace("|", "_") ?: "",
+                exp.customBrothPerMin?.toString() ?: "",
+                exp.customHeatCostPerMin?.toString() ?: "",
+                if (exp.customEndless) "1" else "0",
             ).joinToString("|")
         }
 
         private fun decodeExpedition(raw: String): ActiveExpedition? {
             if (raw.isBlank()) return null
             val parts = raw.split('|')
-            if (parts.size < 6) return null
+            if (parts.size < 3) return null
             val started = parts[1].toLongOrNull() ?: return null
             val duration = parts[2].toLongOrNull() ?: return null
-            val actId = parts[3].ifBlank { null }
-            val mul = parts[4].toIntOrNull() ?: 1
-            val earned = parts[5].toIntOrNull() ?: 0
+            val actId = parts.getOrNull(3)?.ifBlank { null }
+            val mul = parts.getOrNull(4)?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            val earned = parts.getOrNull(5)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+            val cTitle = parts.getOrNull(6)?.ifBlank { null }
+            val cBroth = parts.getOrNull(7)?.toDoubleOrNull()
+            val cHeat = parts.getOrNull(8)?.toDoubleOrNull()
+            val cEndless = parts.getOrNull(9) == "1"
             return ActiveExpedition(
                 locationId = parts[0],
                 startedAtMs = started,
@@ -224,6 +237,10 @@ data class SaveSnapshot(
                 activityId = actId,
                 multiplier = mul,
                 earnedBroth = earned,
+                customTitle = cTitle,
+                customBrothPerMin = cBroth,
+                customHeatCostPerMin = cHeat,
+                customEndless = cEndless,
             )
         }
     }

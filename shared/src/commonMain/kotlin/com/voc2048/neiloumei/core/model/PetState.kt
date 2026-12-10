@@ -13,6 +13,12 @@ enum class AccessorySlot(val title: String) {
     NECK("頸飾"),
 }
 
+enum class OfflineActivityResumeMode(val title: String) {
+    ASK("每次詢問"),
+    AUTO_RESUME("自動繼續"),
+    AUTO_SETTLE("自動結束並結算"),
+}
+
 /**
  * 阿茶與滷水鍋的不可變核心狀態快照（區分寵物本體 characterId 與承載物 containerId）。
  * Immutable core state snapshot separating pet characterId and containerId.
@@ -67,6 +73,7 @@ data class PetState(
     val maxBackupCount: Int = 48,
     val languageCode: String = "",
     val totalUptimeSeconds: Long = 0L,
+    val offlineActivityResumeMode: OfflineActivityResumeMode = OfflineActivityResumeMode.ASK,
     val scheduleEntries: List<ScheduleEntry> = emptyList(),
     val failMarks: Int = 0,
     val isDead: Boolean = false,

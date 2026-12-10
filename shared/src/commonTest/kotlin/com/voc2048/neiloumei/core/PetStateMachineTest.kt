@@ -22,15 +22,15 @@ class PetStateMachineTest {
         assertEquals(72.0, machine.tick().temperature, 0.001)
         assertEquals(TemperatureTier.BOILING, machine.state.temperatureTier)
 
-        // 外出探索 1 小時：-12
+        // 外出探索 1 小時：-8
         machine.setPresence(Presence.EXPEDITION)
         clock.advanceMs(3_600_000L)
-        assertEquals(60.0, machine.tick().temperature, 0.001)
+        assertEquals(64.0, machine.tick().temperature, 0.001)
         assertEquals(TemperatureTier.COOLING, machine.state.temperatureTier)
 
         // 離線 2 小時：-6
         clock.advanceMs(7_200_000L)
-        assertEquals(54.0, machine.tick(isOffline = true).temperature, 0.001)
+        assertEquals(58.0, machine.tick(isOffline = true).temperature, 0.001)
     }
 
     @Test

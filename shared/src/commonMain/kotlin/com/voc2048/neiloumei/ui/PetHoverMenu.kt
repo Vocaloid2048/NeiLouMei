@@ -166,8 +166,10 @@ fun PetHoverMenu(
                 )
             }
 
-            // 禮物獎勵水平捲動列（24dp x 24dp）與 CD 倒數
-            val cdRemainingMs = if (state.lastGiftGeneratedMs >= 0L && nowMs > 0L) {
+            // 禮物獎勵水平捲動列（24dp x 24dp）與 CD 倒數（滿 5 個後才開始計時）
+            val cdRemainingMs = if ((state.pendingGifts >= GiftRules.activeCap || state.lastGiftGeneratedMs >= 0L) &&
+                state.lastGiftGeneratedMs >= 0L && nowMs > 0L
+            ) {
                 (GiftRules.COOLDOWN_MS - (nowMs - state.lastGiftGeneratedMs)).coerceAtLeast(0L)
             } else {
                 0L
@@ -175,6 +177,8 @@ fun PetHoverMenu(
             val cdText = if (cdRemainingMs > 0L) {
                 val sec = (cdRemainingMs / 1000L).toInt()
                 "CD ${(sec / 60).toString().padStart(2, '0')}:${(sec % 60).toString().padStart(2, '0')}"
+            } else if (state.pendingGifts >= GiftRules.activeCap) {
+                "已滿 (${GiftRules.activeCap}/${GiftRules.activeCap})"
             } else {
                 "CD 就緒"
             }

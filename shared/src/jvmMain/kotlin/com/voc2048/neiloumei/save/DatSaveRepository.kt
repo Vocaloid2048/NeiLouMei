@@ -76,6 +76,7 @@ class DatSaveRepository(
                 maxBackupCount = (props.getProperty("maxBackupCount")?.toIntOrNull() ?: 48).coerceIn(1, 1000),
                 languageCode = props.getProperty("languageCode") ?: "",
                 totalUptimeSeconds = (props.getProperty("totalUptimeSeconds")?.toLongOrNull() ?: 0L).coerceAtLeast(0L),
+                offlineActivityResumeMode = props.getProperty("offlineActivityResumeMode") ?: "ASK",
                 scheduleEncoded = props.getProperty("scheduleEncoded") ?: "",
                 disabledModsEncoded = props.getProperty("disabledModsEncoded") ?: "",
                 inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
@@ -136,6 +137,7 @@ class DatSaveRepository(
             setProperty("maxBackupCount", snapshot.maxBackupCount.coerceIn(1, 1000).toString())
             setProperty("languageCode", snapshot.languageCode)
             setProperty("totalUptimeSeconds", snapshot.totalUptimeSeconds.coerceAtLeast(0L).toString())
+            setProperty("offlineActivityResumeMode", snapshot.offlineActivityResumeMode)
             setProperty("scheduleEncoded", snapshot.scheduleEncoded)
             setProperty("disabledModsEncoded", snapshot.disabledModsEncoded)
             setProperty("inventoryEncoded", snapshot.inventoryEncoded)
