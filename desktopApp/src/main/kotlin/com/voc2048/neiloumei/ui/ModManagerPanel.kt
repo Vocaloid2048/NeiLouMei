@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,13 +37,9 @@ import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.mod.DesktopModLoader
 import com.voc2048.neiloumei.render.PetLayersCanvas
-import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 import java.awt.Desktop
 import java.io.File
 import javax.imageio.ImageIO
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
  * 模組管理分頁：顯示本體內容 Mod 與掃描到的第三方 Mod，支援熱重載、開啟目錄與啟用／停用開關。
@@ -57,10 +52,25 @@ internal fun ModManagerPanel(
     onToggleMod: (String, Boolean) -> Unit,
     onRescanMods: () -> Unit,
 ) {
-    val modsDir = DesktopModLoader.modsDirectory()
     val theme = LocalAppTheme.current
     val lang = LocalAppLang.current
 
+    ModDirectoryCard(theme = theme, lang = lang, onRescanMods = onRescanMods)
+
+    mods.forEach { mod ->
+        ModItemCard(mod = mod, state = state, theme = theme, lang = lang, onToggleMod = onToggleMod)
+    }
+
+    ModSpecCard(theme = theme, lang = lang)
+}
+
+@Composable
+private fun ModDirectoryCard(
+    theme: AppThemePalette,
+    lang: String,
+    onRescanMods: () -> Unit,
+) {
+    val modsDir = DesktopModLoader.modsDirectory()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -96,105 +106,119 @@ internal fun ModManagerPanel(
             }
         }
     }
+}
 
-    mods.forEach { mod ->
-        val m = mod.manifest
-        val enabled = m.isBuiltin || m.id !in state.disabledModIds
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(theme.card)
-                .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ModIconView(mod = mod, theme = theme)
+@Composable
+private fun ModItemCard(
+    mod: LoadedMod,
+    state: PetState,
+    theme: AppThemePalette,
+    lang: String,
+    onToggleMod: (String, Boolean) -> Unit,
+) {
+    val m = mod.manifest
+    val enabled = m.isBuiltin || m.id !in state.disabledModIds
+    val isOfficial = m.isBuiltin || m.id == ModRegistry.SCHEDULE_MOD_ID
+    val modName = when (m.id) {
+        ModRegistry.BUILTIN_MOD_ID -> I18n.t("mods.core_name", lang)
+        ModRegistry.SCHEDULE_MOD_ID -> I18n.t("mods.schedule_name", lang)
+        else -> m.name
+    }
+    val modDesc = when (m.id) {
+        ModRegistry.BUILTIN_MOD_ID -> I18n.t("mods.core_desc", lang)
+        ModRegistry.SCHEDULE_MOD_ID -> I18n.t("mods.schedule_desc", lang)
+        else -> m.description
+    }
 
-            val isOfficial = m.isBuiltin || m.id == ModRegistry.SCHEDULE_MOD_ID
-            val modName = when (m.id) {
-                ModRegistry.BUILTIN_MOD_ID -> I18n.t("mods.core_name", lang)
-                ModRegistry.SCHEDULE_MOD_ID -> I18n.t("mods.schedule_name", lang)
-                else -> m.name
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
+            .padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ModIconView(mod = mod, theme = theme)
+
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(modName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                Text(
+                    text = when {
+                        m.isBuiltin -> I18n.t("mods.type_official_core", lang).replace("{0}", m.version)
+                        isOfficial -> I18n.t("mods.type_official_addon", lang).replace("{0}", m.version)
+                        else -> I18n.t("mods.type_third_party", lang).replace("{0}", m.version)
+                    },
+                    color = if (isOfficial) theme.primary else Color(0xFF4D8FD6),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(theme.background)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
             }
-            val modDesc = when (m.id) {
-                ModRegistry.BUILTIN_MOD_ID -> I18n.t("mods.core_desc", lang)
-                ModRegistry.SCHEDULE_MOD_ID -> I18n.t("mods.schedule_desc", lang)
-                else -> m.description
+            if (modDesc.isNotBlank()) {
+                Text(modDesc, fontSize = 12.sp, color = theme.mutedOnCard)
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            val metaText = if (isOfficial) {
+                I18n.t("mods.meta_official", lang).replace("{0}", m.author)
+            } else {
+                I18n.t("mods.meta_third_party", lang)
+                    .replace("{0}", m.author)
+                    .replace("{1}", m.id)
+                    .replace("{2}", "${mod.itemCount}")
+                    .replace("{3}", "${mod.activityCount}")
+                    .replace("{4}", "${mod.skinCount}")
+            }
+            Text(metaText, fontSize = 11.sp, color = theme.mutedOnCard)
+
+            val categories = mod.detectedCategories()
+            if (categories.isNotEmpty()) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text(modName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                    Text(
-                        text = when {
-                            m.isBuiltin -> I18n.t("mods.type_official_core", lang).replace("{0}", m.version)
-                            isOfficial -> I18n.t("mods.type_official_addon", lang).replace("{0}", m.version)
-                            else -> I18n.t("mods.type_third_party", lang).replace("{0}", m.version)
-                        },
-                        color = if (isOfficial) theme.primary else Color(0xFF4D8FD6),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(theme.background)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-                if (modDesc.isNotBlank()) {
-                    Text(modDesc, fontSize = 12.sp, color = theme.mutedOnCard)
-                }
-                val metaText = if (isOfficial) {
-                    I18n.t("mods.meta_official", lang).replace("{0}", m.author)
-                } else {
-                    I18n.t("mods.meta_third_party", lang)
-                        .replace("{0}", m.author)
-                        .replace("{1}", m.id)
-                        .replace("{2}", "${mod.itemCount}")
-                        .replace("{3}", "${mod.activityCount}")
-                        .replace("{4}", "${mod.skinCount}")
-                }
-                Text(metaText, fontSize = 11.sp, color = theme.mutedOnCard)
-
-                val categories = mod.detectedCategories()
-                if (categories.isNotEmpty()) {
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        categories.forEach { tag ->
-                            val localizedTag = ModFeature.fromRawOrNull(tag)?.let {
-                                I18n.t("mod_feature.${it.name.lowercase()}", lang)
-                            } ?: tag
-                            Text(
-                                text = localizedTag,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = theme.onCard,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(theme.background)
-                                    .border(1.dp, theme.borderColor, RoundedCornerShape(5.dp))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
-                        }
+                    categories.forEach { tag ->
+                        val localizedTag = ModFeature.fromRawOrNull(tag)?.let {
+                            I18n.t("mod_feature.${it.name.lowercase()}", lang)
+                        } ?: tag
+                        Text(
+                            text = localizedTag,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = theme.onCard,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(theme.background)
+                                .border(1.dp, theme.borderColor, RoundedCornerShape(5.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
                     }
                 }
             }
-
-            Switch(
-                checked = enabled,
-                enabled = !m.isBuiltin,
-                onCheckedChange = { onToggleMod(m.id, it) },
-            )
         }
-    }
 
+        Switch(
+            checked = enabled,
+            enabled = !m.isBuiltin,
+            onCheckedChange = { onToggleMod(m.id, it) },
+        )
+    }
+}
+
+@Composable
+private fun ModSpecCard(
+    theme: AppThemePalette,
+    lang: String,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
