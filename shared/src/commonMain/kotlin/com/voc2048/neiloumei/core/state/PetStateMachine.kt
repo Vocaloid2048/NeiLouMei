@@ -721,19 +721,26 @@ class PetStateMachine(
         if (state.pendingGifts <= 0) return null
         val reward = GiftRules.rollReward(seed)
         val nextInv = state.inventory.toMutableMap()
+        var nextAccessories = state.unlockedAccessories
         if (reward.itemId != null) {
-            nextInv[reward.itemId] = (nextInv[reward.itemId] ?: 0) + 1
+            val shopItem = ShopCatalog.findById(reward.itemId)
+            if (shopItem?.accessorySlot != null) {
+                nextAccessories = nextAccessories + reward.itemId
+            } else {
+                nextInv[reward.itemId] = (nextInv[reward.itemId] ?: 0) + 1
+            }
         }
-        val nextSkins = if (reward.unlockedSkinId != null) {
-            state.unlockedSkins + reward.unlockedSkinId
+        val nextContainers = if (reward.unlockedContainerId != null) {
+            state.unlockedContainers + reward.unlockedContainerId
         } else {
-            state.unlockedSkins
+            state.unlockedContainers
         }
         state = state.copy(
             pendingGifts = state.pendingGifts - 1,
             inventory = nextInv,
             charcoalCount = nextInv[ShopCatalog.CHARCOAL_ID] ?: state.charcoalCount,
-            unlockedSkins = nextSkins,
+            unlockedAccessories = nextAccessories,
+            unlockedContainers = nextContainers,
             action = PetAction.OPEN,
             actionUntilMs = clock.nowMs() + STOKE_DURATION_MS,
         )

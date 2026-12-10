@@ -7,6 +7,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
+import com.voc2048.neiloumei.core.i18n.I18n
+
 data class AppThemePalette(
     val id: String,
     val name: String,
@@ -15,12 +17,19 @@ data class AppThemePalette(
     val background: Color,
     val card: Color,
 ) {
-    val isDark: Boolean get() = background.luminance() < 0.35f
-    val onPrimary: Color get() = if (primary.luminance() < 0.5f) Color(0xFFFFFBF5) else Color(0xFF1F1812)
-    val onBackground: Color get() = if (isDark) Color(0xFFF5EFE8) else Color(0xFF2B2118)
-    val onCard: Color get() = if (card.luminance() < 0.38f) Color(0xFFF5EFE8) else Color(0xFF2B2118)
-    val mutedOnCard: Color get() = if (card.luminance() < 0.38f) Color(0xFFCBBFB2) else Color(0xFF6B5544)
-    val borderColor: Color get() = secondary.copy(alpha = 0.7f)
+    val isDark: Boolean get() = background.luminance() < 0.20f
+    val onPrimary: Color get() = if (primary.luminance() < 0.24f) Color(0xFFFFFBF5) else Color(0xFF1F1812)
+    val onSecondary: Color get() = if (secondary.luminance() < 0.24f) Color(0xFFFFFBF5) else Color(0xFF1F1812)
+    val onBackground: Color get() = if (isDark) Color(0xFFF5EFE8) else Color(0xFF1F1812)
+    val onCard: Color get() = if (card.luminance() < 0.20f) Color(0xFFF5EFE8) else Color(0xFF1F1812)
+    val mutedOnCard: Color get() = if (card.luminance() < 0.20f) Color(0xFFD9D0C7) else Color(0xFF5A4636)
+    val borderColor: Color get() = secondary.copy(alpha = 0.72f)
+
+    fun localizedName(langCode: String): String {
+        val key = "theme.$id"
+        val translated = I18n.t(key, langCode)
+        return if (translated == key) name else translated
+    }
 
     fun toColorScheme(): ColorScheme = if (isDark) {
         darkColorScheme(
@@ -29,9 +38,9 @@ data class AppThemePalette(
             primaryContainer = primary,
             onPrimaryContainer = onPrimary,
             secondary = secondary,
-            onSecondary = onCard,
+            onSecondary = onSecondary,
             secondaryContainer = secondary,
-            onSecondaryContainer = onCard,
+            onSecondaryContainer = onSecondary,
             background = background,
             onBackground = onBackground,
             surface = card,
@@ -52,9 +61,9 @@ data class AppThemePalette(
             primaryContainer = primary,
             onPrimaryContainer = onPrimary,
             secondary = secondary,
-            onSecondary = onCard,
+            onSecondary = onSecondary,
             secondaryContainer = secondary,
-            onSecondaryContainer = onCard,
+            onSecondaryContainer = onSecondary,
             background = background,
             onBackground = onBackground,
             surface = card,
