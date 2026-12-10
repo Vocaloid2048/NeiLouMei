@@ -22,11 +22,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,9 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindow
-import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberDialogState
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.economy.ShopCategory
 import com.voc2048.neiloumei.core.economy.ShopItem
@@ -91,7 +85,89 @@ internal fun FeedShopPanel(
     var sortMode by remember { mutableStateOf(ShopSortMode.DEFAULT) }
     var pendingRequest by remember { mutableStateOf<QuantityRequest?>(null) }
 
-    // 免費自動餵食與自動購買開關列（分為必需品與禮物）
+    FeedAutoSwitchesBar(
+        state = state,
+        theme = theme,
+        lang = lang,
+        onToggleAutoFeed = onToggleAutoFeed,
+        onToggleAutoBuyNecessities = onToggleAutoBuyNecessities,
+        onToggleAutoBuyGift = onToggleAutoBuyGift,
+    )
+
+    FeedCategoryChips(
+        selectedCategory = selectedCategory,
+        lang = lang,
+        onSelectCategory = { selectedCategory = it },
+    )
+
+    FeedSearchAndSortBar(
+        searchQuery = searchQuery,
+        sortMode = sortMode,
+        lang = lang,
+        onSearchChange = { searchQuery = it },
+        onSortChange = { sortMode = it },
+    )
+
+    val allItems = ShopCatalog.items + ModRegistry.activeCustomItems(state.disabledModIds)
+    val filtered = allItems
+        .filter { item ->
+            val localizedItemName = I18n.t("item.${item.id}", lang).let {
+                if (it == "item.${item.id}") item.name else it
+            }
+            (selectedCategory == null || item.category == selectedCategory) &&
+                (searchQuery.isBlank() ||
+                    item.name.contains(searchQuery.trim(), ignoreCase = true) ||
+                    localizedItemName.contains(searchQuery.trim(), ignoreCase = true))
+        }
+        .sortedWith(
+            compareByDescending<ShopItem> { it.id in state.starredItemIds }
+                .thenComparator { a, b ->
+                    when (sortMode) {
+                        ShopSortMode.DEFAULT -> 0
+                        ShopSortMode.PRICE_ASC -> a.price.compareTo(b.price)
+                        ShopSortMode.PRICE_DESC -> b.price.compareTo(a.price)
+                        ShopSortMode.OWNED_DESC -> state.itemCount(b.id).compareTo(state.itemCount(a.id))
+                    }
+                },
+        )
+
+    FeedShopGrid(
+        items = filtered,
+        state = state,
+        theme = theme,
+        lang = lang,
+        onToggleStar = onToggleStar,
+        onUse = { pendingRequest = QuantityRequest(it, QuantityMode.USE) },
+        onBuy = { pendingRequest = QuantityRequest(it, QuantityMode.BUY) },
+    )
+
+    pendingRequest?.let { req ->
+        QuantityPickerDialog(
+            request = req,
+            broth = state.broth,
+            owned = state.itemCount(req.item.id),
+            onConfirm = { qty ->
+                if (req.mode == QuantityMode.BUY) {
+                    onBuyItem(req.item.id, qty)
+                } else {
+                    onUseItem(req.item.id, qty)
+                }
+                pendingRequest = null
+            },
+            onDismiss = { pendingRequest = null },
+        )
+    }
+}
+
+@Composable
+private fun FeedAutoSwitchesBar(
+    state: PetState,
+    theme: AppThemePalette,
+    lang: String,
+    onToggleAutoFeed: (Boolean) -> Unit,
+    onToggleAutoBuyNecessities: (Boolean) -> Unit,
+    onToggleAutoBuyGift: (Boolean) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -124,8 +200,14 @@ internal fun FeedShopPanel(
             Switch(checked = state.autoBuyGiftEnabled, onCheckedChange = onToggleAutoBuyGift)
         }
     }
+}
 
-    // 分類 Chip Bar
+@Composable
+private fun FeedCategoryChips(
+    selectedCategory: ShopCategory?,
+    lang: String,
+    onSelectCategory: (ShopCategory?) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -135,18 +217,26 @@ internal fun FeedShopPanel(
         FilterChipPill(
             label = I18n.t("feed.cat_all", lang),
             selected = selectedCategory == null,
-            onClick = { selectedCategory = null },
+            onClick = { onSelectCategory(null) },
         )
         ShopCategory.entries.forEach { category ->
             FilterChipPill(
                 label = I18n.t("feed.cat_" + category.name.lowercase(), lang),
                 selected = selectedCategory == category,
-                onClick = { selectedCategory = category },
+                onClick = { onSelectCategory(category) },
             )
         }
     }
+}
 
-    // 搜尋與排序列
+@Composable
+private fun FeedSearchAndSortBar(
+    searchQuery: String,
+    sortMode: ShopSortMode,
+    lang: String,
+    onSearchChange: (String) -> Unit,
+    onSortChange: (ShopSortMode) -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -154,7 +244,7 @@ internal fun FeedShopPanel(
     ) {
         OutlinedTextField(
             value = searchQuery,
-            onValueChange = { searchQuery = it },
+            onValueChange = onSearchChange,
             singleLine = true,
             placeholder = { Text(I18n.t("feed.search_placeholder", lang), fontSize = 13.sp) },
             modifier = Modifier.weight(1f),
@@ -164,37 +254,24 @@ internal fun FeedShopPanel(
                 FilterChipPill(
                     label = I18n.t(mode.labelKey, lang),
                     selected = sortMode == mode,
-                    onClick = { sortMode = mode },
+                    onClick = { onSortChange(mode) },
                 )
             }
         }
     }
+}
 
-    // 過濾＋星號置頂＋排序（含已啟用的第三方 Mod 物品）
-    val allItems = ShopCatalog.items + ModRegistry.activeCustomItems(state.disabledModIds)
-    val filtered = allItems
-        .filter { item ->
-            val localizedItemName = I18n.t("item.${item.id}", lang).let {
-                if (it == "item.${item.id}") item.name else it
-            }
-            (selectedCategory == null || item.category == selectedCategory) &&
-                (searchQuery.isBlank() ||
-                    item.name.contains(searchQuery.trim(), ignoreCase = true) ||
-                    localizedItemName.contains(searchQuery.trim(), ignoreCase = true))
-        }
-        .sortedWith(
-            compareByDescending<ShopItem> { it.id in state.starredItemIds }
-                .thenComparator { a, b ->
-                    when (sortMode) {
-                        ShopSortMode.DEFAULT -> 0
-                        ShopSortMode.PRICE_ASC -> a.price.compareTo(b.price)
-                        ShopSortMode.PRICE_DESC -> b.price.compareTo(a.price)
-                        ShopSortMode.OWNED_DESC -> state.itemCount(b.id).compareTo(state.itemCount(a.id))
-                    }
-                },
-        )
-
-    if (filtered.isEmpty()) {
+@Composable
+private fun FeedShopGrid(
+    items: List<ShopItem>,
+    state: PetState,
+    theme: AppThemePalette,
+    lang: String,
+    onToggleStar: (String) -> Unit,
+    onUse: (ShopItem) -> Unit,
+    onBuy: (ShopItem) -> Unit,
+) {
+    if (items.isEmpty()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -214,36 +291,19 @@ internal fun FeedShopPanel(
                 .fillMaxWidth()
                 .heightIn(min = 160.dp, max = 500.dp),
         ) {
-            items(filtered, key = { it.id }) { item ->
+            items(items, key = { it.id }) { item ->
                 ShopItemCard(
                     item = item,
                     owned = state.itemCount(item.id),
                     starred = item.id in state.starredItemIds,
                     canAfford = state.broth >= item.price,
                     onToggleStar = { onToggleStar(item.id) },
-                    onClickUse = { pendingRequest = QuantityRequest(item, QuantityMode.USE) },
-                    onClickBuy = { pendingRequest = QuantityRequest(item, QuantityMode.BUY) },
+                    onClickUse = { onUse(item) },
+                    onClickBuy = { onBuy(item) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-    }
-
-    pendingRequest?.let { req ->
-        QuantityPickerDialog(
-            request = req,
-            broth = state.broth,
-            owned = state.itemCount(req.item.id),
-            onConfirm = { qty ->
-                if (req.mode == QuantityMode.BUY) {
-                    onBuyItem(req.item.id, qty)
-                } else {
-                    onUseItem(req.item.id, qty)
-                }
-                pendingRequest = null
-            },
-            onDismiss = { pendingRequest = null },
-        )
     }
 }
 
