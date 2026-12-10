@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voc2048.neiloumei.core.expedition.ActivityType
+import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
@@ -141,8 +143,13 @@ fun PetRoot(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val expTitle = activeExp.activityId?.let { id ->
+                            ActivityType.entries.firstOrNull { it.id == id }?.let { I18n.t("act.${it.id}", langCode) }
+                        } ?: ExpeditionLocation.entries.firstOrNull { it.id == activeExp.locationId }?.let {
+                            I18n.t("exp.${it.id}", langCode)
+                        } ?: activeExp.displayTitle()
                         Text(
-                            text = activeExp.displayTitle() + if (activeExp.multiplier > 1) " ×${activeExp.multiplier}" else "",
+                            text = expTitle + if (activeExp.multiplier > 1) " ×${activeExp.multiplier}" else "",
                             color = Color(0xFFEED9B7),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,

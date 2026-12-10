@@ -64,17 +64,17 @@ internal fun ActivityExpeditionPanel(
     val lang = LocalAppLang.current
     if (state.isDead || state.chilledThrough) {
         val level = state.levelProgress.level
-        val title = if (state.isDead) "心情歸零已倒下" else "涼透鎖定中"
+        val title = if (state.isDead) I18n.t("activity.dead_title", lang) else I18n.t("activity.chilled_title", lang)
         val desc = if (state.isDead) {
             if (level > 1) {
-                "熱度過低導致心情跌至 -100。可免費復活${state.petName}（經驗等級扣減 1 等）。"
+                I18n.t("activity.dead_desc_lvl_gt_1", lang).replace("{0}", state.petName)
             } else {
-                "熱度過低導致心情跌至 -100。可免費復活${state.petName}（Lv 1 不扣等級）。"
+                I18n.t("activity.dead_desc_lvl_1", lang).replace("{0}", state.petName)
             }
         } else {
             val revivePct = ((state.naturalReviveProgressMs.toDouble() / ExpeditionRules.NATURAL_REVIVE_DURATION_MS) * 100.0)
                 .roundToInt().coerceIn(0, 100)
-            "連續失敗 3 次進入涼透，熱度上限壓在 20。維持熱度 ≥ 50 達 6 小時可自然恢復（進度 $revivePct%），或付 ${ExpeditionRules.REVIVE_BROTH_COST} 滷汁立即復活。"
+            I18n.t("activity.chilled_desc", lang).replace("{0}", "$revivePct").replace("{1}", "${ExpeditionRules.REVIVE_BROTH_COST}")
         }
         Column(
             modifier = Modifier
@@ -93,9 +93,9 @@ internal fun ActivityExpeditionPanel(
                 shape = RoundedCornerShape(8.dp),
             ) {
                 val btnText = if (state.isDead) {
-                    if (level > 1) "免費復活（等級 -1）" else "免費復活"
+                    if (level > 1) I18n.t("activity.btn_revive_free_delevel", lang) else I18n.t("activity.btn_revive_free", lang)
                 } else {
-                    "付 ${ExpeditionRules.REVIVE_BROTH_COST} 滷汁復活"
+                    I18n.t("activity.btn_revive_broth", lang).replace("{0}", "${ExpeditionRules.REVIVE_BROTH_COST}")
                 }
                 Text(btnText, fontWeight = FontWeight.Bold)
             }
@@ -108,10 +108,10 @@ internal fun ActivityExpeditionPanel(
         val elapsedMin = ((nowMs - activeExp.startedAtMs).coerceAtLeast(0L) / 60_000L)
         val totalMin = (activeExp.durationMs / 60_000L).coerceAtLeast(1L)
         val timeSummary = if (activeExp.isEndless) {
-            "已進行 $elapsedMin 分鐘（無盡模式）"
+            I18n.t("activity.active_endless_summary", lang).replace("{0}", "$elapsedMin")
         } else {
             val remainingMin = ((activeExp.endsAtMs - nowMs).coerceAtLeast(0L) / 60_000L)
-            "剩餘約 $remainingMin 分鐘（總計 $totalMin 分鐘）"
+            I18n.t("activity.active_timed_summary", lang).replace("{0}", "$remainingMin").replace("{1}", "$totalMin")
         }
         Column(
             modifier = Modifier
@@ -122,11 +122,15 @@ internal fun ActivityExpeditionPanel(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val prefix = if (activeExp.isActivity) "進行中" else "正在出遊"
+            val prefix = if (activeExp.isActivity) I18n.t("activity.active_prefix_activity", lang) else I18n.t("activity.active_prefix_expedition", lang)
             val mulText = if (activeExp.multiplier > 1) "（×${activeExp.multiplier}）" else ""
             Text("$prefix：${activeExp.displayTitle()}$mulText", color = theme.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(
-                text = "$timeSummary · 已獲得滷汁 +${activeExp.earnedBroth} · 熱度 ${state.temperature.roundToInt()} · 心情 ${state.mood}",
+                text = I18n.t("activity.active_status_line", lang)
+                    .replace("{0}", timeSummary)
+                    .replace("{1}", "${activeExp.earnedBroth}")
+                    .replace("{2}", "${state.temperature.roundToInt()}")
+                    .replace("{3}", "${state.mood}"),
                 color = theme.mutedOnCard,
                 fontSize = 13.sp,
             )
@@ -135,7 +139,7 @@ internal fun ActivityExpeditionPanel(
                 shape = RoundedCornerShape(8.dp),
             ) {
                 Text(
-                    text = if (activeExp.isActivity) "提前結束／停止" else "提前召回（按比例 60% 滷汁，無寶箱）",
+                    text = if (activeExp.isActivity) I18n.t("activity.btn_recall_activity", lang) else I18n.t("activity.btn_recall_expedition", lang),
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -212,13 +216,13 @@ internal fun ActivityExpeditionPanel(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = act.title,
+                            text = I18n.t("act.${act.id}", lang),
                             color = if (selected) theme.onPrimary else theme.onCard,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "+${formatOneDecimal(act.brothPerMin)}/分",
+                            text = "+${formatOneDecimal(act.brothPerMin)}${I18n.t("activity.per_min", lang)}",
                             color = if (selected) theme.onPrimary.copy(alpha = 0.85f) else theme.mutedOnCard,
                             fontSize = 11.sp,
                         )
@@ -257,7 +261,7 @@ internal fun ActivityExpeditionPanel(
 
             // 右側詳細資料、影響數值、倍率與節點時長進度條
             val activeBuiltIn = selectedActivity ?: ActivityType.STUDY
-            val activeTitle = selectedCustom?.title ?: activeBuiltIn.title
+            val activeTitle = selectedCustom?.title ?: I18n.t("act.${activeBuiltIn.id}", lang)
             val isEndless = selectedCustom?.isEndless ?: activeBuiltIn.isEndless
             val brothRate = selectedCustom?.let { it.brothPerMin * selectedMultiplier }
                 ?: ActivityRules.brothPerMin(activeBuiltIn, selectedMultiplier)
@@ -275,7 +279,7 @@ internal fun ActivityExpeditionPanel(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "$activeTitle · 詳細數值",
+                    text = I18n.t("activity.detail_title", lang).replace("{0}", activeTitle),
                     color = theme.onCard,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
@@ -408,9 +412,9 @@ internal fun ActivityExpeditionPanel(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("選擇出遊地點（出遊期間阿茶會暫時離鍋）", color = theme.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(I18n.t("activity.expedition_select_title", lang).replace("{0}", state.petName), color = theme.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Text(
-            text = "提醒：若透過「日程表」自動出遊時熱度或心情不足，將依「投餵」分頁開啟的自動購買設定先行補給後再出發。",
+            text = I18n.t("activity.expedition_notice", lang),
             color = theme.primary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
@@ -432,19 +436,20 @@ internal fun ActivityExpeditionPanel(
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
+                    val locTitle = I18n.t("exp.${loc.id}", lang)
                     Text(
-                        text = if (unlocked) loc.title else "${loc.title} (Lv${loc.unlockLevel})",
+                        text = if (unlocked) locTitle else "$locTitle (Lv${loc.unlockLevel})",
                         color = if (selected) theme.onPrimary else if (unlocked) theme.onCard else theme.mutedOnCard.copy(alpha = 0.55f),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "門檻 ${loc.minTemp.roundToInt()} · 費用 ${loc.costBroth}",
+                        text = I18n.t("activity.expedition_door", lang).replace("{0}", "${loc.minTemp.roundToInt()}").replace("{1}", "${loc.costBroth}"),
                         color = if (selected) theme.onPrimary.copy(alpha = 0.85f) else theme.mutedOnCard,
                         fontSize = 11.sp,
                     )
                     Text(
-                        text = "報酬 ${loc.minReward}-${loc.maxReward}",
+                        text = I18n.t("activity.expedition_reward", lang).replace("{0}", "${loc.minReward}").replace("{1}", "${loc.maxReward}"),
                         color = if (selected) theme.onPrimary.copy(alpha = 0.85f) else theme.mutedOnCard,
                         fontSize = 11.sp,
                     )
@@ -452,11 +457,11 @@ internal fun ActivityExpeditionPanel(
             }
         }
 
-        Text("選擇時長", color = theme.onCard, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(I18n.t("activity.expedition_duration_title", lang), color = theme.onCard, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             selectedLoc.durationsMinutes.forEach { min ->
                 val selected = min == selectedDurationMin
-                val label = if (min >= 60) "${min / 60} 小時" else "$min 分鐘"
+                val label = if (min >= 60) "${min / 60} ${I18n.t("activity.unit_hour", lang)}" else "$min ${I18n.t("activity.unit_min", lang)}"
                 Text(
                     text = label,
                     color = if (selected) theme.onPrimary else theme.onCard,
@@ -483,7 +488,7 @@ internal fun ActivityExpeditionPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "返程時預計熱度：$estimatedTemp / 100" + if (estimatedTemp < 15) "（注意：低於 15 會累積失敗！）" else "",
+                text = I18n.t("activity.expedition_est_temp", lang).replace("{0}", "$estimatedTemp") + if (estimatedTemp < 15) I18n.t("activity.expedition_low_temp_warn", lang) else "",
                 color = if (estimatedTemp < 15) Color(0xFFD9534F) else theme.onCard,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -493,7 +498,7 @@ internal fun ActivityExpeditionPanel(
                 enabled = canStart,
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("派${state.petName}出遊 (${selectedLoc.costBroth} 滷汁)", fontWeight = FontWeight.Bold)
+                Text(I18n.t("activity.expedition_start_btn", lang).replace("{0}", state.petName).replace("{1}", "${selectedLoc.costBroth}"), fontWeight = FontWeight.Bold)
             }
         }
     }

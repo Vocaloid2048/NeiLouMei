@@ -173,20 +173,20 @@ internal fun AppearancePanel(
 
                     AppearanceTab.CONTAINER -> {
                         val containers = listOf(
-                            "lou_mei_pot" to "滷水鍋",
-                            "meadow_mat" to "草地墊",
-                            "bamboo_steamer" to "竹蒸籠",
-                            "porcelain_bowl" to "青花瓷碗",
-                            "hot_spring" to "溫泉木桶",
+                            "lou_mei_pot",
+                            "meadow_mat",
+                            "bamboo_steamer",
+                            "porcelain_bowl",
+                            "hot_spring",
                         )
                         containers.chunked(3).forEach { rowContainers ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                rowContainers.forEach { (id, title) ->
+                                rowContainers.forEach { id ->
                                     VisualOptionCard(
-                                        title = title,
+                                        title = I18n.t("container.$id", lang),
                                         selected = state.containerId == id,
                                         enabled = true,
                                         onClick = { onSelectContainer(id) },
@@ -237,8 +237,11 @@ internal fun AppearancePanel(
                             }
                             slotItems.forEach { item ->
                                 val unlocked = item.id in state.unlockedAccessories
+                                val itemName = I18n.t("item.${item.id}", lang).let {
+                                    if (it == "item.${item.id}") item.name else it
+                                }
                                 VisualOptionCard(
-                                    title = if (unlocked) item.name else "${item.name}${I18n.t("appearance.need_buy", lang)}",
+                                    title = if (unlocked) itemName else "$itemName${I18n.t("appearance.need_buy", lang)}",
                                     selected = currentEquipped == item.id,
                                     enabled = unlocked,
                                     onClick = { onEquipAccessory(slot, item.id) },
@@ -303,12 +306,12 @@ internal fun AppearancePanel(
                 fontWeight = FontWeight.Bold,
             )
             val previewOptions: List<Pair<String?, String>> = listOf(
-                null to "待機",
-                "study" to "讀書",
-                "coding" to "編程",
-                "singing" to "唱歌",
-                "rolling" to "翻滾",
-                "workout" to "操肌",
+                null to I18n.t("appearance.idle", lang).let { if (it == "appearance.idle") "Idle" else it },
+                "study" to I18n.t("act.study", lang),
+                "coding" to I18n.t("act.coding", lang),
+                "singing" to I18n.t("act.singing", lang),
+                "rolling" to I18n.t("act.rolling", lang),
+                "workout" to I18n.t("act.workout", lang),
             )
             previewOptions.chunked(3).forEach { rowOpts ->
                 Row(

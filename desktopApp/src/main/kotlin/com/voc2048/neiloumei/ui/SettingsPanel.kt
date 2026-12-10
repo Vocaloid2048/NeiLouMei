@@ -57,20 +57,20 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private enum class SettingsTab(val title: String) {
-    ALL("全部"),
-    PET("桌寵"),
-    PERFORMANCE("效能"),
-    SOCIAL("互動"),
-    SYSTEM("系統"),
-    ABOUT("關於"),
+private enum class SettingsTab(val titleKey: String) {
+    ALL("settings.tab_all"),
+    PET("settings.tab_pet"),
+    PERFORMANCE("settings.tab_performance"),
+    SOCIAL("settings.tab_social"),
+    SYSTEM("settings.tab_system"),
+    ABOUT("settings.tab_about"),
 }
 
-private enum class ThemeColorSlot(val label: String) {
-    PRIMARY("主色調"),
-    SECONDARY("副色調"),
-    BACKGROUND("背景色"),
-    CARD("卡片色"),
+private enum class ThemeColorSlot(val labelKey: String) {
+    PRIMARY("settings.color_primary"),
+    SECONDARY("settings.color_secondary"),
+    BACKGROUND("settings.color_background"),
+    CARD("settings.color_card"),
 }
 
 @Composable
@@ -144,7 +144,7 @@ internal fun ColumnScope.SettingsPanel(
         if (selectedTab != SettingsTab.ALL && selectedTab != tab) return false
         val q = searchQuery.trim()
         if (q.isEmpty()) return true
-        return keywords.any { it.contains(q, ignoreCase = true) } || tab.title.contains(q, ignoreCase = true)
+        return keywords.any { it.contains(q, ignoreCase = true) } || I18n.t(tab.titleKey, langCode).contains(q, ignoreCase = true)
     }
 
     // 搜尋欄與分類 Chip 列
@@ -173,7 +173,7 @@ internal fun ColumnScope.SettingsPanel(
             SettingsTab.entries.forEach { tab ->
                 val selected = selectedTab == tab
                 Text(
-                    text = tab.title,
+                    text = I18n.t(tab.titleKey, langCode),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (selected) theme.onPrimary else theme.onCard,
@@ -196,7 +196,7 @@ internal fun ColumnScope.SettingsPanel(
         "名字", "主人", "生日", "音效", "音量", "置頂", "縮放", "大小", "透明度", "漸變",
     )
     if (showPetSection) {
-        SubCategoryHeader("桌寵", theme)
+        SubCategoryHeader(I18n.t("settings.header_pet", langCode), theme)
     }
 
     if (matches(SettingsTab.PET, "名字", "改名", "主人", "生日")) {
@@ -209,7 +209,7 @@ internal fun ColumnScope.SettingsPanel(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("桌寵與主人資料", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+            Text(I18n.t("settings.profile_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -219,7 +219,7 @@ internal fun ColumnScope.SettingsPanel(
                     value = renameDraft,
                     onValueChange = onDraftChange,
                     singleLine = true,
-                    label = { Text("桌寵名字") },
+                    label = { Text(I18n.t("settings.pet_name_label", langCode)) },
                     modifier = Modifier.weight(1f),
                 )
                 Button(
@@ -227,7 +227,7 @@ internal fun ColumnScope.SettingsPanel(
                     enabled = renameDraft.trim().isNotEmpty(),
                     shape = RoundedCornerShape(8.dp),
                 ) {
-                    Text("儲存", fontWeight = FontWeight.Bold)
+                    Text(I18n.t("settings.btn_save", langCode), fontWeight = FontWeight.Bold)
                 }
             }
             Row(
@@ -239,21 +239,21 @@ internal fun ColumnScope.SettingsPanel(
                     value = ownerNameDraft,
                     onValueChange = { if (it.length <= 16) ownerNameDraft = it },
                     singleLine = true,
-                    label = { Text("主人名字") },
+                    label = { Text(I18n.t("settings.owner_name_label", langCode)) },
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
                     value = ownerBirthdayDraft,
                     onValueChange = { if (it.length <= 10) ownerBirthdayDraft = it },
                     singleLine = true,
-                    label = { Text("主人生日 (MM-DD)") },
+                    label = { Text(I18n.t("settings.owner_birthday_label", langCode)) },
                     modifier = Modifier.weight(1f),
                 )
                 Button(
                     onClick = { onSaveOwnerProfile(ownerNameDraft, ownerBirthdayDraft) },
                     shape = RoundedCornerShape(8.dp),
                 ) {
-                    Text("套用", fontWeight = FontWeight.Bold)
+                    Text(I18n.t("settings.btn_apply", langCode), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -269,14 +269,14 @@ internal fun ColumnScope.SettingsPanel(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("桌寵音效音量", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-            VolumeSliderRow("總音量", state.masterVolume, theme) { v ->
+            Text(I18n.t("settings.volume_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+            VolumeSliderRow(I18n.t("settings.vol_master", langCode), state.masterVolume, theme) { v ->
                 onChangeVolumes(v, state.petSoundVolume, state.uiSoundVolume)
             }
-            VolumeSliderRow("桌寵聲音", state.petSoundVolume, theme) { v ->
+            VolumeSliderRow(I18n.t("settings.vol_pet", langCode), state.petSoundVolume, theme) { v ->
                 onChangeVolumes(state.masterVolume, v, state.uiSoundVolume)
             }
-            VolumeSliderRow("界面聲音", state.uiSoundVolume, theme) { v ->
+            VolumeSliderRow(I18n.t("settings.vol_ui", langCode), state.uiSoundVolume, theme) { v ->
                 onChangeVolumes(state.masterVolume, state.petSoundVolume, v)
             }
         }
@@ -294,8 +294,8 @@ internal fun ColumnScope.SettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("桌寵置頂", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                Text("永遠保持在最上層，不被其他視窗遮擋", fontSize = 11.sp, color = theme.mutedOnCard)
+                Text(I18n.t("settings.always_on_top_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                Text(I18n.t("settings.always_on_top_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
             }
             Switch(checked = state.alwaysOnTop, onCheckedChange = onToggleAlwaysOnTop)
         }
@@ -318,7 +318,7 @@ internal fun ColumnScope.SettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "桌寵縮放大小 (${(petScale * 100).roundToInt()}% · ${currentPx}×$currentPx)",
+                    text = I18n.t("settings.scale_title", langCode).replace("{0}", "${(petScale * 100).roundToInt()}").replace("{1}", "$currentPx"),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = theme.onCard,
@@ -331,7 +331,7 @@ internal fun ColumnScope.SettingsPanel(
                         value = customSizeDraft,
                         onValueChange = { if (it.length <= 3 && it.all(Char::isDigit)) customSizeDraft = it },
                         singleLine = true,
-                        label = { Text("寬高") },
+                        label = { Text(I18n.t("settings.scale_width_height", langCode)) },
                         modifier = Modifier.width(88.dp),
                     )
                     Button(
@@ -343,7 +343,7 @@ internal fun ColumnScope.SettingsPanel(
                         },
                         shape = RoundedCornerShape(8.dp),
                     ) {
-                        Text("套用")
+                        Text(I18n.t("settings.btn_apply", langCode))
                     }
                 }
             }
@@ -404,7 +404,7 @@ internal fun ColumnScope.SettingsPanel(
         ) {
             val pct = (state.hoverOpacity * 100f).roundToInt()
             Text(
-                text = "滑鼠懸浮桌寵透明度 ($pct%)（懸浮資訊卡維持 100% 不受影響）",
+                text = I18n.t("settings.opacity_title", langCode).replace("{0}", "$pct"),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = theme.onCard,
@@ -445,7 +445,7 @@ internal fun ColumnScope.SettingsPanel(
     // 2. 效能
     // =========================================================================
     if (matches(SettingsTab.PERFORMANCE, "遊戲模式", "全螢幕", "幀率", "FPS")) {
-        SubCategoryHeader("效能", theme)
+        SubCategoryHeader(I18n.t("settings.header_performance", langCode), theme)
     }
 
     if (matches(SettingsTab.PERFORMANCE, "遊戲模式", "全螢幕", "隱藏", "效能")) {
@@ -464,8 +464,8 @@ internal fun ColumnScope.SettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("遊戲模式（手動隱藏、暫停動畫與聲音）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                    Text("強制隱藏桌寵並暫停動畫繪製與音效播放", fontSize = 11.sp, color = theme.mutedOnCard)
+                    Text(I18n.t("settings.game_mode_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                    Text(I18n.t("settings.game_mode_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
                 }
                 Switch(checked = state.gameModeEnabled, onCheckedChange = onToggleGameMode)
             }
@@ -475,8 +475,8 @@ internal fun ColumnScope.SettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("全螢幕／遊戲時自動啟用遊戲模式", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                    Text("偵測到全螢幕應用程式或遊戲時自動隱藏並暫停，離開後自動恢復", fontSize = 11.sp, color = theme.mutedOnCard)
+                    Text(I18n.t("settings.auto_game_mode_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                    Text(I18n.t("settings.auto_game_mode_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
                 }
                 Switch(checked = state.autoGameModeOnFullscreen, onCheckedChange = onToggleAutoGameModeFullscreen)
             }
@@ -494,9 +494,9 @@ internal fun ColumnScope.SettingsPanel(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val fpsTierLabel = when {
-                state.fpsCap <= 24 -> "省電低耗"
-                state.fpsCap <= 60 -> "標準流暢"
-                else -> "高刷新率"
+                state.fpsCap <= 24 -> I18n.t("settings.fps_tier_low", langCode)
+                state.fpsCap <= 60 -> I18n.t("settings.fps_tier_std", langCode)
+                else -> I18n.t("settings.fps_tier_high", langCode)
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -504,7 +504,7 @@ internal fun ColumnScope.SettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "動畫幀率上限 (${state.fpsCap} FPS · $fpsTierLabel)",
+                    text = I18n.t("settings.fps_title", langCode).replace("{0}", "${state.fpsCap}").replace("{1}", fpsTierLabel),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = theme.onCard,
@@ -545,7 +545,7 @@ internal fun ColumnScope.SettingsPanel(
     // 3. 互動
     // =========================================================================
     if (matches(SettingsTab.SOCIAL, "星期", "離線", "繼續", "Discord", "互動", "次數")) {
-        SubCategoryHeader("互動", theme)
+        SubCategoryHeader(I18n.t("settings.header_social", langCode), theme)
     }
 
     if (matches(SettingsTab.SOCIAL, "星期", "一週", "第一天", "日程")) {
@@ -560,11 +560,11 @@ internal fun ColumnScope.SettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("一星期的第一天", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                Text("控制日程表週課表的起始欄位順序（預設星期日）", fontSize = 11.sp, color = theme.mutedOnCard)
+                Text(I18n.t("settings.week_start_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                Text(I18n.t("settings.week_start_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(true to "星期日", false to "星期一").forEach { (sunFirst, lbl) ->
+                listOf(true to I18n.t("settings.week_sun", langCode), false to I18n.t("settings.week_mon", langCode)).forEach { (sunFirst, lbl) ->
                     val selected = state.weekStartsOnSunday == sunFirst
                     Text(
                         text = lbl,
@@ -595,8 +595,8 @@ internal fun ColumnScope.SettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("離線前活動續接方式", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                Text("重開程式時若上次尚有進行中活動／出遊的處理方式", fontSize = 11.sp, color = theme.mutedOnCard)
+                Text(I18n.t("settings.offline_resume_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                Text(I18n.t("settings.offline_resume_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OfflineActivityResumeMode.entries.forEach { mode ->
@@ -630,8 +630,8 @@ internal fun ColumnScope.SettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Discord 遊戲狀態 (Rich Presence)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                Text("狀態：$discordStatus", fontSize = 12.sp, color = theme.primary, fontWeight = FontWeight.Medium)
+                Text(I18n.t("settings.discord_rpc_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                Text("${I18n.t("settings.discord_status_prefix", langCode)}$discordStatus", fontSize = 12.sp, color = theme.primary, fontWeight = FontWeight.Medium)
             }
             Switch(checked = discordEnabled, onCheckedChange = onToggleDiscord)
         }
@@ -648,8 +648,8 @@ internal fun ColumnScope.SettingsPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("累計互動次數（每 100 字 +1 滷汁）", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-            Text("${state.totalInteractions} 次", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.primary)
+            Text(I18n.t("settings.interactions_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+            Text(I18n.t("settings.interactions_unit", langCode).replace("{0}", "${state.totalInteractions}"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.primary)
         }
     }
 
@@ -657,7 +657,7 @@ internal fun ColumnScope.SettingsPanel(
     // 4. 系統
     // =========================================================================
     if (matches(SettingsTab.SYSTEM, "語言", "主題", "佈景", "開機", "設備", "記憶體", "時數")) {
-        SubCategoryHeader("系統", theme)
+        SubCategoryHeader(I18n.t("settings.header_system", langCode), theme)
     }
 
     if (matches(SettingsTab.SYSTEM, "語言", "繁體", "簡體", "粵語", "English", "language")) {
@@ -724,7 +724,7 @@ internal fun ColumnScope.SettingsPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("佈景主題", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                Text(I18n.t("settings.theme_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                 Box {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -736,7 +736,7 @@ internal fun ColumnScope.SettingsPanel(
                             .clickable { themeDropdownExpanded = true }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
-                        Text(theme.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                        Text(theme.localizedName(langCode), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                         ThemeSwatchesRow(theme)
                     }
                     DropdownMenu(
@@ -752,7 +752,7 @@ internal fun ColumnScope.SettingsPanel(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(preset.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(preset.localizedName(langCode), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                         Spacer(modifier = Modifier.width(16.dp))
                                         ThemeSwatchesRow(preset)
                                     }
@@ -783,7 +783,7 @@ internal fun ColumnScope.SettingsPanel(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("自訂主題", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(I18n.t("settings.theme_custom", langCode), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     Spacer(modifier = Modifier.width(16.dp))
                                     ThemeSwatchesRow(customPreview)
                                 }
@@ -833,7 +833,7 @@ internal fun ColumnScope.SettingsPanel(
                                 .background(color)
                                 .border(1.dp, theme.onCard.copy(alpha = 0.35f), RoundedCornerShape(4.dp)),
                         )
-                        Text(slot.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = theme.onCard)
+                        Text(I18n.t(slot.labelKey, langCode), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = theme.onCard)
                     }
                 }
             }
@@ -852,8 +852,8 @@ internal fun ColumnScope.SettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("開機自動啟動", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                Text("登入系統時自動在桌面開啟桌寵", fontSize = 11.sp, color = theme.mutedOnCard)
+                Text(I18n.t("settings.autostart_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                Text(I18n.t("settings.autostart_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
             }
             Switch(checked = autoStartEnabled, onCheckedChange = onToggleAutoStart)
         }
@@ -875,8 +875,8 @@ internal fun ColumnScope.SettingsPanel(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AboutInfoRow("作業系統", osInfo, theme)
-            AboutInfoRow("Java 版本", javaInfo, theme)
+            AboutInfoRow(I18n.t("settings.os_label", langCode), osInfo, theme)
+            AboutInfoRow(I18n.t("settings.java_label", langCode), javaInfo, theme)
             AboutInfoRow(I18n.t("about.uptime", langCode), "${upH}h ${upM}m ${upS}s", theme)
             AboutInfoRow(I18n.t("about.memory", langCode), "$heapUsedMb MB [$totalProcessMb MB]", theme)
         }
@@ -886,7 +886,7 @@ internal fun ColumnScope.SettingsPanel(
     // 5. 關於
     // =========================================================================
     if (matches(SettingsTab.ABOUT, "關於", "版本", "作者", "GitHub", "免責", "library", "開源")) {
-        SubCategoryHeader("關於", theme)
+        SubCategoryHeader(I18n.t("settings.header_about", langCode), theme)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -928,7 +928,7 @@ internal fun ColumnScope.SettingsPanel(
             ) {
                 Text(I18n.t("about.disclaimer", langCode), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                 Text(
-                    text = "本專案為非商業開源桌面寵物作品，所有按鍵／滑鼠統計僅在本地記憶體計數，不上傳或儲存任何擊鍵內容。靈感致謝 VPet 與 WuwaTappo。",
+                    text = I18n.t("settings.disclaimer_desc", langCode),
                     fontSize = 11.sp,
                     color = theme.mutedOnCard,
                 )
@@ -969,7 +969,7 @@ internal fun ColumnScope.SettingsPanel(
             containerColor = theme.card,
             titleContentColor = theme.onCard,
             textContentColor = theme.onCard,
-            title = { Text("調色盤：${slot.label} ($hexText)", fontWeight = FontWeight.Bold) },
+            title = { Text(I18n.t("settings.palette_title", langCode).replace("{0}", I18n.t(slot.labelKey, langCode)).replace("{1}", hexText), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
@@ -1002,11 +1002,11 @@ internal fun ColumnScope.SettingsPanel(
                         editingColorSlot = null
                     },
                 ) {
-                    Text("套用顏色")
+                    Text(I18n.t("settings.btn_apply_color", langCode))
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { editingColorSlot = null }) { Text("取消") }
+                OutlinedButton(onClick = { editingColorSlot = null }) { Text(I18n.t("settings.btn_cancel", langCode)) }
             },
         )
     }
@@ -1054,7 +1054,7 @@ internal fun ColumnScope.SettingsPanel(
             },
             confirmButton = {
                 Button(onClick = { showLibrariesDialog = false }) {
-                    Text("關閉")
+                    Text(I18n.t("settings.btn_close", langCode))
                 }
             },
         )
@@ -1071,7 +1071,7 @@ internal fun ColumnScope.SettingsPanel(
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.weight(1f),
         ) {
-            Text("隱藏${state.petName}", fontWeight = FontWeight.SemiBold)
+            Text(I18n.t("settings.btn_hide_pet", langCode).replace("{0}", state.petName), fontWeight = FontWeight.SemiBold)
         }
         Button(
             onClick = onExit,
@@ -1079,7 +1079,7 @@ internal fun ColumnScope.SettingsPanel(
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB84A39)),
             modifier = Modifier.weight(1f),
         ) {
-            Text("退出程式", fontWeight = FontWeight.Bold)
+            Text(I18n.t("settings.btn_exit_app", langCode), fontWeight = FontWeight.Bold)
         }
     }
 }

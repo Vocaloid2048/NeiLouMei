@@ -576,6 +576,7 @@ fun main() {
                 petName = petState.petName,
                 reward = reward,
                 theme = activeTheme,
+                langCode = effectiveLang,
                 onDismiss = { pendingGiftReward = null },
             )
         }

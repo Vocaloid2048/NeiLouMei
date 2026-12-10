@@ -76,23 +76,23 @@ private data class TimetablePaletteItem(
 )
 
 private val DAY_LABELS_MON_FIRST = listOf(
-    1 to "週一",
-    2 to "週二",
-    3 to "週三",
-    4 to "週四",
-    5 to "週五",
-    6 to "週六",
-    7 to "週日",
+    1 to "schedule.day_mon",
+    2 to "schedule.day_tue",
+    3 to "schedule.day_wed",
+    4 to "schedule.day_thu",
+    5 to "schedule.day_fri",
+    6 to "schedule.day_sat",
+    7 to "schedule.day_sun",
 )
 
 private val DAY_LABELS_SUN_FIRST = listOf(
-    7 to "週日",
-    1 to "週一",
-    2 to "週二",
-    3 to "週三",
-    4 to "週四",
-    5 to "週五",
-    6 to "週六",
+    7 to "schedule.day_sun",
+    1 to "schedule.day_mon",
+    2 to "schedule.day_tue",
+    3 to "schedule.day_wed",
+    4 to "schedule.day_thu",
+    5 to "schedule.day_fri",
+    6 to "schedule.day_sat",
 )
 
 private val HOUR_HEIGHT_DP = 56.dp
@@ -119,7 +119,9 @@ internal fun SchedulePanel(
         timetableScroll.scrollTo((8f * hourHeightPx).roundToInt())
     }
 
-    val paletteItems = remember(state.disabledModIds) {
+    val paletteItems = remember(state.disabledModIds, lang) {
+        val perMinUnit = I18n.t("activity.per_min", lang)
+        val minUnit = I18n.t("hud.min_unit", lang)
         buildList {
             ActivityType.entries.filterNot { it.isEndless }.forEachIndexed { idx, act ->
                 val colors = listOf(
@@ -132,8 +134,8 @@ internal fun SchedulePanel(
                     TimetablePaletteItem(
                         actionKind = ScheduleActionKind.ACTIVITY,
                         targetId = act.name,
-                        title = act.title,
-                        subtitle = "日常 · ${act.brothPerMin} 滷汁/分",
+                        title = I18n.t("act.${act.id}", lang),
+                        subtitle = "${I18n.t("activity.tab_daily", lang)} · ${act.brothPerMin} ${I18n.t("hud.broth", lang)}$perMinUnit",
                         bgColor = colors.first,
                         borderColor = colors.second,
                     ),
@@ -145,7 +147,7 @@ internal fun SchedulePanel(
                         actionKind = ScheduleActionKind.ACTIVITY,
                         targetId = custom.id,
                         title = custom.title,
-                        subtitle = "Mod · ${custom.brothPerMin} 滷汁/分",
+                        subtitle = "Mod · ${custom.brothPerMin} ${I18n.t("hud.broth", lang)}$perMinUnit",
                         bgColor = Color(0xFFE7F0FA),
                         borderColor = Color(0xFF6A94C4),
                     ),
@@ -156,8 +158,8 @@ internal fun SchedulePanel(
                     TimetablePaletteItem(
                         actionKind = ScheduleActionKind.EXPEDITION,
                         targetId = loc.name,
-                        title = loc.title,
-                        subtitle = "出遊 · 建議 ${loc.durationsMinutes.firstOrNull() ?: 60} 分",
+                        title = I18n.t("exp.${loc.id}", lang),
+                        subtitle = "${I18n.t("activity.tab_expedition", lang)} · ${loc.durationsMinutes.firstOrNull() ?: 60} $minUnit",
                         bgColor = Color(0xFFF6E3DC),
                         borderColor = Color(0xFFC47A64),
                     ),
@@ -180,11 +182,12 @@ internal fun SchedulePanel(
 
     fun resolveTargetTitle(entry: ScheduleEntry): String = when (entry.actionKind) {
         ScheduleActionKind.ACTIVITY ->
-            ActivityType.entries.firstOrNull { it.name == entry.targetId }?.title
+            ActivityType.entries.firstOrNull { it.name == entry.targetId }?.let { I18n.t("act.${it.id}", lang) }
                 ?: ModRegistry.activeCustomActivities(state.disabledModIds).firstOrNull { it.id == entry.targetId }?.title
                 ?: entry.targetId
         ScheduleActionKind.EXPEDITION ->
-            ExpeditionLocation.entries.firstOrNull { it.name == entry.targetId }?.title ?: entry.targetId
+            ExpeditionLocation.entries.firstOrNull { it.name == entry.targetId }?.let { I18n.t("exp.${it.id}", lang) }
+                ?: entry.targetId
     }
 
     fun estimateBrothForEntry(entry: ScheduleEntry): Int = when (entry.actionKind) {
@@ -276,7 +279,7 @@ internal fun SchedulePanel(
             ) {
                 Text(I18n.t("schedule.palette_title", lang), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                 Text(
-                    text = "可從左側拖曳新增，或直接在右側時間表拖曳移動／拖入下方丟棄區刪除。",
+                    text = I18n.t("schedule.palette_desc", lang),
                     fontSize = 11.sp,
                     color = theme.mutedOnCard,
                 )
@@ -365,7 +368,7 @@ internal fun SchedulePanel(
                         .padding(horizontal = 8.dp),
                 ) {
                     Text(
-                        text = if (hoverTrash) "放開以刪除此排程" else "丟棄區（拖曳排程至此刪除）",
+                        text = if (hoverTrash) I18n.t("schedule.trash_active", lang) else I18n.t("schedule.trash_idle", lang),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFB53B30),
@@ -405,7 +408,7 @@ internal fun SchedulePanel(
                             },
                             shape = RoundedCornerShape(8.dp),
                         ) {
-                            Text("複製週一至週間", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(I18n.t("schedule.btn_copy_mon_to_weekday", lang), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = {
@@ -420,14 +423,14 @@ internal fun SchedulePanel(
                             },
                             shape = RoundedCornerShape(8.dp),
                         ) {
-                            Text("複製首日至每日", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(I18n.t("schedule.btn_copy_first_to_daily", lang), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = { onReplaceAll(emptyList()) },
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB53B30)),
                         ) {
-                            Text("清空", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(I18n.t("schedule.btn_clear_all", lang), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -435,7 +438,7 @@ internal fun SchedulePanel(
                 // 星期表頭（於此處顯示當日累積時數與預估滷汁）
                 Row(modifier = Modifier.fillMaxWidth().padding(end = 10.dp)) {
                     Box(modifier = Modifier.width(44.dp))
-                    dayLabels.forEach { (day, label) ->
+                    dayLabels.forEach { (day, labelKey) ->
                         val activeDayEntries = state.scheduleEntries
                             .filter { it.enabled && (it.dayOfWeek == day || it.dayOfWeek == 0) }
                         val dayHours = activeDayEntries.sumOf { it.durationMinutes } / 60.0
@@ -448,7 +451,7 @@ internal fun SchedulePanel(
                                 .background(theme.background)
                                 .padding(vertical = 4.dp),
                         ) {
-                            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                            Text(I18n.t(labelKey, lang), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                             Text(
                                 text = String.format("%.1fh · +%d", dayHours, dayBroth),
                                 fontSize = 10.sp,
@@ -634,7 +637,7 @@ internal fun SchedulePanel(
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 Text(
-                    text = if (hoverTrash) "刪除：$activeDragTitle" else activeDragTitle,
+                    text = if (hoverTrash) I18n.t("schedule.drag_delete_prefix", lang) + activeDragTitle else activeDragTitle,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF2B2118),
@@ -659,7 +662,7 @@ internal fun SchedulePanel(
             containerColor = theme.card,
             titleContentColor = theme.onCard,
             textContentColor = theme.onCard,
-            title = { Text("編輯排程：${resolveTargetTitle(current)}", fontWeight = FontWeight.Bold) },
+            title = { Text(I18n.t("schedule.edit_dialog_title", lang).replace("{0}", resolveTargetTitle(current)), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     @OptIn(ExperimentalLayoutApi::class)
@@ -667,10 +670,10 @@ internal fun SchedulePanel(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        dayLabels.forEach { (d, lbl) ->
+                        dayLabels.forEach { (d, labelKey) ->
                             val selected = editDay == d
                             Text(
-                                text = lbl,
+                                text = I18n.t(labelKey, lang),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
@@ -687,7 +690,7 @@ internal fun SchedulePanel(
                         OutlinedTextField(
                             value = editHour,
                             onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) editHour = it },
-                            label = { Text("時") },
+                            label = { Text(I18n.t("schedule.edit_label_hour", lang)) },
                             singleLine = true,
                             modifier = Modifier.width(80.dp),
                         )
@@ -695,18 +698,18 @@ internal fun SchedulePanel(
                         OutlinedTextField(
                             value = editMinute,
                             onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) editMinute = it },
-                            label = { Text("分") },
+                            label = { Text(I18n.t("schedule.edit_label_minute", lang)) },
                             singleLine = true,
                             modifier = Modifier.width(80.dp),
                         )
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("時長：", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(I18n.t("schedule.edit_label_duration", lang), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         listOf(30, 60, 90, 120, 180).forEach { mins ->
                             val selected = editDuration == mins
                             Text(
-                                text = if (mins < 60) "${mins}分" else if (mins % 60 == 0) "${mins / 60}h" else "${mins / 60.0}h",
+                                text = if (mins < 60) "$mins ${I18n.t("activity.unit_min", lang)}" else if (mins % 60 == 0) "${mins / 60}h" else "${mins / 60.0}h",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
@@ -721,7 +724,7 @@ internal fun SchedulePanel(
 
                     if (current.actionKind == ScheduleActionKind.ACTIVITY && maxMult > 1) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("倍率：", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(I18n.t("schedule.edit_label_multiplier", lang), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             (1..maxMult.coerceAtMost(5)).forEach { m ->
                                 val selected = editMult == m
                                 Text(
@@ -741,11 +744,11 @@ internal fun SchedulePanel(
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Switch(checked = editEnabled, onCheckedChange = { editEnabled = it })
-                        Text("啟用此排程", fontSize = 12.sp)
+                        Text(I18n.t("schedule.edit_enable_switch", lang), fontSize = 12.sp)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Switch(checked = editOverride, onCheckedChange = { editOverride = it })
-                        Text("觸發時若已有活動進行中，自動切換", fontSize = 12.sp)
+                        Text(I18n.t("schedule.edit_override_switch", lang), fontSize = 12.sp)
                     }
                 }
             },
@@ -768,7 +771,7 @@ internal fun SchedulePanel(
                         tryCommitEntry(updated)
                     },
                 ) {
-                    Text("儲存")
+                    Text(I18n.t("schedule.btn_save", lang))
                 }
             },
             dismissButton = {
@@ -780,10 +783,10 @@ internal fun SchedulePanel(
                         },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB53B30)),
                     ) {
-                        Text("刪除")
+                        Text(I18n.t("schedule.btn_delete", lang))
                     }
                     OutlinedButton(onClick = { editingEntry = null }) {
-                        Text("取消")
+                        Text(I18n.t("schedule.btn_cancel", lang))
                     }
                 }
             },
@@ -800,11 +803,11 @@ internal fun SchedulePanel(
             containerColor = theme.card,
             titleContentColor = theme.onCard,
             textContentColor = theme.onCard,
-            title = { Text("時段重疊確認", fontWeight = FontWeight.Bold) },
+            title = { Text(I18n.t("schedule.overlap_title", lang), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "「${resolveTargetTitle(candidate)} (${candidate.formattedRange})」與以下現有行程重疊，確認後將以新行程佔用重疊時段並自動裁切／移除受影響的舊行程：",
+                        text = I18n.t("schedule.overlap_msg", lang).replace("{0}", resolveTargetTitle(candidate)).replace("{1}", candidate.formattedRange),
                         fontSize = 13.sp,
                     )
                     pendingOverlapAffected.forEach { old ->
@@ -825,7 +828,7 @@ internal fun SchedulePanel(
                         pendingOverlapAffected = emptyList()
                     },
                 ) {
-                    Text("確認佔用重疊時段")
+                    Text(I18n.t("schedule.overlap_btn_confirm", lang))
                 }
             },
             dismissButton = {
@@ -835,7 +838,7 @@ internal fun SchedulePanel(
                         pendingOverlapAffected = emptyList()
                     },
                 ) {
-                    Text("取消")
+                    Text(I18n.t("schedule.btn_cancel", lang))
                 }
             },
         )

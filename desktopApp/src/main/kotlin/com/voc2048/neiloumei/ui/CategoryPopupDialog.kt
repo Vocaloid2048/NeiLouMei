@@ -123,10 +123,19 @@ internal fun CategoryPopupDialog(
         position = WindowPosition(Alignment.Center),
     )
     val maxTemp = TemperatureRules.maxTemperature(state.cracks, state.chilledThrough).roundToInt()
+    val categoryKey = when (selectedCategory) {
+        MenuCategory.FEED -> "menu.feed"
+        MenuCategory.ACTIVITY -> "menu.activity"
+        MenuCategory.SCHEDULE -> "menu.schedule"
+        MenuCategory.APPEARANCE -> "menu.appearance"
+        MenuCategory.MODS -> "menu.mods"
+        MenuCategory.BACKUP -> "menu.backup"
+        MenuCategory.SETTINGS -> "menu.settings"
+    }
 
     TeaPopupWindow(
-        title = "Lv ${state.levelProgress.level} · ${state.petName}   |   滷汁 ${state.broth}   |   熱度 ${state.temperature.roundToInt()} / $maxTemp   |   心情 ${state.mood} / 100",
-        windowTitle = "${state.petName} · ${selectedCategory.title}",
+        title = "Lv ${state.levelProgress.level} · ${state.petName}   |   ${I18n.t("hud.broth", langCode)} ${state.broth}   |   ${I18n.t("hud.heat", langCode)} ${state.temperature.roundToInt()} / $maxTemp   |   ${I18n.t("hud.mood", langCode)} ${state.mood} / 100",
+        windowTitle = "${state.petName} · ${I18n.t(categoryKey, langCode)}",
         size = DpSize(1080.dp, 720.dp),
         resizable = true,
         bringToFrontKey = initialCategory to selectedCategory,

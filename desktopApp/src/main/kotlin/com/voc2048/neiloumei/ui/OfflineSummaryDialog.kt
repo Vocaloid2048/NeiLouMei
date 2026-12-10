@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.voc2048.neiloumei.core.economy.GiftReward
 import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.economy.ShopCatalog
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.render.PetLayersCanvas
 import kotlin.math.roundToInt
@@ -161,14 +162,16 @@ internal fun GiftRewardDialog(
     petName: String,
     reward: GiftReward,
     theme: AppThemePalette = AppThemeRegistry.presets.first(),
+    langCode: String = "zh_TW",
     onDismiss: () -> Unit,
 ) {
     TeaPopupWindow(
-        title = "$petName · 獲得禮物",
-        windowTitle = "$petName · 禮物獎勵",
+        title = I18n.t("gift_popup.title", langCode).replace("{0}", petName),
+        windowTitle = I18n.t("gift_popup.window_title", langCode).replace("{0}", petName),
         size = DpSize(320.dp, 260.dp),
         alwaysOnTop = true,
         theme = theme,
+        langCode = langCode,
         onDismiss = onDismiss,
     ) {
         Column(
@@ -184,11 +187,11 @@ internal fun GiftRewardDialog(
                     .background(theme.background)
                     .border(1.dp, theme.borderColor, RoundedCornerShape(14.dp)),
             ) {
-                val skinId = reward.unlockedSkinId
+                val containerId = reward.unlockedContainerId
                 val item = reward.itemId?.let { id -> ShopCatalog.items.firstOrNull { it.id == id } }
                 when {
-                    skinId != null -> PetLayersCanvas(
-                        state = PetState(characterId = skinId, containerId = "lou_mei_pot"),
+                    containerId != null -> PetLayersCanvas(
+                        state = PetState(containerId = containerId, temperature = 80.0),
                         modifier = Modifier.size(64.dp),
                         animate = false,
                     )
@@ -197,8 +200,13 @@ internal fun GiftRewardDialog(
                 }
             }
 
+            val rewardTitle = reward.i18nKey?.let { key ->
+                val translated = I18n.t(key, langCode)
+                if (translated == key) reward.label else translated
+            } ?: reward.label
+
             Text(
-                text = reward.label,
+                text = rewardTitle,
                 color = theme.onCard,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -212,7 +220,7 @@ internal fun GiftRewardDialog(
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("收下", fontWeight = FontWeight.Bold)
+                Text(I18n.t("gift_popup.claim", langCode), fontWeight = FontWeight.Bold)
             }
         }
     }

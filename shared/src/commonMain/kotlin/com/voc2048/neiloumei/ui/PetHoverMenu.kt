@@ -33,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voc2048.neiloumei.core.economy.GiftRules
+import com.voc2048.neiloumei.core.expedition.ActivityType
+import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.ModRegistry
@@ -164,8 +166,13 @@ fun PetHoverMenu(
             if (activeExp != null && nowMs > 0L && !activeExp.isEndless) {
                 val elapsedMin = ((nowMs - activeExp.startedAtMs).coerceAtLeast(0L) / 60_000L).toInt()
                 val totalMin = (activeExp.durationMs / 60_000L).toInt().coerceAtLeast(1)
+                val expLabel = activeExp.activityId?.let { id ->
+                    ActivityType.entries.firstOrNull { it.id == id }?.let { I18n.t("act.${it.id}", langCode) }
+                } ?: ExpeditionLocation.entries.firstOrNull { it.id == activeExp.locationId }?.let {
+                    I18n.t("exp.${it.id}", langCode)
+                } ?: activeExp.displayTitle()
                 StripedProgressRow(
-                    label = activeExp.displayTitle().take(4),
+                    label = expLabel.take(4),
                     value = elapsedMin.coerceAtMost(totalMin),
                     max = totalMin,
                     barColor = cardTheme.primary,
