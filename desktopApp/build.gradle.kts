@@ -7,22 +7,23 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
-val versionPropsFile = file("src/main/resources/version.properties")
 val bumpBuildNumber by tasks.registering {
+    val propsFile = rootProject.layout.projectDirectory.file("version.properties").asFile
     doLast {
         val props = Properties()
-        if (versionPropsFile.exists()) {
-            versionPropsFile.inputStream().use { props.load(it) }
+        if (propsFile.exists()) {
+            propsFile.inputStream().use { props.load(it) }
         }
         val currentBuild = props.getProperty("buildNumber")?.toIntOrNull() ?: 100
         props.setProperty("appVersion", props.getProperty("appVersion") ?: "1.0.0")
         props.setProperty("buildNumber", (currentBuild + 1).toString())
-        versionPropsFile.outputStream().use { props.store(it, "Auto-incremented on compile") }
+        propsFile.outputStream().use { props.store(it, "Auto-incremented on compile") }
     }
 }
 
-tasks.named("processResources") {
+tasks.named<Copy>("processResources") {
     dependsOn(bumpBuildNumber)
+    from(rootProject.layout.projectDirectory.file("version.properties"))
 }
 
 dependencies {

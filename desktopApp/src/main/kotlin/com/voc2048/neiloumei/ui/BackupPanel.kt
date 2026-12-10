@@ -72,7 +72,7 @@ internal fun BackupPanel(
     ) {
         Text(I18n.t("backup.title", lang), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
         Text(
-            text = "備份採用與主存檔相同之 `.dat` 格式（內含 CRC32 校驗），儲存於 `${DesktopBackupManager.backupsDirectory().absolutePath}`。",
+            text = I18n.t("backup.desc", lang).replace("{0}", DesktopBackupManager.backupsDirectory().absolutePath),
             fontSize = 12.sp,
             color = theme.mutedOnCard,
         )
@@ -82,9 +82,9 @@ internal fun BackupPanel(
                     val entry = DesktopBackupManager.createBackup(state, maxBackups = state.maxBackupCount)
                     refresh()
                     statusBanner = if (entry != null) {
-                        "已建立備份：${entry.fileName}"
+                        I18n.t("backup.status_created", lang).replace("{0}", entry.fileName)
                     } else {
-                        "建立備份失敗"
+                        I18n.t("backup.status_create_failed", lang)
                     }
                 },
                 shape = RoundedCornerShape(8.dp),
@@ -102,7 +102,7 @@ internal fun BackupPanel(
                     val file = dialog.file
                     if (dir != null && file != null) {
                         val ok = DesktopBackupManager.exportBackupTo(state, File(dir, file))
-                        statusBanner = if (ok) "已匯出至 $file" else "匯出失敗"
+                        statusBanner = if (ok) I18n.t("backup.status_exported", lang).replace("{0}", file) else I18n.t("backup.status_export_failed", lang)
                     }
                 },
                 shape = RoundedCornerShape(8.dp),
@@ -123,9 +123,9 @@ internal fun BackupPanel(
                         if (restored != null) {
                             onRestoreState(restored)
                             refresh()
-                            statusBanner = "已匯入並還原：${restored.petName} (Lv.${restored.levelProgress.level})"
+                            statusBanner = I18n.t("backup.status_imported", lang).replace("{0}", restored.petName).replace("{1}", "${restored.levelProgress.level}")
                         } else {
-                            statusBanner = "匯入失敗：檔案格式錯誤或 CRC32 校驗未通過"
+                            statusBanner = I18n.t("backup.status_import_failed", lang)
                         }
                     }
                 },
@@ -182,13 +182,13 @@ internal fun BackupPanel(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             listOf(
-                0 to "關閉",
-                2 to "每 2 分",
-                5 to "每 5 分",
-                10 to "每 10 分",
-                20 to "每 20 分",
-                30 to "每 30 分",
-                60 to "每 60 分",
+                0 to I18n.t("backup.interval_disabled", lang),
+                2 to I18n.t("backup.interval_every_min", lang).replace("{0}", "2"),
+                5 to I18n.t("backup.interval_every_min", lang).replace("{0}", "5"),
+                10 to I18n.t("backup.interval_every_min", lang).replace("{0}", "10"),
+                20 to I18n.t("backup.interval_every_min", lang).replace("{0}", "20"),
+                30 to I18n.t("backup.interval_every_min", lang).replace("{0}", "30"),
+                60 to I18n.t("backup.interval_every_min", lang).replace("{0}", "60"),
             ).forEach { (mins, lbl) ->
                 val selected = state.autoBackupIntervalMinutes == mins
                 Text(
@@ -210,7 +210,7 @@ internal fun BackupPanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("最大備份保留數量 (1–1000，預設 48)：", fontSize = 12.sp, color = theme.mutedOnCard)
+            Text(I18n.t("backup.max_count_label", lang), fontSize = 12.sp, color = theme.mutedOnCard)
             OutlinedTextField(
                 value = maxCountDraft,
                 onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) maxCountDraft = it },
@@ -224,11 +224,11 @@ internal fun BackupPanel(
                     onChangeMaxBackupCount(count)
                     DesktopBackupManager.pruneOldBackups(count)
                     refresh()
-                    statusBanner = "已更新備份上限為 $count 個（超過將自動刪除最舊備份）"
+                    statusBanner = I18n.t("backup.status_pruned", lang).replace("{0}", "$count")
                 },
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("套用", fontWeight = FontWeight.Bold)
+                Text(I18n.t("backup.btn_apply", lang), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -243,8 +243,8 @@ internal fun BackupPanel(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("尚無本機備份", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-            Text("按下「立即建立備份」即可儲存目前進度快照，隨時安全回溯。", fontSize = 12.sp, color = theme.mutedOnCard)
+            Text(I18n.t("backup.empty_title", lang), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+            Text(I18n.t("backup.empty_desc", lang), fontSize = 12.sp, color = theme.mutedOnCard)
         }
     } else {
         backups.forEach { entry ->
@@ -255,15 +255,15 @@ internal fun BackupPanel(
                     val restored = DesktopBackupManager.restoreBackup(entry.file)
                     if (restored != null) {
                         onRestoreState(restored)
-                        statusBanner = "已還原備份：${entry.fileName}"
+                        statusBanner = I18n.t("backup.status_restored", lang).replace("{0}", entry.fileName)
                     } else {
-                        statusBanner = "還原失敗：備份檔損毀或校驗失敗"
+                        statusBanner = I18n.t("backup.status_restore_failed", lang)
                     }
                 },
                 onDelete = {
                     if (DesktopBackupManager.deleteBackup(entry.file)) {
                         refresh()
-                        statusBanner = "已刪除備份：${entry.fileName}"
+                        statusBanner = I18n.t("backup.status_deleted", lang).replace("{0}", entry.fileName)
                     }
                 },
             )
@@ -300,7 +300,7 @@ private fun BackupEntryCard(
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "${entry.petName} · Lv.${entry.level} · 滷汁 ${entry.broth}",
+                text = "${entry.petName} · Lv.${entry.level} · ${I18n.t("hud.broth", lang)} ${entry.broth}",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = theme.onCard,
@@ -316,14 +316,14 @@ private fun BackupEntryCard(
                 onClick = onRestore,
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("還原", fontWeight = FontWeight.Bold)
+                Text(I18n.t("backup.btn_restore", lang), fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onDelete,
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB53B30)),
             ) {
-                Text("刪除", fontWeight = FontWeight.Bold)
+                Text(I18n.t("backup.btn_delete", lang), fontWeight = FontWeight.Bold)
             }
         }
     }
