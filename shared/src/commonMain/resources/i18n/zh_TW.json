@@ -28,7 +28,7 @@
   "settings.language.auto": "跟隨系統",
   "settings.hover_fade.title": "滑鼠懸浮透明漸變時間",
   "about.version": "版本號（組建號）",
-  "about.author_repo": "作者與 GitHub Repo",
+  "about.author_repo": "作者",
   "about.device": "設備相關資訊",
   "about.uptime": "執行總時數",
   "about.memory": "當前記憶體用量",

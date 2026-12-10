@@ -28,7 +28,7 @@
   "settings.language.auto": "Follow System",
   "settings.hover_fade.title": "Hover Opacity Fade Duration",
   "about.version": "Version (Build)",
-  "about.author_repo": "Author & GitHub Repo",
+  "about.author_repo": "Author",
   "about.device": "Device Info",
   "about.uptime": "Total Runtime",
   "about.memory": "Current Memory Usage",

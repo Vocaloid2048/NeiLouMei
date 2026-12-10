@@ -28,7 +28,7 @@
   "settings.language.auto": "跟随系统",
   "settings.hover_fade.title": "鼠标悬停透明渐变时间",
   "about.version": "版本号（构建号）",
-  "about.author_repo": "作者与 GitHub 仓库",
+  "about.author_repo": "作者",
   "about.device": "设备相关信息",
   "about.uptime": "累计运行时长",
   "about.memory": "当前内存占用",
