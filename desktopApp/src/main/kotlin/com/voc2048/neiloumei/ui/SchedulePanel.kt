@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,11 +19,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -48,6 +49,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -388,49 +390,75 @@ internal fun SchedulePanel(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(I18n.t("schedule.grid_title", lang), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                val monEntries = state.scheduleEntries.filter { it.dayOfWeek == 1 }
-                                if (monEntries.isNotEmpty()) {
-                                    val others = state.scheduleEntries.filter { it.dayOfWeek !in 2..5 }
-                                    val copied = (2..5).flatMap { d ->
-                                        monEntries.map { e -> e.copy(id = UUID.randomUUID().toString().take(8), dayOfWeek = d) }
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item {
+                            OutlinedButton(
+                                onClick = {
+                                    val monEntries = state.scheduleEntries.filter { it.dayOfWeek == 1 }
+                                    if (monEntries.isNotEmpty()) {
+                                        val others = state.scheduleEntries.filter { it.dayOfWeek !in 2..5 }
+                                        val copied = (2..5).flatMap { d ->
+                                            monEntries.map { e -> e.copy(id = UUID.randomUUID().toString().take(8), dayOfWeek = d) }
+                                        }
+                                        onReplaceAll(others + copied)
                                     }
-                                    onReplaceAll(others + copied)
-                                }
-                            },
-                            shape = RoundedCornerShape(8.dp),
-                        ) {
-                            Text(I18n.t("schedule.btn_copy_mon_to_weekday", lang), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
+                                Text(
+                                    I18n.t("schedule.btn_copy_mon_to_weekday", lang),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
-                        OutlinedButton(
-                            onClick = {
-                                val firstDay = dayLabels.first().first
-                                val srcEntries = state.scheduleEntries.filter { it.dayOfWeek == firstDay }
-                                if (srcEntries.isNotEmpty()) {
-                                    val copied = (1..7).flatMap { d ->
-                                        srcEntries.map { e -> e.copy(id = UUID.randomUUID().toString().take(8), dayOfWeek = d) }
+                        item {
+                            OutlinedButton(
+                                onClick = {
+                                    val firstDay = dayLabels.first().first
+                                    val srcEntries = state.scheduleEntries.filter { it.dayOfWeek == firstDay }
+                                    if (srcEntries.isNotEmpty()) {
+                                        val copied = (1..7).flatMap { d ->
+                                            srcEntries.map { e -> e.copy(id = UUID.randomUUID().toString().take(8), dayOfWeek = d) }
+                                        }
+                                        onReplaceAll(copied)
                                     }
-                                    onReplaceAll(copied)
-                                }
-                            },
-                            shape = RoundedCornerShape(8.dp),
-                        ) {
-                            Text(I18n.t("schedule.btn_copy_first_to_daily", lang), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
+                                Text(
+                                    I18n.t("schedule.btn_copy_first_to_daily", lang),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
-                        OutlinedButton(
-                            onClick = { onReplaceAll(emptyList()) },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB53B30)),
-                        ) {
-                            Text(I18n.t("schedule.btn_clear_all", lang), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        item {
+                            OutlinedButton(
+                                onClick = { onReplaceAll(emptyList()) },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD9534F)),
+                            ) {
+                                Text(
+                                    I18n.t("schedule.btn_clear_all", lang),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -657,190 +685,215 @@ internal fun SchedulePanel(
         var editOverride by remember(current.id) { mutableStateOf(current.overrideActive) }
         val maxMult = ActivityRules.maxMultiplier(state.levelProgress.level)
 
-        AlertDialog(
-            onDismissRequest = { editingEntry = null },
-            containerColor = theme.card,
-            titleContentColor = theme.onCard,
-            textContentColor = theme.onCard,
-            title = { Text(I18n.t("schedule.edit_dialog_title", lang).replace("{0}", resolveTargetTitle(current)), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        dayLabels.forEach { (d, labelKey) ->
-                            val selected = editDay == d
-                            Text(
-                                text = I18n.t(labelKey, lang),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                                    .clickable { editDay = d }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = editHour,
-                            onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) editHour = it },
-                            label = { Text(I18n.t("schedule.edit_label_hour", lang)) },
-                            singleLine = true,
-                            modifier = Modifier.width(80.dp),
-                        )
-                        Text(":", fontWeight = FontWeight.Bold)
-                        OutlinedTextField(
-                            value = editMinute,
-                            onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) editMinute = it },
-                            label = { Text(I18n.t("schedule.edit_label_minute", lang)) },
-                            singleLine = true,
-                            modifier = Modifier.width(80.dp),
-                        )
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(I18n.t("schedule.edit_label_duration", lang), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        listOf(30, 60, 90, 120, 180).forEach { mins ->
-                            val selected = editDuration == mins
-                            Text(
-                                text = if (mins < 60) "$mins ${I18n.t("activity.unit_min", lang)}" else if (mins % 60 == 0) "${mins / 60}h" else "${mins / 60.0}h",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                                    .clickable { editDuration = mins }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
-
-                    if (current.actionKind == ScheduleActionKind.ACTIVITY && maxMult > 1) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(I18n.t("schedule.edit_label_multiplier", lang), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            (1..maxMult.coerceAtMost(5)).forEach { m ->
-                                val selected = editMult == m
-                                Text(
-                                    text = "x$m",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                                        .clickable { editMult = m }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Switch(checked = editEnabled, onCheckedChange = { editEnabled = it })
-                        Text(I18n.t("schedule.edit_enable_switch", lang), fontSize = 12.sp)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Switch(checked = editOverride, onCheckedChange = { editOverride = it })
-                        Text(I18n.t("schedule.edit_override_switch", lang), fontSize = 12.sp)
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val h = (editHour.toIntOrNull() ?: current.hour).coerceIn(0, 23)
-                        val m = (editMinute.toIntOrNull() ?: current.minute).coerceIn(0, 59)
-                        val maxDur = (24 * 60 - (h * 60 + m)).coerceAtLeast(15)
-                        val updated = current.copy(
-                            dayOfWeek = editDay,
-                            hour = h,
-                            minute = m,
-                            durationMinutes = editDuration.coerceIn(15, maxDur),
-                            multiplier = editMult.coerceIn(1, maxMult),
-                            enabled = editEnabled,
-                            overrideActive = editOverride,
-                        )
-                        editingEntry = null
-                        tryCommitEntry(updated)
-                    },
+        val dialogTitle = I18n.t("schedule.edit_dialog_title", lang).replace("{0}", resolveTargetTitle(current))
+        TeaPopupWindow(
+            title = dialogTitle,
+            windowTitle = dialogTitle,
+            size = DpSize(440.dp, 460.dp),
+            alwaysOnTop = true,
+            theme = theme,
+            langCode = lang,
+            onDismiss = { editingEntry = null },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(I18n.t("schedule.btn_save", lang))
+                    dayLabels.forEach { (d, labelKey) ->
+                        val selected = editDay == d
+                        Text(
+                            text = I18n.t(labelKey, lang),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) theme.onPrimary else theme.onCard,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (selected) theme.primary else theme.background)
+                                .border(1.dp, theme.borderColor, RoundedCornerShape(6.dp))
+                                .clickable { editDay = d }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                 }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = editHour,
+                        onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) editHour = it },
+                        label = { Text(I18n.t("schedule.edit_label_hour", lang)) },
+                        singleLine = true,
+                        modifier = Modifier.width(80.dp),
+                    )
+                    Text(":", fontWeight = FontWeight.Bold, color = theme.onCard)
+                    OutlinedTextField(
+                        value = editMinute,
+                        onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) editMinute = it },
+                        label = { Text(I18n.t("schedule.edit_label_minute", lang)) },
+                        singleLine = true,
+                        modifier = Modifier.width(80.dp),
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(I18n.t("schedule.edit_label_duration", lang), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                    listOf(30, 60, 90, 120, 180).forEach { mins ->
+                        val selected = editDuration == mins
+                        Text(
+                            text = if (mins < 60) "$mins ${I18n.t("activity.unit_min", lang)}" else if (mins % 60 == 0) "${mins / 60}h" else "${mins / 60.0}h",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) theme.onPrimary else theme.onCard,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (selected) theme.primary else theme.background)
+                                .border(1.dp, theme.borderColor, RoundedCornerShape(6.dp))
+                                .clickable { editDuration = mins }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
+                if (current.actionKind == ScheduleActionKind.ACTIVITY && maxMult > 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(I18n.t("schedule.edit_label_multiplier", lang), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                        (1..maxMult.coerceAtMost(5)).forEach { m ->
+                            val selected = editMult == m
+                            Text(
+                                text = "x$m",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) theme.onPrimary else theme.onCard,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (selected) theme.primary else theme.background)
+                                    .border(1.dp, theme.borderColor, RoundedCornerShape(6.dp))
+                                    .clickable { editMult = m }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Switch(checked = editEnabled, onCheckedChange = { editEnabled = it })
+                    Text(I18n.t("schedule.edit_enable_switch", lang), fontSize = 12.sp, color = theme.onCard)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Switch(checked = editOverride, onCheckedChange = { editOverride = it })
+                    Text(I18n.t("schedule.edit_override_switch", lang), fontSize = 12.sp, color = theme.onCard)
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
                     OutlinedButton(
                         onClick = {
                             onRemoveEntry(current.id)
                             editingEntry = null
                         },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB53B30)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD9534F)),
+                        shape = RoundedCornerShape(8.dp),
                     ) {
-                        Text(I18n.t("schedule.btn_delete", lang))
+                        Text(I18n.t("schedule.btn_delete", lang), maxLines = 1, softWrap = false)
                     }
-                    OutlinedButton(onClick = { editingEntry = null }) {
-                        Text(I18n.t("schedule.btn_cancel", lang))
+                    OutlinedButton(
+                        onClick = { editingEntry = null },
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(I18n.t("schedule.btn_cancel", lang), maxLines = 1, softWrap = false)
+                    }
+                    Button(
+                        onClick = {
+                            val h = (editHour.toIntOrNull() ?: current.hour).coerceIn(0, 23)
+                            val m = (editMinute.toIntOrNull() ?: current.minute).coerceIn(0, 59)
+                            val maxDur = (24 * 60 - (h * 60 + m)).coerceAtLeast(15)
+                            val updated = current.copy(
+                                dayOfWeek = editDay,
+                                hour = h,
+                                minute = m,
+                                durationMinutes = editDuration.coerceIn(15, maxDur),
+                                multiplier = editMult.coerceIn(1, maxMult),
+                                enabled = editEnabled,
+                                overrideActive = editOverride,
+                            )
+                            editingEntry = null
+                            tryCommitEntry(updated)
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(I18n.t("schedule.btn_save", lang), maxLines = 1, softWrap = false)
                     }
                 }
-            },
-        )
+            }
+        }
     }
 
     // 重疊時段二次確認對話框
     pendingOverlapCandidate?.let { candidate ->
-        AlertDialog(
-            onDismissRequest = {
+        val overlapTitle = I18n.t("schedule.overlap_title", lang)
+        TeaPopupWindow(
+            title = overlapTitle,
+            windowTitle = overlapTitle,
+            size = DpSize(420.dp, 280.dp),
+            alwaysOnTop = true,
+            theme = theme,
+            langCode = lang,
+            onDismiss = {
                 pendingOverlapCandidate = null
                 pendingOverlapAffected = emptyList()
             },
-            containerColor = theme.card,
-            titleContentColor = theme.onCard,
-            textContentColor = theme.onCard,
-            title = { Text(I18n.t("schedule.overlap_title", lang), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = I18n.t("schedule.overlap_msg", lang).replace("{0}", resolveTargetTitle(candidate)).replace("{1}", candidate.formattedRange),
+                    fontSize = 13.sp,
+                    color = theme.onCard,
+                )
+                pendingOverlapAffected.forEach { old ->
                     Text(
-                        text = I18n.t("schedule.overlap_msg", lang).replace("{0}", resolveTargetTitle(candidate)).replace("{1}", candidate.formattedRange),
-                        fontSize = 13.sp,
+                        text = "• ${resolveTargetTitle(old)} (${old.formattedRange})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = theme.primary,
                     )
-                    pendingOverlapAffected.forEach { old ->
-                        Text(
-                            text = "• ${resolveTargetTitle(old)} (${old.formattedRange})",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF9E531A),
-                        )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            pendingOverlapCandidate = null
+                            pendingOverlapAffected = emptyList()
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(I18n.t("schedule.btn_cancel", lang), maxLines = 1, softWrap = false)
+                    }
+                    Button(
+                        onClick = {
+                            onUpsertEntry(candidate)
+                            pendingOverlapCandidate = null
+                            pendingOverlapAffected = emptyList()
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(I18n.t("schedule.overlap_btn_confirm", lang), maxLines = 1, softWrap = false)
                     }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onUpsertEntry(candidate)
-                        pendingOverlapCandidate = null
-                        pendingOverlapAffected = emptyList()
-                    },
-                ) {
-                    Text(I18n.t("schedule.overlap_btn_confirm", lang))
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = {
-                        pendingOverlapCandidate = null
-                        pendingOverlapAffected = emptyList()
-                    },
-                ) {
-                    Text(I18n.t("schedule.btn_cancel", lang))
-                }
-            },
-        )
+            }
+        }
     }
 }

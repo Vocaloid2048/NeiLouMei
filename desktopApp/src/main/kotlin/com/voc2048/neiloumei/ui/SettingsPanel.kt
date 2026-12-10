@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voc2048.neiloumei.core.i18n.I18n
@@ -602,7 +603,7 @@ internal fun ColumnScope.SettingsPanel(
                 OfflineActivityResumeMode.entries.forEach { mode ->
                     val selected = state.offlineActivityResumeMode == mode
                     Text(
-                        text = mode.title,
+                        text = I18n.t("resume.${mode.name.lowercase()}", langCode),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (selected) theme.onPrimary else theme.onCard,
@@ -631,7 +632,17 @@ internal fun ColumnScope.SettingsPanel(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(I18n.t("settings.discord_rpc_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                Text("${I18n.t("settings.discord_status_prefix", langCode)}$discordStatus", fontSize = 12.sp, color = theme.primary, fontWeight = FontWeight.Medium)
+                val localizedDiscordStatus = when (discordStatus) {
+                    "已連線 Discord" -> I18n.t("discord.connected", langCode)
+                    "已停用" -> I18n.t("discord.disabled", langCode)
+                    "連線中..." -> I18n.t("discord.connecting", langCode)
+                    "未偵測到本機 Discord 桌面端" -> I18n.t("discord.not_detected", langCode)
+                    "Handshake 傳送失敗" -> I18n.t("discord.handshake_failed", langCode)
+                    "Handshake 被拒（請確認 Application ID）" -> I18n.t("discord.handshake_rejected", langCode)
+                    "Discord 回傳錯誤（請確認 Application ID）" -> I18n.t("discord.error", langCode)
+                    else -> discordStatus
+                }
+                Text("${I18n.t("settings.discord_status_prefix", langCode)}$localizedDiscordStatus", fontSize = 12.sp, color = theme.primary, fontWeight = FontWeight.Medium)
             }
             Switch(checked = discordEnabled, onCheckedChange = onToggleDiscord)
         }
@@ -964,100 +975,120 @@ internal fun ColumnScope.SettingsPanel(
         val previewColor = Color(r, g, b)
         val hexText = String.format("#%02X%02X%02X", r, g, b)
 
-        AlertDialog(
-            onDismissRequest = { editingColorSlot = null },
-            containerColor = theme.card,
-            titleContentColor = theme.onCard,
-            textContentColor = theme.onCard,
-            title = { Text(I18n.t("settings.palette_title", langCode).replace("{0}", I18n.t(slot.labelKey, langCode)).replace("{1}", hexText), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(previewColor)
-                            .border(1.dp, theme.borderColor, RoundedCornerShape(8.dp)),
-                    )
-                    Text("R: $r", fontSize = 12.sp)
-                    Slider(value = r.toFloat(), onValueChange = { r = it.roundToInt() }, valueRange = 0f..255f)
-                    Text("G: $g", fontSize = 12.sp)
-                    Slider(value = g.toFloat(), onValueChange = { g = it.roundToInt() }, valueRange = 0f..255f)
-                    Text("B: $b", fontSize = 12.sp)
-                    Slider(value = b.toFloat(), onValueChange = { b = it.roundToInt() }, valueRange = 0f..255f)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val argbLong = previewColor.toArgb().toLong() and 0xFFFFFFFFL
-                        onSelectTheme(
-                            AppThemeRegistry.CUSTOM_THEME_ID,
-                            if (slot == ThemeColorSlot.PRIMARY) argbLong else state.customThemePrimaryHex,
-                            if (slot == ThemeColorSlot.SECONDARY) argbLong else state.customThemeSecondaryHex,
-                            if (slot == ThemeColorSlot.BACKGROUND) argbLong else state.customThemeBackgroundHex,
-                            if (slot == ThemeColorSlot.CARD) argbLong else state.customThemeCardHex,
-                        )
-                        editingColorSlot = null
-                    },
+        val paletteTitle = I18n.t("settings.palette_title", langCode)
+            .replace("{0}", I18n.t(slot.labelKey, langCode))
+            .replace("{1}", hexText)
+        TeaPopupWindow(
+            title = paletteTitle,
+            windowTitle = paletteTitle,
+            size = DpSize(380.dp, 390.dp),
+            alwaysOnTop = true,
+            theme = theme,
+            langCode = langCode,
+            onDismiss = { editingColorSlot = null },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(previewColor)
+                        .border(1.dp, theme.borderColor, RoundedCornerShape(8.dp)),
+                )
+                Text("R: $r", fontSize = 12.sp, color = theme.onCard)
+                Slider(value = r.toFloat(), onValueChange = { r = it.roundToInt() }, valueRange = 0f..255f)
+                Text("G: $g", fontSize = 12.sp, color = theme.onCard)
+                Slider(value = g.toFloat(), onValueChange = { g = it.roundToInt() }, valueRange = 0f..255f)
+                Text("B: $b", fontSize = 12.sp, color = theme.onCard)
+                Slider(value = b.toFloat(), onValueChange = { b = it.roundToInt() }, valueRange = 0f..255f)
+                Spacer(modifier = Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
-                    Text(I18n.t("settings.btn_apply_color", langCode))
+                    OutlinedButton(onClick = { editingColorSlot = null }, shape = RoundedCornerShape(8.dp)) {
+                        Text(I18n.t("settings.btn_cancel", langCode))
+                    }
+                    Button(
+                        onClick = {
+                            val argbLong = previewColor.toArgb().toLong() and 0xFFFFFFFFL
+                            onSelectTheme(
+                                AppThemeRegistry.CUSTOM_THEME_ID,
+                                if (slot == ThemeColorSlot.PRIMARY) argbLong else state.customThemePrimaryHex,
+                                if (slot == ThemeColorSlot.SECONDARY) argbLong else state.customThemeSecondaryHex,
+                                if (slot == ThemeColorSlot.BACKGROUND) argbLong else state.customThemeBackgroundHex,
+                                if (slot == ThemeColorSlot.CARD) argbLong else state.customThemeCardHex,
+                            )
+                            editingColorSlot = null
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(I18n.t("settings.btn_apply_color", langCode))
+                    }
                 }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { editingColorSlot = null }) { Text(I18n.t("settings.btn_cancel", langCode)) }
-            },
-        )
+            }
+        }
     }
 
     // 開源函式庫列表彈窗（僅列名稱＋可點擊 Repo 連結）
     if (showLibrariesDialog) {
-        AlertDialog(
-            onDismissRequest = { showLibrariesDialog = false },
-            containerColor = theme.card,
-            titleContentColor = theme.onCard,
-            textContentColor = theme.onCard,
-            title = { Text(I18n.t("about.libraries", langCode), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "Kotlin Multiplatform" to "https://github.com/JetBrains/kotlin",
-                        "Compose Multiplatform" to "https://github.com/JetBrains/compose-multiplatform",
-                        "Skiko" to "https://github.com/JetBrains/skiko",
-                        "Kotlinx Coroutines" to "https://github.com/Kotlin/kotlinx.coroutines",
-                        "Java Native Access (JNA)" to "https://github.com/java-native-access/jna",
-                        "SQLite JDBC" to "https://github.com/xerial/sqlite-jdbc",
-                    ).forEach { (lib, repoUrl) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(lib, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = "Repo ↗",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = theme.primary,
-                                modifier = Modifier.clickable {
-                                    runCatching {
-                                        if (Desktop.isDesktopSupported()) {
-                                            Desktop.getDesktop().browse(URI(repoUrl))
-                                        }
+        val libsTitle = I18n.t("about.libraries", langCode)
+        TeaPopupWindow(
+            title = libsTitle,
+            windowTitle = libsTitle,
+            size = DpSize(420.dp, 340.dp),
+            alwaysOnTop = true,
+            theme = theme,
+            langCode = langCode,
+            onDismiss = { showLibrariesDialog = false },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                listOf(
+                    "Kotlin Multiplatform" to "https://github.com/JetBrains/kotlin",
+                    "Compose Multiplatform" to "https://github.com/JetBrains/compose-multiplatform",
+                    "Skiko" to "https://github.com/JetBrains/skiko",
+                    "Kotlinx Coroutines" to "https://github.com/Kotlin/kotlinx.coroutines",
+                    "Java Native Access (JNA)" to "https://github.com/java-native-access/jna",
+                    "SQLite JDBC" to "https://github.com/xerial/sqlite-jdbc",
+                ).forEach { (lib, repoUrl) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(lib, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                        Text(
+                            text = "Repo ↗",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = theme.primary,
+                            modifier = Modifier.clickable {
+                                runCatching {
+                                    if (Desktop.isDesktopSupported()) {
+                                        Desktop.getDesktop().browse(URI(repoUrl))
                                     }
-                                },
-                            )
-                        }
+                                }
+                            },
+                        )
                     }
                 }
-            },
-            confirmButton = {
-                Button(onClick = { showLibrariesDialog = false }) {
-                    Text(I18n.t("settings.btn_close", langCode))
+                Spacer(modifier = Modifier.weight(1f))
+                Button(
+                    onClick = { showLibrariesDialog = false },
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(I18n.t("settings.btn_close", langCode), fontWeight = FontWeight.Bold)
                 }
-            },
-        )
+            }
+        }
     }
 
     Spacer(modifier = Modifier.weight(1f))

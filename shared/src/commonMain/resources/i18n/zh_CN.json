@@ -386,5 +386,18 @@
   "feed.use_title": "使用 {0}",
   "feed.unit_price_fmt": "单价 {0} 卤汁 · 总计 {1} 卤汁",
   "feed.owned_use_fmt": "当前持有 {0} · 将使用 {1} 个",
-  "feed.qty_max": "最大"
+  "feed.qty_max": "最大",
+  "series.ahcha": "阿茶",
+  "series.silver_city": "白银之城",
+  "series.custom": "Mod 自定义",
+  "resume.ask": "每次询问",
+  "resume.auto_resume": "自动继续",
+  "resume.auto_settle": "自动结束并结算",
+  "discord.connected": "已连接 Discord",
+  "discord.disabled": "已停用",
+  "discord.connecting": "连接中...",
+  "discord.not_detected": "未检测到本地 Discord 桌面端",
+  "discord.handshake_failed": "Handshake 发送失败",
+  "discord.handshake_rejected": "Handshake 被拒（请确认 Application ID）",
+  "discord.error": "Discord 返回错误（请确认 Application ID）"
 }

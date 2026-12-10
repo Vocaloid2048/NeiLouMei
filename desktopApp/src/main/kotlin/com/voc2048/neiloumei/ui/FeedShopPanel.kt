@@ -368,77 +368,72 @@ private fun QuantityPickerDialog(
         owned.coerceAtLeast(1)
     }
     var qty by remember(request) { mutableIntStateOf(1) }
-    val dialogState = rememberDialogState(
-        size = DpSize(320.dp, 220.dp),
-        position = WindowPosition(Alignment.Center),
-    )
 
     val theme = LocalAppTheme.current
     val lang = LocalAppLang.current
     val itemName = I18n.t("item.${request.item.id}", lang).let {
         if (it == "item.${request.item.id}") request.item.name else it
     }
-    DialogWindow(
-        onCloseRequest = onDismiss,
-        state = dialogState,
-        title = if (request.mode == QuantityMode.BUY) {
-            I18n.t("feed.dialog_buy_title", lang).replace("{0}", itemName)
-        } else {
-            I18n.t("feed.dialog_use_title", lang).replace("{0}", itemName)
-        },
-        resizable = false,
+    val dialogTitle = if (request.mode == QuantityMode.BUY) {
+        I18n.t("feed.dialog_buy_title", lang).replace("{0}", itemName)
+    } else {
+        I18n.t("feed.dialog_use_title", lang).replace("{0}", itemName)
+    }
+    TeaPopupWindow(
+        title = dialogTitle,
+        windowTitle = dialogTitle,
+        size = DpSize(340.dp, 220.dp),
         alwaysOnTop = true,
+        theme = theme,
+        langCode = lang,
+        onDismiss = onDismiss,
     ) {
-        MaterialTheme(colorScheme = theme.toColorScheme()) {
-            Surface(modifier = Modifier.fillMaxSize(), color = theme.card, contentColor = theme.onCard) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = if (request.mode == QuantityMode.BUY) {
+                    I18n.t("feed.dialog_buy_sub", lang)
+                        .replace("{0}", "${request.item.price}")
+                        .replace("{1}", "${qty * request.item.price}")
+                } else {
+                    I18n.t("feed.dialog_use_sub", lang)
+                        .replace("{0}", "$owned")
+                        .replace("{1}", "$qty")
+                },
+                color = theme.onCard,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(onClick = { qty = (qty - 1).coerceAtLeast(1) }) { Text("-") }
+                Text(
+                    text = "$qty",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = theme.onCard,
+                    modifier = Modifier.width(36.dp),
+                )
+                OutlinedButton(onClick = { qty = (qty + 1).coerceAtMost(maxQty) }) { Text("+") }
+                TextButton(onClick = { qty = 5.coerceAtMost(maxQty) }) { Text("5") }
+                TextButton(onClick = { qty = maxQty }) { Text(I18n.t("feed.dialog_max", lang)) }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) { Text(I18n.t("feed.dialog_cancel", lang)) }
+                Button(
+                    onClick = { onConfirm(qty) },
                 ) {
-                    Text(
-                        text = if (request.mode == QuantityMode.BUY) {
-                            I18n.t("feed.dialog_buy_sub", lang)
-                                .replace("{0}", "${request.item.price}")
-                                .replace("{1}", "${qty * request.item.price}")
-                        } else {
-                            I18n.t("feed.dialog_use_sub", lang)
-                                .replace("{0}", "$owned")
-                                .replace("{1}", "$qty")
-                        },
-                        color = theme.onCard,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedButton(onClick = { qty = (qty - 1).coerceAtLeast(1) }) { Text("-") }
-                        Text(
-                            text = "$qty",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = theme.onCard,
-                            modifier = Modifier.width(36.dp),
-                        )
-                        OutlinedButton(onClick = { qty = (qty + 1).coerceAtMost(maxQty) }) { Text("+") }
-                        TextButton(onClick = { qty = 5.coerceAtMost(maxQty) }) { Text("5") }
-                        TextButton(onClick = { qty = maxQty }) { Text(I18n.t("feed.dialog_max", lang)) }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TextButton(onClick = onDismiss) { Text(I18n.t("feed.dialog_cancel", lang)) }
-                        Button(
-                            onClick = { onConfirm(qty) },
-                        ) {
-                            Text(I18n.t("feed.dialog_confirm", lang), color = Color(0xFFFFFBF5), fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    Text(I18n.t("feed.dialog_confirm", lang), fontWeight = FontWeight.Bold)
                 }
             }
         }

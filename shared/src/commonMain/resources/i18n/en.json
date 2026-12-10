@@ -386,5 +386,18 @@
   "feed.use_title": "Use {0}",
   "feed.unit_price_fmt": "Unit {0} Broth · Total {1} Broth",
   "feed.owned_use_fmt": "Owned {0} · Using {1}",
-  "feed.qty_max": "Max"
+  "feed.qty_max": "Max",
+  "series.ahcha": "AhCha",
+  "series.silver_city": "Silver Palace",
+  "series.custom": "Custom Mods",
+  "resume.ask": "Ask Every Time",
+  "resume.auto_resume": "Auto Resume",
+  "resume.auto_settle": "Auto Settle",
+  "discord.connected": "Connected to Discord",
+  "discord.disabled": "Disabled",
+  "discord.connecting": "Connecting...",
+  "discord.not_detected": "Discord Desktop not detected",
+  "discord.handshake_failed": "Handshake failed",
+  "discord.handshake_rejected": "Handshake rejected (check Application ID)",
+  "discord.error": "Discord error (check Application ID)"
 }

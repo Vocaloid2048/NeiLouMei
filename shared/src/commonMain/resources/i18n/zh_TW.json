@@ -386,5 +386,18 @@
   "feed.use_title": "使用 {0}",
   "feed.unit_price_fmt": "單價 {0} 滷汁 · 總計 {1} 滷汁",
   "feed.owned_use_fmt": "目前持有 {0} · 將使用 {1} 個",
-  "feed.qty_max": "最大"
+  "feed.qty_max": "最大",
+  "series.ahcha": "阿茶",
+  "series.silver_city": "白銀之城",
+  "series.custom": "Mod 自訂",
+  "resume.ask": "每次詢問",
+  "resume.auto_resume": "自動繼續",
+  "resume.auto_settle": "自動結束並結算",
+  "discord.connected": "已連線 Discord",
+  "discord.disabled": "已停用",
+  "discord.connecting": "連線中...",
+  "discord.not_detected": "未偵測到本機 Discord 桌面端",
+  "discord.handshake_failed": "Handshake 傳送失敗",
+  "discord.handshake_rejected": "Handshake 被拒（請確認 Application ID）",
+  "discord.error": "Discord 回傳錯誤（請確認 Application ID）"
 }
