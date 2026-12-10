@@ -1,9 +1,28 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+}
+
+val versionPropsFile = file("src/main/resources/version.properties")
+val bumpBuildNumber by tasks.registering {
+    doLast {
+        val props = Properties()
+        if (versionPropsFile.exists()) {
+            versionPropsFile.inputStream().use { props.load(it) }
+        }
+        val currentBuild = props.getProperty("buildNumber")?.toIntOrNull() ?: 100
+        props.setProperty("appVersion", props.getProperty("appVersion") ?: "1.0.0")
+        props.setProperty("buildNumber", (currentBuild + 1).toString())
+        versionPropsFile.outputStream().use { props.store(it, "Auto-incremented on compile") }
+    }
+}
+
+tasks.named("processResources") {
+    dependsOn(bumpBuildNumber)
 }
 
 dependencies {
