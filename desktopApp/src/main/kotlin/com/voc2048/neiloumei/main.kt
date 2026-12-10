@@ -559,6 +559,7 @@ fun main() {
                 petName = petState.petName,
                 summary = summary,
                 theme = activeTheme,
+                langCode = effectiveLang,
                 onResumeInterrupted = {
                     petState = stateMachine.resumeInterruptedActivity()
                     persistNow()

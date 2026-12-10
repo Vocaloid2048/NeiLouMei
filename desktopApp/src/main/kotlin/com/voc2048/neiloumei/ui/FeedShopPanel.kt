@@ -56,11 +56,11 @@ import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 
-private enum class ShopSortMode(val label: String) {
-    DEFAULT("預設"),
-    PRICE_ASC("價格↑"),
-    PRICE_DESC("價格↓"),
-    OWNED_DESC("持有↓"),
+private enum class ShopSortMode(val labelKey: String) {
+    DEFAULT("feed.sort_default"),
+    PRICE_ASC("feed.sort_price_asc"),
+    PRICE_DESC("feed.sort_price_desc"),
+    OWNED_DESC("feed.sort_owned_desc"),
 }
 
 private enum class QuantityMode { BUY, USE }
@@ -133,13 +133,13 @@ internal fun FeedShopPanel(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         FilterChipPill(
-            label = "全部",
+            label = I18n.t("feed.cat_all", lang),
             selected = selectedCategory == null,
             onClick = { selectedCategory = null },
         )
         ShopCategory.entries.forEach { category ->
             FilterChipPill(
-                label = category.title,
+                label = I18n.t("feed.cat_" + category.name.lowercase(), lang),
                 selected = selectedCategory == category,
                 onClick = { selectedCategory = category },
             )
@@ -156,13 +156,13 @@ internal fun FeedShopPanel(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             singleLine = true,
-            placeholder = { Text("搜尋物品名稱", fontSize = 13.sp) },
+            placeholder = { Text(I18n.t("feed.search_placeholder", lang), fontSize = 13.sp) },
             modifier = Modifier.weight(1f),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ShopSortMode.entries.forEach { mode ->
                 FilterChipPill(
-                    label = mode.label,
+                    label = I18n.t(mode.labelKey, lang),
                     selected = sortMode == mode,
                     onClick = { sortMode = mode },
                 )
@@ -174,8 +174,13 @@ internal fun FeedShopPanel(
     val allItems = ShopCatalog.items + ModRegistry.activeCustomItems(state.disabledModIds)
     val filtered = allItems
         .filter { item ->
+            val localizedItemName = I18n.t("item.${item.id}", lang).let {
+                if (it == "item.${item.id}") item.name else it
+            }
             (selectedCategory == null || item.category == selectedCategory) &&
-                (searchQuery.isBlank() || item.name.contains(searchQuery.trim(), ignoreCase = true))
+                (searchQuery.isBlank() ||
+                    item.name.contains(searchQuery.trim(), ignoreCase = true) ||
+                    localizedItemName.contains(searchQuery.trim(), ignoreCase = true))
         }
         .sortedWith(
             compareByDescending<ShopItem> { it.id in state.starredItemIds }
@@ -198,7 +203,7 @@ internal fun FeedShopPanel(
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("找不到符合條件的物品", color = Color(0xFF7A6B5D), fontSize = 13.sp)
+            Text(I18n.t("feed.empty_search", lang), color = Color(0xFF7A6B5D), fontSize = 13.sp)
         }
     } else {
         LazyVerticalGrid(
@@ -268,8 +273,11 @@ private fun ShopItemCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val itemName = I18n.t("item.${item.id}", lang).let {
+                if (it == "item.${item.id}") item.name else it
+            }
             Text(
-                text = item.name,
+                text = itemName,
                 color = theme.onCard,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -301,7 +309,7 @@ private fun ShopItemCard(
                     )
                 }
                 Text(
-                    text = "持有: $owned",
+                    text = I18n.t("feed.owned_count", lang).replace("{0}", "$owned"),
                     color = theme.mutedOnCard,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -309,8 +317,11 @@ private fun ShopItemCard(
             }
         }
 
+        val itemDesc = I18n.t("item_desc.${item.id}", lang).let {
+            if (it == "item_desc.${item.id}") item.description else it
+        }
         Text(
-            text = item.description,
+            text = itemDesc,
             color = theme.mutedOnCard,
             fontSize = 12.sp,
             minLines = 2,
@@ -363,10 +374,18 @@ private fun QuantityPickerDialog(
     )
 
     val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
+    val itemName = I18n.t("item.${request.item.id}", lang).let {
+        if (it == "item.${request.item.id}") request.item.name else it
+    }
     DialogWindow(
         onCloseRequest = onDismiss,
         state = dialogState,
-        title = if (request.mode == QuantityMode.BUY) "購買 ${request.item.name}" else "使用 ${request.item.name}",
+        title = if (request.mode == QuantityMode.BUY) {
+            I18n.t("feed.dialog_buy_title", lang).replace("{0}", itemName)
+        } else {
+            I18n.t("feed.dialog_use_title", lang).replace("{0}", itemName)
+        },
         resizable = false,
         alwaysOnTop = true,
     ) {
@@ -378,9 +397,13 @@ private fun QuantityPickerDialog(
                 ) {
                     Text(
                         text = if (request.mode == QuantityMode.BUY) {
-                            "單價 ${request.item.price} 滷汁 · 總計 ${qty * request.item.price} 滷汁"
+                            I18n.t("feed.dialog_buy_sub", lang)
+                                .replace("{0}", "${request.item.price}")
+                                .replace("{1}", "${qty * request.item.price}")
                         } else {
-                            "目前持有 $owned · 將使用 $qty 個"
+                            I18n.t("feed.dialog_use_sub", lang)
+                                .replace("{0}", "$owned")
+                                .replace("{1}", "$qty")
                         },
                         color = theme.onCard,
                         fontSize = 13.sp,
@@ -402,18 +425,18 @@ private fun QuantityPickerDialog(
                         )
                         OutlinedButton(onClick = { qty = (qty + 1).coerceAtMost(maxQty) }) { Text("+") }
                         TextButton(onClick = { qty = 5.coerceAtMost(maxQty) }) { Text("5") }
-                        TextButton(onClick = { qty = maxQty }) { Text("最大") }
+                        TextButton(onClick = { qty = maxQty }) { Text(I18n.t("feed.dialog_max", lang)) }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = onDismiss) { Text("取消") }
+                        TextButton(onClick = onDismiss) { Text(I18n.t("feed.dialog_cancel", lang)) }
                         Button(
                             onClick = { onConfirm(qty) },
                         ) {
-                            Text("確定", color = Color(0xFFFFFBF5), fontWeight = FontWeight.Bold)
+                            Text(I18n.t("feed.dialog_confirm", lang), color = Color(0xFFFFFBF5), fontWeight = FontWeight.Bold)
                         }
                     }
                 }

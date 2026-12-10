@@ -40,17 +40,19 @@ internal fun OfflineSummaryDialog(
     petName: String,
     summary: OfflineSummary,
     theme: AppThemePalette = AppThemeRegistry.presets.first(),
+    langCode: String = "zh_TW",
     onResumeInterrupted: () -> Unit = {},
     onSettleInterrupted: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val dialogHeight = if (summary.hasInterruptedActivity) 356.dp else 280.dp
     TeaPopupWindow(
-        title = "$petName · 歡迎回來",
-        windowTitle = "$petName · 離線結算",
+        title = I18n.t("offline.title", langCode).replace("{0}", petName),
+        windowTitle = I18n.t("offline.window_title", langCode).replace("{0}", petName),
         size = DpSize(390.dp, dialogHeight),
         alwaysOnTop = true,
         theme = theme,
+        langCode = langCode,
         onDismiss = onDismiss,
     ) {
         Column(
@@ -58,7 +60,7 @@ internal fun OfflineSummaryDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "你離開了 ${formatDuration(summary.elapsedMs)}",
+                text = I18n.t("offline.away", langCode).replace("{0}", formatDuration(summary.elapsedMs, langCode)),
                 color = theme.onCard,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -74,22 +76,34 @@ internal fun OfflineSummaryDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("離線熬煮", fontSize = 11.sp, color = theme.mutedOnCard)
-                    Text("+${summary.earnedBroth} 滷汁", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = theme.primary)
+                    Text(I18n.t("offline.simmered", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
+                    Text(
+                        I18n.t("offline.broth_gain", langCode).replace("{0}", "${summary.earnedBroth}"),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = theme.primary,
+                    )
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("目前熱度", fontSize = 11.sp, color = theme.mutedOnCard)
+                    Text(I18n.t("offline.current_heat", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
                     Text("${summary.currentTemperature.roundToInt()} / 100", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
                 }
             }
 
+            val msgKey = when {
+                summary.currentTemperature < 10.0 -> "offline.msg_cold"
+                summary.elapsedMs >= 8 * 3_600_000L -> "offline.msg_long"
+                summary.elapsedMs >= 3_600_000L -> "offline.msg_hour"
+                else -> "offline.msg_short"
+            }
             Text(
-                text = "「${summary.message}」",
+                text = "「${I18n.t(msgKey, langCode)}」",
                 color = theme.mutedOnCard,
                 fontSize = 13.sp,
             )
 
-            if (summary.hasInterruptedActivity && summary.interruptedTitle != null) {
+            val interruptedTitle = summary.interruptedTitle
+            if (summary.hasInterruptedActivity && interruptedTitle != null) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -100,13 +114,13 @@ internal fun OfflineSummaryDialog(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "偵測到離線前未完成之活動：${summary.interruptedTitle}",
+                        text = I18n.t("offline.interrupted_title", langCode).replace("{0}", interruptedTitle),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = theme.onCard,
                     )
                     Text(
-                        text = "已累積滷汁 +${summary.interruptedEarnedBroth}，是否從先前累積進度繼續？",
+                        text = I18n.t("offline.interrupted_desc", langCode).replace("{0}", "${summary.interruptedEarnedBroth}"),
                         fontSize = 11.sp,
                         color = theme.mutedOnCard,
                     )
@@ -128,7 +142,7 @@ internal fun OfflineSummaryDialog(
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("結束並結算", fontWeight = FontWeight.Bold)
+                        Text(I18n.t("offline.btn_settle", langCode), fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = {
@@ -138,7 +152,7 @@ internal fun OfflineSummaryDialog(
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("繼續先前進度", fontWeight = FontWeight.Bold)
+                        Text(I18n.t("offline.btn_resume", langCode), fontWeight = FontWeight.Bold)
                     }
                 }
             } else {
@@ -147,7 +161,7 @@ internal fun OfflineSummaryDialog(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("收下滷汁", fontWeight = FontWeight.Bold)
+                    Text(I18n.t("offline.btn_claim", langCode), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -226,13 +240,15 @@ internal fun GiftRewardDialog(
     }
 }
 
-private fun formatDuration(ms: Long): String {
+private fun formatDuration(ms: Long, langCode: String): String {
     val totalMinutes = (ms / 60_000L).coerceAtLeast(1L)
     val hours = totalMinutes / 60L
     val minutes = totalMinutes % 60L
+    val hourUnit = I18n.t("offline.hour_unit", langCode)
+    val minUnit = I18n.t("hud.min_unit", langCode)
     return when {
-        hours > 0L && minutes > 0L -> "$hours 小時 $minutes 分鐘"
-        hours > 0L -> "$hours 小時"
-        else -> "$minutes 分鐘"
+        hours > 0L && minutes > 0L -> "$hours $hourUnit $minutes $minUnit"
+        hours > 0L -> "$hours $hourUnit"
+        else -> "$minutes $minUnit"
     }
 }
