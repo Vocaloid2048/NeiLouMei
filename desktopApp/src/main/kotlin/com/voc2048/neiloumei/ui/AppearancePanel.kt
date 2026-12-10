@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -39,6 +43,7 @@ import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.render.PetLayersCanvas
 import com.voc2048.neiloumei.render.skins.PetSkinRegistry
+import com.voc2048.neiloumei.render.skins.SkinSeries
 
 private enum class AppearanceTab(val title: String) {
     CHARACTER("角色"),
@@ -60,6 +65,7 @@ internal fun AppearancePanel(
     onEquipAccessory: (AccessorySlot, String?) -> Unit,
 ) {
     var activeTab by remember { mutableStateOf(AppearanceTab.CHARACTER) }
+    var selectedSeries by remember { mutableStateOf(SkinSeries.ALL) }
     var previewActivityId by remember { mutableStateOf<String?>(null) }
 
     Row(
@@ -106,35 +112,56 @@ internal fun AppearancePanel(
             ) {
                 when (activeTab) {
                     AppearanceTab.CHARACTER -> {
-                        val skinOptions = PetSkinRegistry.allOptionsWithMods(state.disabledModIds)
-                        skinOptions.chunked(3).forEach { rowSkins ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                rowSkins.forEach { (id, title) ->
-                                    val isModSkin = id !in PetSkinRegistry.allSkinIds
-                                    val unlocked = id in state.unlockedSkins || isModSkin
-                                    VisualOptionCard(
-                                        title = if (unlocked) title else "$title（未解鎖）",
-                                        selected = state.characterId == id,
-                                        enabled = unlocked,
-                                        onClick = { onSelectSkin(id) },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        PetLayersCanvas(
-                                            state = PetState(
-                                                characterId = id,
-                                                containerId = state.containerId,
-                                                temperature = 80.0,
-                                            ),
-                                            modifier = Modifier.size(64.dp),
-                                            animate = false,
-                                        )
-                                    }
-                                }
-                                repeat(3 - rowSkins.size) {
-                                    Spacer(modifier = Modifier.weight(1f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            SkinSeries.entries.forEach { series ->
+                                val selected = selectedSeries == series
+                                Text(
+                                    text = series.title,
+                                    color = if (selected) Color(0xFFFFFBF5) else Color(0xFF5C4738),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
+                                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(6.dp))
+                                        .clickable { selectedSeries = series }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                        val skinOptions = PetSkinRegistry.optionsBySeries(selectedSeries, state.disabledModIds)
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 104.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 120.dp, max = 460.dp),
+                        ) {
+                            items(skinOptions, key = { it.first }) { (id, title) ->
+                                val isModSkin = id !in PetSkinRegistry.allSkinIds
+                                val unlocked = id in state.unlockedSkins || isModSkin
+                                VisualOptionCard(
+                                    title = if (unlocked) title else "$title（未解鎖）",
+                                    selected = state.characterId == id,
+                                    enabled = unlocked,
+                                    onClick = { onSelectSkin(id) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    PetLayersCanvas(
+                                        state = PetState(
+                                            characterId = id,
+                                            containerId = state.containerId,
+                                            temperature = 80.0,
+                                        ),
+                                        modifier = Modifier.size(64.dp),
+                                        animate = false,
+                                    )
                                 }
                             }
                         }

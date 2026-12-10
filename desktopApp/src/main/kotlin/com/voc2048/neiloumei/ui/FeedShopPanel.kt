@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -194,26 +198,25 @@ internal fun FeedShopPanel(
             Text("找不到符合條件的物品", color = Color(0xFF7A6B5D), fontSize = 13.sp)
         }
     } else {
-        filtered.chunked(2).forEach { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                pair.forEach { item ->
-                    ShopItemCard(
-                        item = item,
-                        owned = state.itemCount(item.id),
-                        starred = item.id in state.starredItemIds,
-                        canAfford = state.broth >= item.price,
-                        onToggleStar = { onToggleStar(item.id) },
-                        onClickUse = { pendingRequest = QuantityRequest(item, QuantityMode.USE) },
-                        onClickBuy = { pendingRequest = QuantityRequest(item, QuantityMode.BUY) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (pair.size == 1) {
-                    SpacerPlaceholder(Modifier.weight(1f))
-                }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 230.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 160.dp, max = 500.dp),
+        ) {
+            items(filtered, key = { it.id }) { item ->
+                ShopItemCard(
+                    item = item,
+                    owned = state.itemCount(item.id),
+                    starred = item.id in state.starredItemIds,
+                    canAfford = state.broth >= item.price,
+                    onToggleStar = { onToggleStar(item.id) },
+                    onClickUse = { pendingRequest = QuantityRequest(item, QuantityMode.USE) },
+                    onClickBuy = { pendingRequest = QuantityRequest(item, QuantityMode.BUY) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -450,7 +453,7 @@ private fun BrothDropletIcon() {
 }
 
 @Composable
-private fun CategoryItemIcon(category: ShopCategory) {
+internal fun CategoryItemIcon(category: ShopCategory) {
     Canvas(modifier = Modifier.size(46.dp)) {
         val px = size.width / 12f
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
