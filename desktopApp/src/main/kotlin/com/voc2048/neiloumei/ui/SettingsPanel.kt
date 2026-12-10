@@ -742,6 +742,7 @@ internal fun ColumnScope.SettingsPanel(
                     DropdownMenu(
                         expanded = themeDropdownExpanded,
                         onDismissRequest = { themeDropdownExpanded = false },
+                        modifier = Modifier.background(theme.card),
                     ) {
                         AppThemeRegistry.presets.forEach { preset ->
                             DropdownMenuItem(
@@ -965,6 +966,9 @@ internal fun ColumnScope.SettingsPanel(
 
         AlertDialog(
             onDismissRequest = { editingColorSlot = null },
+            containerColor = theme.card,
+            titleContentColor = theme.onCard,
+            textContentColor = theme.onCard,
             title = { Text("調色盤：${slot.label} ($hexText)", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1011,6 +1015,9 @@ internal fun ColumnScope.SettingsPanel(
     if (showLibrariesDialog) {
         AlertDialog(
             onDismissRequest = { showLibrariesDialog = false },
+            containerColor = theme.card,
+            titleContentColor = theme.onCard,
+            textContentColor = theme.onCard,
             title = { Text(I18n.t("about.libraries", langCode), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

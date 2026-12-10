@@ -362,6 +362,7 @@ private fun QuantityPickerDialog(
         position = WindowPosition(Alignment.Center),
     )
 
+    val theme = LocalAppTheme.current
     DialogWindow(
         onCloseRequest = onDismiss,
         state = dialogState,
@@ -369,8 +370,8 @@ private fun QuantityPickerDialog(
         resizable = false,
         alwaysOnTop = true,
     ) {
-        MaterialTheme {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFFFFDF9)) {
+        MaterialTheme(colorScheme = theme.toColorScheme()) {
+            Surface(modifier = Modifier.fillMaxSize(), color = theme.card, contentColor = theme.onCard) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(16.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
@@ -381,7 +382,7 @@ private fun QuantityPickerDialog(
                         } else {
                             "目前持有 $owned · 將使用 $qty 個"
                         },
-                        color = Color(0xFF4A382B),
+                        color = theme.onCard,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -396,7 +397,7 @@ private fun QuantityPickerDialog(
                             text = "$qty",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF2B2118),
+                            color = theme.onCard,
                             modifier = Modifier.width(36.dp),
                         )
                         OutlinedButton(onClick = { qty = (qty + 1).coerceAtMost(maxQty) }) { Text("+") }
@@ -411,7 +412,6 @@ private fun QuantityPickerDialog(
                         TextButton(onClick = onDismiss) { Text("取消") }
                         Button(
                             onClick = { onConfirm(qty) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9E531A)),
                         ) {
                             Text("確定", color = Color(0xFFFFFBF5), fontWeight = FontWeight.Bold)
                         }

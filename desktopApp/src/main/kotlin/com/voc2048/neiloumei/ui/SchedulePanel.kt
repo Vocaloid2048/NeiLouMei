@@ -656,6 +656,9 @@ internal fun SchedulePanel(
 
         AlertDialog(
             onDismissRequest = { editingEntry = null },
+            containerColor = theme.card,
+            titleContentColor = theme.onCard,
+            textContentColor = theme.onCard,
             title = { Text("編輯排程：${resolveTargetTitle(current)}", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -794,6 +797,9 @@ internal fun SchedulePanel(
                 pendingOverlapCandidate = null
                 pendingOverlapAffected = emptyList()
             },
+            containerColor = theme.card,
+            titleContentColor = theme.onCard,
+            textContentColor = theme.onCard,
             title = { Text("時段重疊確認", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
