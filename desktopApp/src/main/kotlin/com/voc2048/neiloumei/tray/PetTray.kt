@@ -2,7 +2,9 @@ package com.voc2048.neiloumei.tray
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
@@ -54,7 +56,14 @@ internal fun ApplicationScope.PetTray(
     val latestResetPosition by rememberUpdatedState(onResetPosition)
     val latestExit by rememberUpdatedState(onExit)
 
-    val trayAwtImage = remember(latestCharacterId) { createPetBufferedImage(16, latestCharacterId) }
+    val trayIconRef = remember { mutableStateOf<TrayIcon?>(null) }
+
+    LaunchedEffect(latestCharacterId, latestPetName) {
+        trayIconRef.value?.let { icon ->
+            icon.image = createPetBufferedImage(16, latestCharacterId)
+            icon.toolTip = "你滷味 / $latestPetName"
+        }
+    }
 
     DisposableEffect(Unit) {
         if (!SystemTray.isSupported()) {
@@ -72,9 +81,10 @@ internal fun ApplicationScope.PetTray(
             setSize(1, 1)
         }
 
-        val trayIcon = TrayIcon(trayAwtImage, "你滷味 / $latestPetName").apply {
+        val trayIcon = TrayIcon(createPetBufferedImage(16, latestCharacterId), "你滷味 / $latestPetName").apply {
             isImageAutoSize = true
         }
+        trayIconRef.value = trayIcon
 
         fun showContextMenu(x: Int, y: Int) {
             SwingUtilities.invokeLater {
@@ -134,6 +144,7 @@ internal fun ApplicationScope.PetTray(
         runCatching { systemTray.add(trayIcon) }
 
         onDispose {
+            trayIconRef.value = null
             runCatching { systemTray.remove(trayIcon) }
             runCatching { hiddenOwner.dispose() }
         }
