@@ -271,7 +271,6 @@ fun main() {
             idleSeconds = idleSeconds,
             userVisible = userVisible,
             scheduleEnabled = ModRegistry.isScheduleEnabled(petState.disabledModIds),
-            characterId = petState.characterId,
             onOpenCategory = { category -> activePopupCategory = category },
             onToggleVisible = { userVisible = !userVisible },
             onResetPosition = {
