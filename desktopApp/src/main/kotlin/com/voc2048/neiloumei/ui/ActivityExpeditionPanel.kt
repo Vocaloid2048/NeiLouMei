@@ -35,12 +35,15 @@ import com.voc2048.neiloumei.core.expedition.ActivityRules
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
+import com.voc2048.neiloumei.core.i18n.I18n
+import com.voc2048.neiloumei.core.mod.ModActivityDef
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 import kotlin.math.roundToInt
 
-private enum class ActivityPanelTab(val title: String) {
-    DAILY_ACTIVITY("日常活動"),
-    EXPEDITION("外出出遊"),
+private enum class ActivityPanelTab(val i18nKey: String) {
+    DAILY_ACTIVITY("activity.tab_daily"),
+    EXPEDITION("activity.tab_expedition"),
 }
 
 /**
@@ -52,45 +55,47 @@ internal fun ActivityExpeditionPanel(
     state: PetState,
     nowMs: Long,
     onStartActivity: (ActivityType, Int, Int) -> Unit,
+    onStartCustomActivity: (ModActivityDef, Int, Int) -> Unit,
     onStartExpedition: (ExpeditionLocation, Int) -> Unit,
     onRecallExpedition: () -> Unit,
     onReviveWithBroth: () -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     if (state.isDead || state.chilledThrough) {
         val level = state.levelProgress.level
-        val title = if (state.isDead) "心情歸零已倒下" else "涼透鎖定中"
+        val title = if (state.isDead) I18n.t("activity.dead_title", lang) else I18n.t("activity.chilled_title", lang)
         val desc = if (state.isDead) {
             if (level > 1) {
-                "熱度過低導致心情跌至 -100。可免費復活${state.petName}（經驗等級扣減 1 等）。"
+                I18n.t("activity.dead_desc_lvl_gt_1", lang).replace("{0}", state.petName)
             } else {
-                "熱度過低導致心情跌至 -100。可免費復活${state.petName}（Lv 1 不扣等級）。"
+                I18n.t("activity.dead_desc_lvl_1", lang).replace("{0}", state.petName)
             }
         } else {
             val revivePct = ((state.naturalReviveProgressMs.toDouble() / ExpeditionRules.NATURAL_REVIVE_DURATION_MS) * 100.0)
                 .roundToInt().coerceIn(0, 100)
-            "連續失敗 3 次進入涼透，熱度上限壓在 20。維持熱度 ≥ 50 達 6 小時可自然恢復（進度 $revivePct%），或付 ${ExpeditionRules.REVIVE_BROTH_COST} 滷汁立即復活。"
+            I18n.t("activity.chilled_desc", lang).replace("{0}", "$revivePct").replace("{1}", "${ExpeditionRules.REVIVE_BROTH_COST}")
         }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFFFDF3EE))
+                .background(theme.card)
                 .border(1.dp, Color(0xFFD98A6C), RoundedCornerShape(10.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(title, color = Color(0xFF8C2D19), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(desc, color = Color(0xFF5C4738), fontSize = 13.sp)
+            Text(title, color = Color(0xFFD9534F), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(desc, color = theme.mutedOnCard, fontSize = 13.sp)
             Button(
                 onClick = onReviveWithBroth,
                 enabled = state.isDead || state.broth >= ExpeditionRules.REVIVE_BROTH_COST,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9E531A)),
                 shape = RoundedCornerShape(8.dp),
             ) {
                 val btnText = if (state.isDead) {
-                    if (level > 1) "免費復活（等級 -1）" else "免費復活"
+                    if (level > 1) I18n.t("activity.btn_revive_free_delevel", lang) else I18n.t("activity.btn_revive_free", lang)
                 } else {
-                    "付 ${ExpeditionRules.REVIVE_BROTH_COST} 滷汁復活"
+                    I18n.t("activity.btn_revive_broth", lang).replace("{0}", "${ExpeditionRules.REVIVE_BROTH_COST}")
                 }
                 Text(btnText, fontWeight = FontWeight.Bold)
             }
@@ -103,26 +108,30 @@ internal fun ActivityExpeditionPanel(
         val elapsedMin = ((nowMs - activeExp.startedAtMs).coerceAtLeast(0L) / 60_000L)
         val totalMin = (activeExp.durationMs / 60_000L).coerceAtLeast(1L)
         val timeSummary = if (activeExp.isEndless) {
-            "已進行 $elapsedMin 分鐘（無盡模式）"
+            I18n.t("activity.active_endless_summary", lang).replace("{0}", "$elapsedMin")
         } else {
             val remainingMin = ((activeExp.endsAtMs - nowMs).coerceAtLeast(0L) / 60_000L)
-            "剩餘約 $remainingMin 分鐘（總計 $totalMin 分鐘）"
+            I18n.t("activity.active_timed_summary", lang).replace("{0}", "$remainingMin").replace("{1}", "$totalMin")
         }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFFFFFDF9))
-                .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                .background(theme.card)
+                .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val prefix = if (activeExp.isActivity) "進行中" else "正在出遊"
+            val prefix = if (activeExp.isActivity) I18n.t("activity.active_prefix_activity", lang) else I18n.t("activity.active_prefix_expedition", lang)
             val mulText = if (activeExp.multiplier > 1) "（×${activeExp.multiplier}）" else ""
-            Text("$prefix：${activeExp.displayTitle()}$mulText", color = Color(0xFF2B2118), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("$prefix：${activeExp.displayTitle()}$mulText", color = theme.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(
-                text = "$timeSummary · 已獲得滷汁 +${activeExp.earnedBroth} · 熱度 ${state.temperature.roundToInt()} · 心情 ${state.mood}",
-                color = Color(0xFF5C4738),
+                text = I18n.t("activity.active_status_line", lang)
+                    .replace("{0}", timeSummary)
+                    .replace("{1}", "${activeExp.earnedBroth}")
+                    .replace("{2}", "${state.temperature.roundToInt()}")
+                    .replace("{3}", "${state.mood}"),
+                color = theme.mutedOnCard,
                 fontSize = 13.sp,
             )
             OutlinedButton(
@@ -130,7 +139,7 @@ internal fun ActivityExpeditionPanel(
                 shape = RoundedCornerShape(8.dp),
             ) {
                 Text(
-                    text = if (activeExp.isActivity) "提前結束／停止" else "提前召回（按比例 60% 滷汁，無寶箱）",
+                    text = if (activeExp.isActivity) I18n.t("activity.btn_recall_activity", lang) else I18n.t("activity.btn_recall_expedition", lang),
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -145,14 +154,14 @@ internal fun ActivityExpeditionPanel(
         ActivityPanelTab.entries.forEach { tab ->
             val selected = activeTab == tab
             Text(
-                text = tab.title,
-                color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
+                text = I18n.t(tab.i18nKey, lang),
+                color = if (selected) theme.onPrimary else theme.onCard,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (selected) Color(0xFF9E531A) else Color(0xFFFFFDF9))
-                    .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                    .background(if (selected) theme.primary else theme.card)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(8.dp))
                     .clickable { activeTab = tab }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             )
@@ -160,7 +169,9 @@ internal fun ActivityExpeditionPanel(
     }
 
     if (activeTab == ActivityPanelTab.DAILY_ACTIVITY) {
-        var selectedActivity by remember { mutableStateOf(ActivityType.STUDY) }
+        val customActivities = ModRegistry.activeCustomActivities(state.disabledModIds)
+        var selectedActivity by remember { mutableStateOf<ActivityType?>(ActivityType.STUDY) }
+        var selectedCustom by remember { mutableStateOf<ModActivityDef?>(null) }
         val maxMultiplier = ActivityRules.maxMultiplier(level)
         var selectedMultiplier by remember(maxMultiplier) { mutableIntStateOf(1.coerceAtMost(maxMultiplier)) }
         val durations = ActivityRules.DURATION_OPTIONS_MINUTES
@@ -171,45 +182,77 @@ internal fun ActivityExpeditionPanel(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            // 左側活動列表
+            // 左側活動列表（含第三方 Mod 自訂活動）
             Column(
                 modifier = Modifier
                     .weight(0.36f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFFFFDF9))
-                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                    .background(theme.card)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "活動列表",
-                    color = Color(0xFF9E531A),
+                    text = I18n.t("activity.list_title", lang),
+                    color = theme.primary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                 )
                 ActivityType.entries.forEach { act ->
-                    val selected = act == selectedActivity
+                    val selected = selectedActivity == act && selectedCustom == null
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(7.dp))
-                            .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                            .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(7.dp))
-                            .clickable { selectedActivity = act }
+                            .background(if (selected) theme.primary else theme.background)
+                            .border(1.dp, theme.borderColor, RoundedCornerShape(7.dp))
+                            .clickable {
+                                selectedActivity = act
+                                selectedCustom = null
+                            }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = act.title,
-                            color = if (selected) Color(0xFFFFFBF5) else Color(0xFF2B2118),
+                            text = I18n.t("act.${act.id}", lang),
+                            color = if (selected) theme.onPrimary else theme.onCard,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "+${formatOneDecimal(act.brothPerMin)}/分",
-                            color = if (selected) Color(0xFFFCE8D2) else Color(0xFF6B5544),
+                            text = "+${formatOneDecimal(act.brothPerMin)}${I18n.t("activity.per_min", lang)}",
+                            color = if (selected) theme.onPrimary.copy(alpha = 0.85f) else theme.mutedOnCard,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+                customActivities.forEach { modAct ->
+                    val selected = selectedCustom?.id == modAct.id
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (selected) theme.primary else theme.background)
+                            .border(1.dp, theme.borderColor, RoundedCornerShape(7.dp))
+                            .clickable {
+                                selectedCustom = modAct
+                                selectedActivity = null
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${modAct.title} (Mod)",
+                            color = if (selected) theme.onPrimary else theme.onCard,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "+${formatOneDecimal(modAct.brothPerMin)}/分",
+                            color = if (selected) theme.onPrimary.copy(alpha = 0.85f) else theme.mutedOnCard,
                             fontSize = 11.sp,
                         )
                     }
@@ -217,23 +260,27 @@ internal fun ActivityExpeditionPanel(
             }
 
             // 右側詳細資料、影響數值、倍率與節點時長進度條
-            val brothRate = ActivityRules.brothPerMin(selectedActivity, selectedMultiplier)
-            val heatCost = ActivityRules.heatCostPerMin(selectedActivity, selectedMultiplier)
-            val moodCost = ActivityRules.moodCostPerMin(selectedActivity, selectedMultiplier)
+            val activeBuiltIn = selectedActivity ?: ActivityType.STUDY
+            val activeTitle = selectedCustom?.title ?: I18n.t("act.${activeBuiltIn.id}", lang)
+            val isEndless = selectedCustom?.isEndless ?: activeBuiltIn.isEndless
+            val brothRate = selectedCustom?.let { it.brothPerMin * selectedMultiplier }
+                ?: ActivityRules.brothPerMin(activeBuiltIn, selectedMultiplier)
+            val heatCost = selectedCustom?.let { it.baseHeatCostPerMin * ActivityRules.costFactor(selectedMultiplier) }
+                ?: ActivityRules.heatCostPerMin(activeBuiltIn, selectedMultiplier)
             val selectedDurationMin = durations[durationIndex.coerceIn(durations.indices)]
 
             Column(
                 modifier = Modifier
                     .weight(0.64f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFFFFDF9))
-                    .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+                    .background(theme.card)
+                    .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "${selectedActivity.title} · 詳細數值",
-                    color = Color(0xFF2B2118),
+                    text = I18n.t("activity.detail_title", lang).replace("{0}", activeTitle),
+                    color = theme.onCard,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -242,18 +289,19 @@ internal fun ActivityExpeditionPanel(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFF6EFE6))
+                        .background(theme.background)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    MetricItem("滷汁產出", "+${formatOneDecimal(brothRate)} / 分", Color(0xFF9E531A))
-                    MetricItem("熱度消耗", "-${formatOneDecimal(heatCost)} / 分", Color(0xFFD97925))
-                    MetricItem("心情影響", "不變", Color(0xFF5C4738))
+                    val perMin = I18n.t("activity.per_min", lang)
+                    MetricItem(I18n.t("activity.broth_rate", lang), "+${formatOneDecimal(brothRate)} $perMin", theme.primary)
+                    MetricItem(I18n.t("activity.heat_cost", lang), "-${formatOneDecimal(heatCost)} $perMin", Color(0xFFD97925))
+                    MetricItem(I18n.t("activity.mood_effect", lang), I18n.t("activity.mood_unchanged", lang), theme.mutedOnCard)
                 }
 
                 Text(
-                    text = "倍率選擇（每 10 級解鎖 +1x，目前上限 ×$maxMultiplier）",
-                    color = Color(0xFF4A382B),
+                    text = I18n.t("activity.multiplier", lang).replace("{0}", "$maxMultiplier"),
+                    color = theme.onCard,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -262,24 +310,24 @@ internal fun ActivityExpeditionPanel(
                         val selected = mul == selectedMultiplier
                         Text(
                             text = "×$mul",
-                            color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
+                            color = if (selected) theme.onPrimary else theme.onCard,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(7.dp))
-                                .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                                .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(7.dp))
+                                .background(if (selected) theme.primary else theme.background)
+                                .border(1.dp, theme.borderColor, RoundedCornerShape(7.dp))
                                 .clickable { selectedMultiplier = mul }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
                 }
 
-                if (!selectedActivity.isEndless) {
-                    val durLabel = if (selectedDurationMin >= 60) "${selectedDurationMin / 60} 小時" else "$selectedDurationMin 分鐘"
+                if (!isEndless) {
+                    val durLabel = if (selectedDurationMin >= 60) "${selectedDurationMin / 60} h" else "$selectedDurationMin ${I18n.t("hud.min_unit", lang)}"
                     Text(
-                        text = "活動時長：$durLabel",
-                        color = Color(0xFF4A382B),
+                        text = I18n.t("activity.duration", lang).replace("{0}", durLabel),
+                        color = theme.onCard,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -290,11 +338,11 @@ internal fun ActivityExpeditionPanel(
                             valueRange = 0f..(durations.lastIndex.toFloat()),
                             steps = (durations.size - 2).coerceAtLeast(0),
                             colors = SliderDefaults.colors(
-                                thumbColor = Color(0xFF9E531A),
-                                activeTrackColor = Color(0xFF9E531A),
-                                inactiveTrackColor = Color(0xFFF0E3D5),
-                                activeTickColor = Color(0xFFFFFBF5),
-                                inactiveTickColor = Color(0xFF9E531A),
+                                thumbColor = theme.primary,
+                                activeTrackColor = theme.primary,
+                                inactiveTrackColor = theme.secondary.copy(alpha = 0.28f),
+                                activeTickColor = theme.onPrimary,
+                                inactiveTickColor = theme.primary,
                             ),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -313,12 +361,12 @@ internal fun ActivityExpeditionPanel(
                                         modifier = Modifier
                                             .size(if (active) 8.dp else 6.dp)
                                             .clip(CircleShape)
-                                            .background(if (active) Color(0xFF9E531A) else Color(0xFFCBB49D)),
+                                            .background(if (active) theme.primary else theme.mutedOnCard.copy(alpha = 0.5f)),
                                     )
                                     Text(
                                         text = shortLabel,
                                         fontSize = 11.sp,
-                                        color = if (active) Color(0xFF9E531A) else Color(0xFF7D6654),
+                                        color = if (active) theme.primary else theme.mutedOnCard,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                     )
                                 }
@@ -327,18 +375,25 @@ internal fun ActivityExpeditionPanel(
                     }
                 } else {
                     Text(
-                        text = "無盡模式：持續進行直到手動點擊「提前結束」",
-                        color = Color(0xFF6B5544),
+                        text = I18n.t("activity.endless_hint", lang),
+                        color = theme.mutedOnCard,
                         fontSize = 12.sp,
                     )
                 }
 
                 Button(
-                    onClick = { onStartActivity(selectedActivity, selectedDurationMin, selectedMultiplier) },
+                    onClick = {
+                        val modAct = selectedCustom
+                        if (modAct != null) {
+                            onStartCustomActivity(modAct, selectedDurationMin, selectedMultiplier)
+                        } else {
+                            onStartActivity(selectedActivity ?: ActivityType.STUDY, selectedDurationMin, selectedMultiplier)
+                        }
+                    },
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("開始${selectedActivity.title}（進行中保留阿茶動畫）", fontWeight = FontWeight.Bold)
+                    Text(I18n.t("activity.start_btn", lang).replace("{0}", activeTitle), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -352,12 +407,18 @@ internal fun ActivityExpeditionPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("選擇出遊地點（出遊期間阿茶會暫時離鍋）", color = Color(0xFF2B2118), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(I18n.t("activity.expedition_select_title", lang).replace("{0}", state.petName), color = theme.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = I18n.t("activity.expedition_notice", lang),
+            color = theme.primary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -369,46 +430,47 @@ internal fun ActivityExpeditionPanel(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(8.dp))
+                        .background(if (selected) theme.primary else theme.background)
+                        .border(1.dp, theme.borderColor, RoundedCornerShape(8.dp))
                         .clickable(enabled = unlocked) { selectedLoc = loc }
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
+                    val locTitle = I18n.t("exp.${loc.id}", lang)
                     Text(
-                        text = if (unlocked) loc.title else "${loc.title} (Lv${loc.unlockLevel})",
-                        color = if (selected) Color(0xFFFFFBF5) else if (unlocked) Color(0xFF2B2118) else Color(0xFF9E9287),
+                        text = if (unlocked) locTitle else "$locTitle (Lv${loc.unlockLevel})",
+                        color = if (selected) theme.onPrimary else if (unlocked) theme.onCard else theme.mutedOnCard.copy(alpha = 0.55f),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "門檻 ${loc.minTemp.roundToInt()} · 費用 ${loc.costBroth}",
-                        color = if (selected) Color(0xFFFCE8D2) else Color(0xFF6B5544),
+                        text = I18n.t("activity.expedition_door", lang).replace("{0}", "${loc.minTemp.roundToInt()}").replace("{1}", "${loc.costBroth}"),
+                        color = if (selected) theme.onPrimary.copy(alpha = 0.85f) else theme.mutedOnCard,
                         fontSize = 11.sp,
                     )
                     Text(
-                        text = "報酬 ${loc.minReward}-${loc.maxReward}",
-                        color = if (selected) Color(0xFFFCE8D2) else Color(0xFF6B5544),
+                        text = I18n.t("activity.expedition_reward", lang).replace("{0}", "${loc.minReward}").replace("{1}", "${loc.maxReward}"),
+                        color = if (selected) theme.onPrimary.copy(alpha = 0.85f) else theme.mutedOnCard,
                         fontSize = 11.sp,
                     )
                 }
             }
         }
 
-        Text("選擇時長", color = Color(0xFF4A382B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(I18n.t("activity.expedition_duration_title", lang), color = theme.onCard, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             selectedLoc.durationsMinutes.forEach { min ->
                 val selected = min == selectedDurationMin
-                val label = if (min >= 60) "${min / 60} 小時" else "$min 分鐘"
+                val label = if (min >= 60) "${min / 60} ${I18n.t("activity.unit_hour", lang)}" else "$min ${I18n.t("activity.unit_min", lang)}"
                 Text(
                     text = label,
-                    color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
+                    color = if (selected) theme.onPrimary else theme.onCard,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(7.dp))
-                        .background(if (selected) Color(0xFF9E531A) else Color(0xFFF6EFE6))
-                        .border(1.dp, Color(0xFFD4BEA7), RoundedCornerShape(7.dp))
+                        .background(if (selected) theme.primary else theme.background)
+                        .border(1.dp, theme.borderColor, RoundedCornerShape(7.dp))
                         .clickable { selectedDurationMin = min }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -426,8 +488,8 @@ internal fun ActivityExpeditionPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "返程時預計熱度：$estimatedTemp / 100" + if (estimatedTemp < 15) "（注意：低於 15 會累積失敗！）" else "",
-                color = if (estimatedTemp < 15) Color(0xFFB84A39) else Color(0xFF4A382B),
+                text = I18n.t("activity.expedition_est_temp", lang).replace("{0}", "$estimatedTemp") + if (estimatedTemp < 15) I18n.t("activity.expedition_low_temp_warn", lang) else "",
+                color = if (estimatedTemp < 15) Color(0xFFD9534F) else theme.onCard,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -436,7 +498,7 @@ internal fun ActivityExpeditionPanel(
                 enabled = canStart,
                 shape = RoundedCornerShape(8.dp),
             ) {
-                Text("派${state.petName}出遊 (${selectedLoc.costBroth} 滷汁)", fontWeight = FontWeight.Bold)
+                Text(I18n.t("activity.expedition_start_btn", lang).replace("{0}", state.petName).replace("{1}", "${selectedLoc.costBroth}"), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -444,8 +506,9 @@ internal fun ActivityExpeditionPanel(
 
 @Composable
 private fun MetricItem(label: String, value: String, valueColor: Color) {
+    val theme = LocalAppTheme.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = 11.sp, color = Color(0xFF7D6654))
+        Text(label, fontSize = 11.sp, color = theme.mutedOnCard)
         Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = valueColor)
     }
 }

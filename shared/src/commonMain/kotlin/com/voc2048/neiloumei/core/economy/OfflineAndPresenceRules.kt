@@ -9,6 +9,9 @@ data class OfflineSummary(
     val earnedBroth: Int,
     val currentTemperature: Double,
     val message: String,
+    val hasInterruptedActivity: Boolean = false,
+    val interruptedTitle: String? = null,
+    val interruptedEarnedBroth: Int = 0,
 )
 
 /**
@@ -16,9 +19,8 @@ data class OfflineSummary(
  * Pure rules for offline broth, OS-idle presence rewards, and auto-heat unlock.
  */
 object OfflineAndPresenceRules {
-    const val OFFLINE_BROTH_PER_HOUR = 4.0
+    const val OFFLINE_BROTH_PER_MIN_PER_LEVEL = 1.5
     const val OFFLINE_MAX_HOURS = 12.0
-    const val OFFLINE_MAX_BROTH = 48
     const val MIN_OFFLINE_CARD_MS = 60_000L
 
     const val PRESENCE_BROTH_PER_HOUR = 8.0
@@ -37,10 +39,10 @@ object OfflineAndPresenceRules {
     private const val MS_PER_HOUR = 3_600_000.0
     const val MS_PER_DAY = 86_400_000L
 
-    fun calculateOfflineBroth(elapsedMs: Long): Int {
+    fun calculateOfflineBroth(elapsedMs: Long, level: Int = 1): Int {
         if (elapsedMs <= 0L) return 0
-        val hours = (elapsedMs / MS_PER_HOUR).coerceIn(0.0, OFFLINE_MAX_HOURS)
-        return (hours * OFFLINE_BROTH_PER_HOUR).toInt().coerceIn(0, OFFLINE_MAX_BROTH)
+        val mins = (elapsedMs / 60_000.0).coerceIn(0.0, OFFLINE_MAX_HOURS * 60.0)
+        return (level.coerceAtLeast(1) * mins * OFFLINE_BROTH_PER_MIN_PER_LEVEL).toInt().coerceAtLeast(0)
     }
 
     fun offlineMessage(elapsedMs: Long, temperature: Double): String {

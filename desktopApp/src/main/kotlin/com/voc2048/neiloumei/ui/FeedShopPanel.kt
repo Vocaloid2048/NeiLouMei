@@ -12,17 +12,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,19 +43,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindow
-import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberDialogState
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.economy.ShopCategory
 import com.voc2048.neiloumei.core.economy.ShopItem
+import com.voc2048.neiloumei.core.i18n.I18n
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 
-private enum class ShopSortMode(val label: String) {
-    DEFAULT("預設"),
-    PRICE_ASC("價格↑"),
-    PRICE_DESC("價格↓"),
-    OWNED_DESC("持有↓"),
+private enum class ShopSortMode(val labelKey: String) {
+    DEFAULT("feed.sort_default"),
+    PRICE_ASC("feed.sort_price_asc"),
+    PRICE_DESC("feed.sort_price_desc"),
+    OWNED_DESC("feed.sort_owned_desc"),
 }
 
 private enum class QuantityMode { BUY, USE }
@@ -78,95 +78,46 @@ internal fun FeedShopPanel(
     onBuyItem: (String, Int) -> Unit,
     onUseItem: (String, Int) -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     var selectedCategory by remember { mutableStateOf<ShopCategory?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var sortMode by remember { mutableStateOf(ShopSortMode.DEFAULT) }
     var pendingRequest by remember { mutableStateOf<QuantityRequest?>(null) }
 
-    // 免費自動餵食與自動購買開關列（分為必需品與禮物）
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("自動加熱", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-            Switch(checked = state.autoHeatEnabled, onCheckedChange = onToggleAutoFeed)
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("自動買必需品", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-            Switch(checked = state.autoBuyNecessitiesEnabled, onCheckedChange = onToggleAutoBuyNecessities)
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("自動買禮物", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2B2118))
-            Switch(checked = state.autoBuyGiftEnabled, onCheckedChange = onToggleAutoBuyGift)
-        }
-    }
+    FeedAutoSwitchesBar(
+        state = state,
+        theme = theme,
+        lang = lang,
+        onToggleAutoFeed = onToggleAutoFeed,
+        onToggleAutoBuyNecessities = onToggleAutoBuyNecessities,
+        onToggleAutoBuyGift = onToggleAutoBuyGift,
+    )
 
-    // 分類 Chip Bar
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        FilterChipPill(
-            label = "全部",
-            selected = selectedCategory == null,
-            onClick = { selectedCategory = null },
-        )
-        ShopCategory.entries.forEach { category ->
-            FilterChipPill(
-                label = category.title,
-                selected = selectedCategory == category,
-                onClick = { selectedCategory = category },
-            )
-        }
-    }
+    FeedCategoryChips(
+        selectedCategory = selectedCategory,
+        lang = lang,
+        onSelectCategory = { selectedCategory = it },
+    )
 
-    // 搜尋與排序列
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            singleLine = true,
-            placeholder = { Text("搜尋物品名稱", fontSize = 13.sp) },
-            modifier = Modifier.weight(1f),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            ShopSortMode.entries.forEach { mode ->
-                FilterChipPill(
-                    label = mode.label,
-                    selected = sortMode == mode,
-                    onClick = { sortMode = mode },
-                )
-            }
-        }
-    }
+    FeedSearchAndSortBar(
+        searchQuery = searchQuery,
+        sortMode = sortMode,
+        lang = lang,
+        onSearchChange = { searchQuery = it },
+        onSortChange = { sortMode = it },
+    )
 
-    // 過濾＋星號置頂＋排序
-    val filtered = ShopCatalog.items
+    val allItems = ShopCatalog.items + ModRegistry.activeCustomItems(state.disabledModIds)
+    val filtered = allItems
         .filter { item ->
+            val localizedItemName = I18n.t("item.${item.id}", lang).let {
+                if (it == "item.${item.id}") item.name else it
+            }
             (selectedCategory == null || item.category == selectedCategory) &&
-                (searchQuery.isBlank() || item.name.contains(searchQuery.trim(), ignoreCase = true))
+                (searchQuery.isBlank() ||
+                    item.name.contains(searchQuery.trim(), ignoreCase = true) ||
+                    localizedItemName.contains(searchQuery.trim(), ignoreCase = true))
         }
         .sortedWith(
             compareByDescending<ShopItem> { it.id in state.starredItemIds }
@@ -180,41 +131,15 @@ internal fun FeedShopPanel(
                 },
         )
 
-    if (filtered.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFFFFFDF9))
-                .padding(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("找不到符合條件的物品", color = Color(0xFF7A6B5D), fontSize = 13.sp)
-        }
-    } else {
-        filtered.chunked(2).forEach { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                pair.forEach { item ->
-                    ShopItemCard(
-                        item = item,
-                        owned = state.itemCount(item.id),
-                        starred = item.id in state.starredItemIds,
-                        canAfford = state.broth >= item.price,
-                        onToggleStar = { onToggleStar(item.id) },
-                        onClickUse = { pendingRequest = QuantityRequest(item, QuantityMode.USE) },
-                        onClickBuy = { pendingRequest = QuantityRequest(item, QuantityMode.BUY) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (pair.size == 1) {
-                    SpacerPlaceholder(Modifier.weight(1f))
-                }
-            }
-        }
-    }
+    FeedShopGrid(
+        items = filtered,
+        state = state,
+        theme = theme,
+        lang = lang,
+        onToggleStar = onToggleStar,
+        onUse = { pendingRequest = QuantityRequest(it, QuantityMode.USE) },
+        onBuy = { pendingRequest = QuantityRequest(it, QuantityMode.BUY) },
+    )
 
     pendingRequest?.let { req ->
         QuantityPickerDialog(
@@ -235,6 +160,154 @@ internal fun FeedShopPanel(
 }
 
 @Composable
+private fun FeedAutoSwitchesBar(
+    state: PetState,
+    theme: AppThemePalette,
+    lang: String,
+    onToggleAutoFeed: (Boolean) -> Unit,
+    onToggleAutoBuyNecessities: (Boolean) -> Unit,
+    onToggleAutoBuyGift: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(I18n.t("feed.auto_heat", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+            Switch(checked = state.autoHeatEnabled, onCheckedChange = onToggleAutoFeed)
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(I18n.t("feed.auto_buy_need", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+            Switch(checked = state.autoBuyNecessitiesEnabled, onCheckedChange = onToggleAutoBuyNecessities)
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(I18n.t("feed.auto_buy_gift", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+            Switch(checked = state.autoBuyGiftEnabled, onCheckedChange = onToggleAutoBuyGift)
+        }
+    }
+}
+
+@Composable
+private fun FeedCategoryChips(
+    selectedCategory: ShopCategory?,
+    lang: String,
+    onSelectCategory: (ShopCategory?) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        FilterChipPill(
+            label = I18n.t("feed.cat_all", lang),
+            selected = selectedCategory == null,
+            onClick = { onSelectCategory(null) },
+        )
+        ShopCategory.entries.forEach { category ->
+            FilterChipPill(
+                label = I18n.t("feed.cat_" + category.name.lowercase(), lang),
+                selected = selectedCategory == category,
+                onClick = { onSelectCategory(category) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeedSearchAndSortBar(
+    searchQuery: String,
+    sortMode: ShopSortMode,
+    lang: String,
+    onSearchChange: (String) -> Unit,
+    onSortChange: (ShopSortMode) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchChange,
+            singleLine = true,
+            placeholder = { Text(I18n.t("feed.search_placeholder", lang), fontSize = 13.sp) },
+            modifier = Modifier.weight(1f),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ShopSortMode.entries.forEach { mode ->
+                FilterChipPill(
+                    label = I18n.t(mode.labelKey, lang),
+                    selected = sortMode == mode,
+                    onClick = { onSortChange(mode) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedShopGrid(
+    items: List<ShopItem>,
+    state: PetState,
+    theme: AppThemePalette,
+    lang: String,
+    onToggleStar: (String) -> Unit,
+    onUse: (ShopItem) -> Unit,
+    onBuy: (ShopItem) -> Unit,
+) {
+    if (items.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFFFFFDF9))
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(I18n.t("feed.empty_search", lang), color = Color(0xFF7A6B5D), fontSize = 13.sp)
+        }
+    } else {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 230.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 160.dp, max = 500.dp),
+        ) {
+            items(items, key = { it.id }) { item ->
+                ShopItemCard(
+                    item = item,
+                    owned = state.itemCount(item.id),
+                    starred = item.id in state.starredItemIds,
+                    canAfford = state.broth >= item.price,
+                    onToggleStar = { onToggleStar(item.id) },
+                    onClickUse = { onUse(item) },
+                    onClickBuy = { onBuy(item) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ShopItemCard(
     item: ShopItem,
     owned: Int,
@@ -245,11 +318,13 @@ private fun ShopItemCard(
     onClickBuy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFFFDF9))
-            .border(1.dp, if (starred) Color(0xFFD97925) else Color(0xFFE0CEBA), RoundedCornerShape(10.dp))
+            .background(theme.card)
+            .border(1.dp, if (starred) theme.primary else theme.borderColor, RoundedCornerShape(10.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -258,15 +333,18 @@ private fun ShopItemCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val itemName = I18n.t("item.${item.id}", lang).let {
+                if (it == "item.${item.id}") item.name else it
+            }
             Text(
-                text = item.name,
-                color = Color(0xFF2B2118),
+                text = itemName,
+                color = theme.onCard,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 text = if (starred) "★" else "☆",
-                color = if (starred) Color(0xFFD97925) else Color(0xFFA08D7B),
+                color = if (starred) theme.primary else theme.mutedOnCard,
                 fontSize = 16.sp,
                 modifier = Modifier.clickable(onClick = onToggleStar).padding(horizontal = 4.dp),
             )
@@ -285,23 +363,26 @@ private fun ShopItemCard(
                     BrothDropletIcon()
                     Text(
                         text = "${item.price}",
-                        color = Color(0xFF9E531A),
+                        color = theme.primary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Text(
-                    text = "持有: $owned",
-                    color = Color(0xFF5C4738),
+                    text = I18n.t("feed.owned_count", lang).replace("{0}", "$owned"),
+                    color = theme.mutedOnCard,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 )
             }
         }
 
+        val itemDesc = I18n.t("item_desc.${item.id}", lang).let {
+            if (it == "item_desc.${item.id}") item.description else it
+        }
         Text(
-            text = item.description,
-            color = Color(0xFF7A6B5D),
+            text = itemDesc,
+            color = theme.mutedOnCard,
             fontSize = 12.sp,
             minLines = 2,
             maxLines = 2,
@@ -318,7 +399,7 @@ private fun ShopItemCard(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("使用", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(I18n.t("feed.use", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onClickBuy,
@@ -327,7 +408,7 @@ private fun ShopItemCard(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("購買", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(I18n.t("feed.buy", lang), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -347,65 +428,72 @@ private fun QuantityPickerDialog(
         owned.coerceAtLeast(1)
     }
     var qty by remember(request) { mutableIntStateOf(1) }
-    val dialogState = rememberDialogState(
-        size = DpSize(320.dp, 220.dp),
-        position = WindowPosition(Alignment.Center),
-    )
 
-    DialogWindow(
-        onCloseRequest = onDismiss,
-        state = dialogState,
-        title = if (request.mode == QuantityMode.BUY) "購買 ${request.item.name}" else "使用 ${request.item.name}",
-        resizable = false,
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
+    val itemName = I18n.t("item.${request.item.id}", lang).let {
+        if (it == "item.${request.item.id}") request.item.name else it
+    }
+    val dialogTitle = if (request.mode == QuantityMode.BUY) {
+        I18n.t("feed.dialog_buy_title", lang).replace("{0}", itemName)
+    } else {
+        I18n.t("feed.dialog_use_title", lang).replace("{0}", itemName)
+    }
+    TeaPopupWindow(
+        title = dialogTitle,
+        windowTitle = dialogTitle,
+        size = DpSize(340.dp, 220.dp),
         alwaysOnTop = true,
+        theme = theme,
+        langCode = lang,
+        onDismiss = onDismiss,
     ) {
-        MaterialTheme {
-            Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFFFFDF9)) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = if (request.mode == QuantityMode.BUY) {
+                    I18n.t("feed.dialog_buy_sub", lang)
+                        .replace("{0}", "${request.item.price}")
+                        .replace("{1}", "${qty * request.item.price}")
+                } else {
+                    I18n.t("feed.dialog_use_sub", lang)
+                        .replace("{0}", "$owned")
+                        .replace("{1}", "$qty")
+                },
+                color = theme.onCard,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(onClick = { qty = (qty - 1).coerceAtLeast(1) }) { Text("-") }
+                Text(
+                    text = "$qty",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = theme.onCard,
+                    modifier = Modifier.width(36.dp),
+                )
+                OutlinedButton(onClick = { qty = (qty + 1).coerceAtMost(maxQty) }) { Text("+") }
+                TextButton(onClick = { qty = 5.coerceAtMost(maxQty) }) { Text("5") }
+                TextButton(onClick = { qty = maxQty }) { Text(I18n.t("feed.dialog_max", lang)) }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) { Text(I18n.t("feed.dialog_cancel", lang)) }
+                Button(
+                    onClick = { onConfirm(qty) },
                 ) {
-                    Text(
-                        text = if (request.mode == QuantityMode.BUY) {
-                            "單價 ${request.item.price} 滷汁 · 總計 ${qty * request.item.price} 滷汁"
-                        } else {
-                            "目前持有 $owned · 將使用 $qty 個"
-                        },
-                        color = Color(0xFF4A382B),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedButton(onClick = { qty = (qty - 1).coerceAtLeast(1) }) { Text("-") }
-                        Text(
-                            text = "$qty",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF2B2118),
-                            modifier = Modifier.width(36.dp),
-                        )
-                        OutlinedButton(onClick = { qty = (qty + 1).coerceAtMost(maxQty) }) { Text("+") }
-                        TextButton(onClick = { qty = 5.coerceAtMost(maxQty) }) { Text("5") }
-                        TextButton(onClick = { qty = maxQty }) { Text("最大") }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TextButton(onClick = onDismiss) { Text("取消") }
-                        Button(
-                            onClick = { onConfirm(qty) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9E531A)),
-                        ) {
-                            Text("確定", color = Color(0xFFFFFBF5), fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    Text(I18n.t("feed.dialog_confirm", lang), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -418,23 +506,25 @@ private fun FilterChipPill(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val theme = LocalAppTheme.current
+    val lang = LocalAppLang.current
     Text(
         text = label,
-        color = if (selected) Color(0xFFFFFBF5) else Color(0xFF4A382B),
+        color = if (selected) theme.onPrimary else theme.onCard,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) Color(0xFF9E531A) else Color(0xFFFFFDF9))
-            .border(1.dp, if (selected) Color(0xFF9E531A) else Color(0xFFD9C5B2), RoundedCornerShape(8.dp))
+            .background(if (selected) theme.primary else theme.card)
+            .border(1.dp, if (selected) theme.primary else theme.borderColor, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     )
 }
 
 @Composable
-private fun BrothDropletIcon() {
-    Canvas(modifier = Modifier.size(14.dp)) {
+internal fun BrothDropletIcon(modifier: Modifier = Modifier.size(14.dp)) {
+    Canvas(modifier = modifier) {
         val px = size.width / 7f
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
             drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
@@ -448,7 +538,7 @@ private fun BrothDropletIcon() {
 }
 
 @Composable
-private fun CategoryItemIcon(category: ShopCategory) {
+internal fun CategoryItemIcon(category: ShopCategory) {
     Canvas(modifier = Modifier.size(46.dp)) {
         val px = size.width / 12f
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {

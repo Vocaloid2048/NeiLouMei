@@ -28,10 +28,17 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.core.economy.GiftReward
 import com.voc2048.neiloumei.core.economy.OfflineSummary
+import com.voc2048.neiloumei.core.i18n.I18n
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
+import com.voc2048.neiloumei.mod.DesktopModLoader
+import com.voc2048.neiloumei.save.AppDataPaths
+import com.voc2048.neiloumei.save.DatSaveRepository
+import com.voc2048.neiloumei.save.DesktopBackupManager
 import com.voc2048.neiloumei.platform.DEFAULT_DISCORD_APP_ID
 import com.voc2048.neiloumei.platform.DesktopAutoStart
 import com.voc2048.neiloumei.platform.DesktopInputEdgeCounter
@@ -39,11 +46,11 @@ import com.voc2048.neiloumei.platform.DesktopSoundEngine
 import com.voc2048.neiloumei.platform.DesktopSystemProbe
 import com.voc2048.neiloumei.platform.DiscordIpcClient
 import com.voc2048.neiloumei.platform.SystemClock
-import com.voc2048.neiloumei.save.AppDataPaths
-import com.voc2048.neiloumei.save.DatSaveRepository
 import com.voc2048.neiloumei.tray.PetTray
 import com.voc2048.neiloumei.tray.createPetBufferedImage
+import com.voc2048.neiloumei.ui.AppThemeRegistry
 import com.voc2048.neiloumei.ui.CategoryPopupDialog
+import com.voc2048.neiloumei.ui.GiftRewardDialog
 import com.voc2048.neiloumei.ui.MenuCategory
 import com.voc2048.neiloumei.ui.OfflineSummaryDialog
 import com.voc2048.neiloumei.ui.PetHoverMenu
@@ -88,9 +95,9 @@ fun main() {
                 }
             }
         }
+        var loadedMods by remember { mutableStateOf(DesktopModLoader.scanAndLoad()) }
         var petState by remember { mutableStateOf(stateMachine.state) }
         var nowMs by remember { mutableLongStateOf(SystemClock.nowMs()) }
-        var petScale by remember { mutableFloatStateOf(1.0f) }
         var userVisible by remember { mutableStateOf(true) }
         var hiddenByFullscreen by remember { mutableStateOf(false) }
         var activePopupCategory by remember { mutableStateOf<MenuCategory?>(null) }
@@ -101,6 +108,7 @@ fun main() {
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
         var giftToastText by remember { mutableStateOf<String?>(null) }
+        var pendingGiftReward by remember { mutableStateOf<GiftReward?>(null) }
 
         LaunchedEffect(giftToastText) {
             if (giftToastText != null) {
@@ -119,8 +127,11 @@ fun main() {
             exitApplication()
         }
 
-        LaunchedEffect(petState.soundMuted) {
+        LaunchedEffect(petState.soundMuted, petState.masterVolume, petState.petSoundVolume, petState.uiSoundVolume) {
             soundEngine.muted = petState.soundMuted
+            soundEngine.masterVolume = petState.masterVolume
+            soundEngine.petVolume = petState.petSoundVolume
+            soundEngine.uiVolume = petState.uiSoundVolume
         }
 
         DisposableEffect(Unit) {
@@ -165,8 +176,29 @@ fun main() {
         LaunchedEffect(Unit) {
             var probeTicks = 0
             var lastPresenceCheckMs = SystemClock.nowMs()
+            var lastAutoBackupMs = SystemClock.nowMs()
+            var uptimeAccumMs = 0L
+            var lastUptimeCheckMs = SystemClock.nowMs()
             while (isActive) {
                 nowMs = SystemClock.nowMs()
+                uptimeAccumMs += (nowMs - lastUptimeCheckMs).coerceAtLeast(0L)
+                lastUptimeCheckMs = nowMs
+                if (uptimeAccumMs >= 10_000L) {
+                    val addSec = uptimeAccumMs / 1000L
+                    uptimeAccumMs %= 1000L
+                    stateMachine.addUptimeSeconds(addSec)
+                }
+                val backupIntervalMin = stateMachine.state.autoBackupIntervalMinutes
+                if (backupIntervalMin > 0 && nowMs - lastAutoBackupMs >= backupIntervalMin * 60_000L) {
+                    lastAutoBackupMs = nowMs
+                    withContext(Dispatchers.IO) {
+                        DesktopBackupManager.createBackup(
+                            state = stateMachine.state,
+                            customPrefix = "auto",
+                            maxBackups = stateMachine.state.maxBackupCount,
+                        )
+                    }
+                }
                 petState = stateMachine.tick()
                 stateMachine.checkExpeditionCompletion(rollFraction = ((nowMs % 100) / 100.0))?.let {
                     petState = stateMachine.state
@@ -177,6 +209,17 @@ fun main() {
                     lastPresenceCheckMs = nowMs
                     idleSeconds = DesktopSystemProbe.getIdleSeconds()
                     stateMachine.recordPresenceTick(idleSeconds, elapsedPresenceMs)
+                    val localNow = java.time.ZonedDateTime.now()
+                    stateMachine.checkAndRunScheduledTasks(
+                        currentHour = localNow.hour,
+                        currentMinute = localNow.minute,
+                        epochDay = localNow.toLocalDate().toEpochDay(),
+                        dayOfWeek = localNow.dayOfWeek.value,
+                    )?.let { result ->
+                        if (result.executed) {
+                            giftToastText = "日程觸發：${result.entry.formattedTime}"
+                        }
+                    }
                     petState = stateMachine.state
                     hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
                 }
@@ -214,12 +257,20 @@ fun main() {
             persistNow()
         }
 
+        val effectiveLang = I18n.effectiveLanguage(
+            savedCode = petState.languageCode,
+            sysLanguage = java.util.Locale.getDefault().language,
+            sysCountry = java.util.Locale.getDefault().country,
+            sysScript = java.util.Locale.getDefault().script,
+        )
+
         PetTray(
             petName = petState.petName,
             temperature = petState.temperature,
             broth = petState.broth,
             idleSeconds = idleSeconds,
             userVisible = userVisible,
+            scheduleEnabled = ModRegistry.isScheduleEnabled(petState.disabledModIds),
             onOpenCategory = { category -> activePopupCategory = category },
             onToggleVisible = { userVisible = !userVisible },
             onResetPosition = {
@@ -229,10 +280,36 @@ fun main() {
             onExit = exitWithSave,
         )
 
+        val gameModeActive = petState.gameModeEnabled || (petState.autoGameModeOnFullscreen && hiddenByFullscreen)
+        LaunchedEffect(gameModeActive) {
+            soundEngine.gameModePaused = gameModeActive
+        }
+        val activeTheme = AppThemeRegistry.resolve(
+            themeId = petState.themeId,
+            customPrimaryHex = petState.customThemePrimaryHex,
+            customSecondaryHex = petState.customThemeSecondaryHex,
+            customBackgroundHex = petState.customThemeBackgroundHex,
+            customCardHex = petState.customThemeCardHex,
+        )
+        val petCardTheme = com.voc2048.neiloumei.ui.PetCardTheme(
+            card = activeTheme.card,
+            onCard = activeTheme.onCard,
+            mutedOnCard = activeTheme.mutedOnCard,
+            primary = activeTheme.primary,
+            onPrimary = activeTheme.onPrimary,
+            secondary = activeTheme.secondary,
+            borderColor = activeTheme.borderColor,
+            background = activeTheme.background,
+        )
         val hasFourthBar = (petState.activeExpedition?.let { !it.isEndless } == true) || petState.chilledThrough
         PetWindowHost(
-            visible = userVisible && !hiddenByFullscreen,
-            petScale = petScale,
+            langCode = effectiveLang,
+            visible = userVisible && !gameModeActive,
+            petScale = petState.petScale,
+            alwaysOnTop = petState.alwaysOnTop,
+            hoverOpacity = petState.hoverOpacity,
+            hoverFadeSeconds = petState.hoverFadeSeconds,
+            toastText = giftToastText,
             hasFourthBar = hasFourthBar,
             windowState = windowState,
             onWindowReady = { petWindowRef = it },
@@ -250,12 +327,14 @@ fun main() {
                     visible = menuVisible,
                     state = petState,
                     nowMs = nowMs,
+                    langCode = effectiveLang,
+                    cardTheme = petCardTheme,
                     onOpenCategory = { category -> activePopupCategory = category },
                     onOpenGift = {
                         val reward = stateMachine.openGift(seed = (nowMs % 1000).toInt())
                         if (reward != null) {
                             petState = stateMachine.state
-                            giftToastText = "獲得禮物：${reward.label}"
+                            pendingGiftReward = reward
                             soundEngine.playGift()
                             persistNow()
                         }
@@ -266,6 +345,8 @@ fun main() {
             App(
                 state = petState,
                 nowMs = nowMs,
+                langCode = effectiveLang,
+                cardTheme = petCardTheme,
                 onStopActivity = {
                     stateMachine.recallExpeditionEarly()
                     petState = stateMachine.state
@@ -279,10 +360,12 @@ fun main() {
                 initialCategory = category,
                 state = petState,
                 nowMs = nowMs,
-                petScale = petScale,
+                petScale = petState.petScale,
+                theme = activeTheme,
                 discordEnabled = discordEnabled,
                 discordStatus = discordStatus,
                 autoStartEnabled = autoStartEnabled,
+                loadedMods = loadedMods,
                 onToggleAutoFeed = { enabled ->
                     petState = stateMachine.setAutoHeatEnabled(enabled)
                     persistNow()
@@ -317,6 +400,12 @@ fun main() {
                         persistNow()
                     }
                 },
+                onStartCustomActivity = { modAct, durationMin, multiplier ->
+                    if (stateMachine.startCustomActivity(modAct, durationMin, multiplier)) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                },
                 onStartExpedition = { loc, durationMin ->
                     if (stateMachine.startExpedition(loc, durationMin)) {
                         petState = stateMachine.state
@@ -334,7 +423,10 @@ fun main() {
                         persistNow()
                     }
                 },
-                onChangePetScale = { newScale -> petScale = newScale.coerceIn(0.5f, 2.0f) },
+                onChangePetScale = { newScale ->
+                    petState = stateMachine.setPetScale(newScale)
+                    persistNow()
+                },
                 onToggleDiscord = { enabled -> discordEnabled = enabled },
                 onSelectSkin = { skinId ->
                     petState = stateMachine.selectCharacterSkin(skinId)
@@ -348,9 +440,107 @@ fun main() {
                     petState = stateMachine.equipAccessory(slot, itemId)
                     persistNow()
                 },
-                onToggleSoundMuted = { muted ->
-                    petState = stateMachine.setSoundMuted(muted)
-                    soundEngine.muted = muted
+                onToggleMod = { modId, enabled ->
+                    petState = stateMachine.setModEnabled(modId, enabled)
+                    persistNow()
+                },
+                onRescanMods = {
+                    loadedMods = DesktopModLoader.scanAndLoad()
+                },
+                onRestoreState = { restored ->
+                    petState = stateMachine.restoreState(restored)
+                    persistNow()
+                },
+                onSaveOwnerProfile = { name, birthday ->
+                    petState = stateMachine.setOwnerProfile(name, birthday)
+                    persistNow()
+                },
+                onChangeVolumes = { master, pet, ui ->
+                    petState = stateMachine.setVolumes(master, pet, ui)
+                    persistNow()
+                },
+                onChangeFpsCap = { fps ->
+                    petState = stateMachine.setFpsCap(fps)
+                    persistNow()
+                },
+                onToggleAlwaysOnTop = { enabled ->
+                    petState = stateMachine.setAlwaysOnTop(enabled)
+                    persistNow()
+                },
+                onChangeHoverOpacity = { opacity ->
+                    petState = stateMachine.setHoverOpacity(opacity)
+                    persistNow()
+                },
+                onChangeHoverFadeSeconds = { seconds ->
+                    petState = stateMachine.setHoverFadeSeconds(seconds)
+                    persistNow()
+                },
+                onChangeBackupInterval = { mins ->
+                    petState = stateMachine.setAutoBackupIntervalMinutes(mins)
+                    persistNow()
+                },
+                onChangeMaxBackupCount = { count ->
+                    petState = stateMachine.setMaxBackupCount(count)
+                    persistNow()
+                },
+                onChangeLanguageCode = { code ->
+                    petState = stateMachine.setLanguageCode(code)
+                    persistNow()
+                },
+                onSelectTheme = { themeId, pHex, sHex, bHex, cHex ->
+                    petState = stateMachine.setTheme(themeId, pHex, sHex, bHex, cHex)
+                    persistNow()
+                },
+                onToggleGameMode = { enabled ->
+                    petState = stateMachine.setGameModeEnabled(enabled)
+                    persistNow()
+                },
+                onToggleAutoGameModeFullscreen = { enabled ->
+                    petState = stateMachine.setAutoGameModeOnFullscreen(enabled)
+                    persistNow()
+                },
+                onToggleWeekStartsOnSunday = { startsOnSunday ->
+                    petState = stateMachine.setWeekStartsOnSunday(startsOnSunday)
+                    persistNow()
+                },
+                onChangeOfflineResumeMode = { mode ->
+                    petState = stateMachine.setOfflineActivityResumeMode(mode)
+                    persistNow()
+                },
+                onUpsertSchedule = { entry ->
+                    stateMachine.upsertScheduleEntry(entry)
+                    val localNow = java.time.ZonedDateTime.now()
+                    stateMachine.checkAndRunActiveSlotNow(
+                        currentHour = localNow.hour,
+                        currentMinute = localNow.minute,
+                        epochDay = localNow.toLocalDate().toEpochDay(),
+                        dayOfWeek = localNow.dayOfWeek.value,
+                    )?.let { res ->
+                        if (res.executed) giftToastText = "日程立即開始：${res.entry.formattedTime}"
+                    }
+                    petState = stateMachine.state
+                    persistNow()
+                },
+                onReplaceSchedule = { entries ->
+                    stateMachine.replaceScheduleEntries(entries)
+                    val localNow = java.time.ZonedDateTime.now()
+                    stateMachine.checkAndRunActiveSlotNow(
+                        currentHour = localNow.hour,
+                        currentMinute = localNow.minute,
+                        epochDay = localNow.toLocalDate().toEpochDay(),
+                        dayOfWeek = localNow.dayOfWeek.value,
+                    )?.let { res ->
+                        if (res.executed) giftToastText = "日程立即開始：${res.entry.formattedTime}"
+                    }
+                    petState = stateMachine.state
+                    persistNow()
+                },
+                onRemoveSchedule = { id ->
+                    petState = stateMachine.removeScheduleEntry(id)
+                    persistNow()
+                },
+                onToggleSchedule = { id, enabled ->
+                    petState = stateMachine.toggleScheduleEntry(id, enabled)
                     persistNow()
                 },
                 onToggleAutoStart = { enabled ->
@@ -369,48 +559,34 @@ fun main() {
             OfflineSummaryDialog(
                 petName = petState.petName,
                 summary = summary,
+                theme = activeTheme,
+                langCode = effectiveLang,
+                onResumeInterrupted = {
+                    petState = stateMachine.resumeInterruptedActivity()
+                    persistNow()
+                },
+                onSettleInterrupted = {
+                    petState = stateMachine.settleInterruptedActivity()
+                    persistNow()
+                },
                 onDismiss = { offlineSummary = null },
             )
         }
 
-        giftToastText?.let { toast ->
-            val toastState = rememberWindowState(
-                size = DpSize(300.dp, 54.dp),
-                position = WindowPosition(Alignment.TopCenter),
+        pendingGiftReward?.let { reward ->
+            GiftRewardDialog(
+                petName = petState.petName,
+                reward = reward,
+                theme = activeTheme,
+                langCode = effectiveLang,
+                onDismiss = { pendingGiftReward = null },
             )
-            Window(
-                onCloseRequest = { giftToastText = null },
-                state = toastState,
-                title = "禮物獎勵",
-                undecorated = true,
-                transparent = true,
-                alwaysOnTop = true,
-                focusable = false,
-                resizable = false,
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xEB8C4A1C))
-                        .border(1.dp, Color(0xFFFFD180), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = toast,
-                        color = Color(0xFFFFFBF5),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
         }
 
         if (showRenameDialog) {
             RenameDialog(
                 currentName = petState.petName,
+                theme = activeTheme,
                 onConfirm = { newName ->
                     doRename(newName)
                     showRenameDialog = false

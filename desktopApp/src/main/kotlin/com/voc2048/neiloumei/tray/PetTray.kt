@@ -37,6 +37,7 @@ internal fun ApplicationScope.PetTray(
     broth: Int,
     idleSeconds: Double,
     userVisible: Boolean,
+    scheduleEnabled: Boolean = true,
     onOpenCategory: (MenuCategory) -> Unit,
     onToggleVisible: () -> Unit,
     onResetPosition: () -> Unit,
@@ -47,6 +48,7 @@ internal fun ApplicationScope.PetTray(
     val latestBroth by rememberUpdatedState(broth)
     val latestIdle by rememberUpdatedState(idleSeconds)
     val latestVisible by rememberUpdatedState(userVisible)
+    val latestScheduleEnabled by rememberUpdatedState(scheduleEnabled)
     val latestOpenCategory by rememberUpdatedState(onOpenCategory)
     val latestToggleVisible by rememberUpdatedState(onToggleVisible)
     val latestResetPosition by rememberUpdatedState(onResetPosition)
@@ -96,7 +98,12 @@ internal fun ApplicationScope.PetTray(
 
                 addActionItem("投餵") { latestOpenCategory(MenuCategory.FEED) }
                 addActionItem("活動") { latestOpenCategory(MenuCategory.ACTIVITY) }
+                if (latestScheduleEnabled) {
+                    addActionItem("日程") { latestOpenCategory(MenuCategory.SCHEDULE) }
+                }
                 addActionItem("外觀") { latestOpenCategory(MenuCategory.APPEARANCE) }
+                addActionItem("模組") { latestOpenCategory(MenuCategory.MODS) }
+                addActionItem("備份") { latestOpenCategory(MenuCategory.BACKUP) }
                 addActionItem("設定") { latestOpenCategory(MenuCategory.SETTINGS) }
                 popup.addSeparator()
                 addActionItem(if (latestVisible) "隱藏$latestPetName" else "顯示$latestPetName") {

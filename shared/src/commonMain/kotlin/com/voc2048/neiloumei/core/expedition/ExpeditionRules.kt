@@ -19,7 +19,7 @@ enum class ActivityType(
     val isEndless: Boolean = false,
 ) {
     STUDY("study", "讀書", 1.6, 1.8, 2.2, PetAction.THINK),
-    SLACK("slack", "摸魚", 1.0, 1.0, 0.6, PetAction.IDLE),
+    SLACK("slack", "摸魚", 1.5, 1.0, 0.6, PetAction.IDLE),
     CODING("coding", "編程", 2.4, 2.6, 3.0, PetAction.THINK),
     GAMING("gaming", "打機", 1.4, 2.2, 0.8, PetAction.HAPPY),
     DRAWING("drawing", "畫畫", 1.8, 1.6, 1.4, PetAction.THINK),
@@ -66,9 +66,9 @@ enum class ExpeditionLocation(
     val chestRate: Double,
     val durationsMinutes: List<Int>,
 ) {
-    STOVE_EDGE("stove", "灶台邊", 1, 40.0, 10, 15, 30, 0.15, listOf(15, 30, 60)),
-    MARKET("market", "街市", 2, 50.0, 30, 50, 110, 0.35, listOf(60, 120, 240)),
-    OLD_POT("old_pot", "老滷缸", 4, 70.0, 70, 150, 320, 0.55, listOf(240, 360, 480)),
+    STOVE_EDGE("stove", "灶台邊", 1, 30.0, 10, 15, 30, 0.15, listOf(15, 30, 60)),
+    MARKET("market", "街市", 2, 40.0, 30, 50, 110, 0.35, listOf(60, 120, 240)),
+    OLD_POT("old_pot", "老滷缸", 4, 60.0, 70, 150, 320, 0.55, listOf(240, 360, 480)),
 }
 
 data class ActiveExpedition(
@@ -81,17 +81,21 @@ data class ActiveExpedition(
     val brothRemainder: Double = 0.0,
     val heatRemainder: Double = 0.0,
     val moodRemainder: Double = 0.0,
+    val customTitle: String? = null,
+    val customBrothPerMin: Double? = null,
+    val customHeatCostPerMin: Double? = null,
+    val customEndless: Boolean = false,
 ) {
     val endsAtMs: Long get() = startedAtMs + durationMs
 
-    val isActivity: Boolean get() = activityId != null
+    val isActivity: Boolean get() = activityId != null || customTitle != null
 
-    val isEndless: Boolean get() = activity()?.isEndless == true
+    val isEndless: Boolean get() = customEndless || activity()?.isEndless == true
 
     fun activity(): ActivityType? =
         activityId?.let { id -> ActivityType.entries.firstOrNull { it.id == id } }
 
-    fun displayTitle(): String = activity()?.title ?: location().title
+    fun displayTitle(): String = customTitle ?: activity()?.title ?: location().title
 
     fun location(): ExpeditionLocation =
         ExpeditionLocation.entries.firstOrNull { it.id == locationId } ?: ExpeditionLocation.STOVE_EDGE

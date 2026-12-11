@@ -4,12 +4,19 @@ import com.voc2048.neiloumei.core.economy.LevelCurve
 import com.voc2048.neiloumei.core.economy.LevelProgress
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
+import com.voc2048.neiloumei.core.schedule.ScheduleEntry
 import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 
 enum class AccessorySlot(val title: String) {
     HAT("頭飾"),
     GLASSES("眼鏡"),
     NECK("頸飾"),
+}
+
+enum class OfflineActivityResumeMode(val title: String) {
+    ASK("每次詢問"),
+    AUTO_RESUME("自動繼續"),
+    AUTO_SETTLE("自動結束並結算"),
 }
 
 /**
@@ -49,10 +56,35 @@ data class PetState(
     val unlockedSkins: Set<String> = PetSkinRegistry.allSkinIds,
     val unlockedContainers: Set<String> = setOf("lou_mei_pot", "meadow_mat", "bamboo_steamer", "porcelain_bowl", "hot_spring"),
     val unlockedAccessories: Set<String> = setOf("acc_leaf_hat"),
+    val disabledModIds: Set<String> = emptySet(),
     val equippedHatId: String? = null,
     val equippedGlassesId: String? = null,
     val equippedNeckId: String? = null,
     val soundMuted: Boolean = false,
+    val fpsCap: Int = 60,
+    val petScale: Float = 1.0f,
+    val alwaysOnTop: Boolean = true,
+    val hoverOpacity: Float = 0.4f,
+    val hoverFadeSeconds: Float = 0.5f,
+    val gameModeEnabled: Boolean = false,
+    val autoGameModeOnFullscreen: Boolean = true,
+    val weekStartsOnSunday: Boolean = true,
+    val autoBackupIntervalMinutes: Int = 60,
+    val maxBackupCount: Int = 48,
+    val languageCode: String = "",
+    val totalUptimeSeconds: Long = 0L,
+    val offlineActivityResumeMode: OfflineActivityResumeMode = OfflineActivityResumeMode.ASK,
+    val ownerName: String = "主人",
+    val ownerBirthday: String = "",
+    val masterVolume: Float = 1.0f,
+    val petSoundVolume: Float = 1.0f,
+    val uiSoundVolume: Float = 1.0f,
+    val themeId: String = "tea_light",
+    val customThemePrimaryHex: Long = 0xFF9E531AL,
+    val customThemeSecondaryHex: Long = 0xFFD4BEA7L,
+    val customThemeBackgroundHex: Long = 0xFFF6EFE6L,
+    val customThemeCardHex: Long = 0xFFFFFDF9L,
+    val scheduleEntries: List<ScheduleEntry> = emptyList(),
     val failMarks: Int = 0,
     val isDead: Boolean = false,
     val moodDrainRemainder: Double = 0.0,
@@ -76,6 +108,15 @@ data class PetState(
             mood < 0 -> "需禮物"
             mood == 0 -> "不太開心"
             else -> "正常"
+        }
+
+    val moodStatusKey: String
+        get() = when {
+            isDead || mood <= -100 -> "hud.mood_dead"
+            mood <= -80 -> "hud.mood_medicine"
+            mood < 0 -> "hud.mood_gift"
+            mood == 0 -> "hud.mood_unhappy"
+            else -> "hud.mood_normal"
         }
 
     fun itemCount(itemId: String): Int = inventory[itemId] ?: 0

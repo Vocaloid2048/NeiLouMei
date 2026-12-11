@@ -15,10 +15,17 @@ import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.expedition.ExpeditionRules
 import com.voc2048.neiloumei.core.expedition.ExpeditionSettlement
+import com.voc2048.neiloumei.core.mod.ModActivityDef
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.AccessorySlot
+import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
+import com.voc2048.neiloumei.core.schedule.ScheduleActionKind
+import com.voc2048.neiloumei.core.schedule.ScheduleEntry
+import com.voc2048.neiloumei.core.schedule.ScheduleOverlapResolver
+import com.voc2048.neiloumei.core.schedule.ScheduleTriggerResult
 
 /**
  * 核心狀態機：依注入的 Clock 推進時間與處理玩家互動指令。
@@ -75,12 +82,23 @@ class PetStateMachine(
         var accruedBroth = 0
         if (!isOffline && nextExp != null && nextExp.isActivity && elapsed > 0L) {
             val act = nextExp.activity()
-            if (act != null) {
+            val brothRatePerMin = when {
+                act != null -> ActivityRules.brothPerMin(act, nextExp.multiplier)
+                nextExp.customBrothPerMin != null -> nextExp.customBrothPerMin * nextExp.multiplier
+                else -> 0.0
+            }
+            val heatRatePerMin = when {
+                act != null -> ActivityRules.heatCostPerMin(act, nextExp.multiplier)
+                nextExp.customHeatCostPerMin != null ->
+                    nextExp.customHeatCostPerMin * ActivityRules.costFactor(nextExp.multiplier)
+                else -> 0.0
+            }
+            if (act != null || nextExp.customTitle != null) {
                 val mins = elapsed / 60_000.0
-                val heatDrain = ActivityRules.heatCostPerMin(act, nextExp.multiplier) * mins + nextExp.heatRemainder
+                val heatDrain = heatRatePerMin * mins + nextExp.heatRemainder
                 nextTempAfterActivity = (nextTempAfterActivity - heatDrain).coerceIn(0.0, maxTemp)
 
-                val brothGainTotal = ActivityRules.brothPerMin(act, nextExp.multiplier) * mins + nextExp.brothRemainder
+                val brothGainTotal = brothRatePerMin * mins + nextExp.brothRemainder
                 accruedBroth = brothGainTotal.toInt()
                 val nextBrothRem = (brothGainTotal - accruedBroth).coerceAtLeast(0.0)
 
@@ -92,7 +110,7 @@ class PetStateMachine(
                     moodRemainder = 0.0,
                 )
                 if (nextAction !in TRANSIENT_ACTIONS) {
-                    nextAction = act.petAction
+                    nextAction = act?.petAction ?: PetAction.SPECIAL
                 }
             }
         }
@@ -226,49 +244,124 @@ class PetStateMachine(
      */
     fun settleOfflineSession(): OfflineSummary? {
         val now = clock.nowMs()
-        val elapsed = (now - state.lastTickMs).coerceAtLeast(0L)
+        val prevSavedAt = state.lastTickMs
+        val elapsed = (now - prevSavedAt).coerceAtLeast(0L)
         tick(isOffline = true)
 
         var refundNote = ""
+        var hasInterrupted = false
+        var interruptedTitle: String? = null
+        var interruptedEarned = 0
+
         val interrupted = state.activeExpedition
         if (interrupted != null) {
-            if (interrupted.isActivity) {
-                state = state.copy(
-                    presence = Presence.IN_POT,
-                    action = PetAction.IDLE,
-                    activeExpedition = null,
-                )
-                refundNote = "（上次「${interrupted.displayTitle()}」中斷，已結算已得滷汁 +${interrupted.earnedBroth}）"
-            } else if (now >= interrupted.endsAtMs) {
+            if (!interrupted.isActivity && now >= interrupted.endsAtMs) {
                 val settled = checkExpeditionCompletion()
                 if (settled != null) {
                     refundNote = "（上次出遊「${settled.locationTitle}」已完成，獲得 +${settled.earnedBroth} 滷汁）"
                 }
             } else {
-                val refund = interrupted.location().costBroth
-                state = state.copy(
-                    broth = state.broth + refund,
-                    presence = Presence.IN_POT,
-                    action = PetAction.IDLE,
-                    activeExpedition = null,
-                )
-                refundNote = "（上次出遊「${interrupted.displayTitle()}」中斷，已退回費用 $refund 滷汁）"
+                when (state.offlineActivityResumeMode) {
+                    OfflineActivityResumeMode.AUTO_RESUME -> {
+                        resumeInterruptedActivity(referenceSavedAtMs = prevSavedAt)
+                        refundNote = "（已自動接續「${interrupted.displayTitle()}」先前進度）"
+                    }
+                    OfflineActivityResumeMode.ASK -> {
+                        // 暫存中斷進度，等待使用者在歡迎回來彈窗選擇是否繼續
+                        val prevElapsed = (prevSavedAt - interrupted.startedAtMs).coerceAtLeast(0L)
+                        state = state.copy(
+                            activeExpedition = interrupted.copy(startedAtMs = now - prevElapsed),
+                            presence = Presence.IN_POT,
+                            action = PetAction.IDLE,
+                        )
+                        hasInterrupted = true
+                        interruptedTitle = interrupted.displayTitle()
+                        interruptedEarned = interrupted.earnedBroth
+                    }
+                    OfflineActivityResumeMode.AUTO_SETTLE -> {
+                        settleInterruptedActivity()
+                        refundNote = if (interrupted.isActivity) {
+                            "（上次「${interrupted.displayTitle()}」中斷，已結算已得滷汁 +${interrupted.earnedBroth}）"
+                        } else {
+                            "（上次出遊「${interrupted.displayTitle()}」中斷，已退回費用 ${interrupted.location().costBroth} 滷汁）"
+                        }
+                    }
+                }
             }
         }
 
-        if (elapsed < OfflineAndPresenceRules.MIN_OFFLINE_CARD_MS && refundNote.isEmpty()) {
-            return null
-        }
-        val earned = OfflineAndPresenceRules.calculateOfflineBroth(elapsed)
+        val earned = OfflineAndPresenceRules.calculateOfflineBroth(elapsed, state.levelProgress.level)
         if (earned > 0) {
             earnBroth(earned)
+        }
+        // 在產生歡迎回來摘要前先執行一次自動加熱，確保顯示的目前熱度與主畫面一致
+        autoHeatIfNeeded(now)
+
+        if (elapsed < OfflineAndPresenceRules.MIN_OFFLINE_CARD_MS && refundNote.isEmpty() && !hasInterrupted) {
+            return null
         }
         return OfflineSummary(
             elapsedMs = elapsed,
             earnedBroth = earned,
             currentTemperature = state.temperature,
             message = OfflineAndPresenceRules.offlineMessage(elapsed, state.temperature) + refundNote,
+            hasInterruptedActivity = hasInterrupted,
+            interruptedTitle = interruptedTitle,
+            interruptedEarnedBroth = interruptedEarned,
         )
+    }
+
+    fun resumeInterruptedActivity(referenceSavedAtMs: Long = clock.nowMs()): PetState {
+        val exp = state.activeExpedition ?: return state
+        val now = clock.nowMs()
+        val prevElapsed = (referenceSavedAtMs - exp.startedAtMs).coerceIn(0L, exp.durationMs)
+        val resumed = exp.copy(startedAtMs = now - prevElapsed)
+        state = state.copy(
+            activeExpedition = resumed,
+            presence = if (resumed.isActivity) Presence.IN_POT else Presence.EXPEDITION,
+            action = if (resumed.isActivity) (resumed.activity()?.petAction ?: PetAction.SPECIAL) else PetAction.IDLE,
+            lastTickMs = now,
+        )
+        return state
+    }
+
+    fun settleInterruptedActivity(): PetState {
+        val exp = state.activeExpedition ?: return state
+        val refund = if (exp.isActivity) 0 else exp.location().costBroth
+        state = state.copy(
+            broth = state.broth + refund,
+            presence = Presence.IN_POT,
+            action = PetAction.IDLE,
+            activeExpedition = null,
+        )
+        return state
+    }
+
+    private fun autoHeatIfNeeded(now: Long) {
+        val maxTemp = TemperatureRules.maxTemperature(state.cracks, state.chilledThrough)
+        if (state.isDead || !state.autoHeatEnabled || state.temperature >= OfflineAndPresenceRules.AUTO_HEAT_TRIGGER_TEMP) {
+            return
+        }
+        val deficit = (maxTemp - state.temperature).coerceAtLeast(1.0)
+        val bestOwnedHeat = ShopCatalog.items
+            .filter { it.tempDelta > 0 && state.itemCount(it.id) > 0 }
+            .minByOrNull { (it.tempDelta - deficit).coerceAtLeast(0.0) * 100.0 + it.price }
+        if (bestOwnedHeat != null) {
+            useItem(bestOwnedHeat.id, 1)
+        } else if (state.autoBuyNecessitiesEnabled) {
+            val bestBuyHeat = ShopCatalog.items
+                .filter { it.tempDelta > 0 && state.broth >= it.price }
+                .maxByOrNull { item ->
+                    val effectiveGain = item.tempDelta.coerceAtMost(deficit)
+                    val waste = (item.tempDelta - deficit).coerceAtLeast(0.0)
+                    (effectiveGain / item.price.toDouble()) - (waste * 0.02)
+                }
+            if (bestBuyHeat != null && buyItem(bestBuyHeat.id, 1)) {
+                useItem(bestBuyHeat.id, 1)
+            } else {
+                performStoke(now)
+            }
+        }
     }
 
     /**
@@ -329,9 +422,17 @@ class PetStateMachine(
     }
 
     fun selectCharacterSkin(characterId: String): PetState {
-        if (characterId in state.unlockedSkins) {
+        val modAvailable = ModRegistry.activeCustomSkins(state.disabledModIds).any { it.id == characterId }
+        if (characterId in state.unlockedSkins || modAvailable) {
             state = state.copy(characterId = characterId)
         }
+        return state
+    }
+
+    fun setModEnabled(modId: String, enabled: Boolean): PetState {
+        if (modId == ModRegistry.BUILTIN_MOD_ID) return state
+        val next = if (enabled) state.disabledModIds - modId else state.disabledModIds + modId
+        state = state.copy(disabledModIds = next)
         return state
     }
 
@@ -376,7 +477,9 @@ class PetStateMachine(
 
     fun buyItem(itemId: String, quantity: Int): Boolean {
         if (quantity <= 0) return false
-        val item = ShopCatalog.findById(itemId) ?: return false
+        val item = ShopCatalog.findById(itemId)
+            ?: ModRegistry.findCustomItem(itemId, state.disabledModIds)
+            ?: return false
         val totalCost = item.price * quantity
         if (state.broth < totalCost) return false
         val nextInv = state.inventory.toMutableMap()
@@ -398,7 +501,9 @@ class PetStateMachine(
 
     fun useItem(itemId: String, quantity: Int): Int {
         if (quantity <= 0) return 0
-        val item = ShopCatalog.findById(itemId) ?: return 0
+        val item = ShopCatalog.findById(itemId)
+            ?: ModRegistry.findCustomItem(itemId, state.disabledModIds)
+            ?: return 0
         if (item.accessorySlot != null) {
             val owned = state.itemCount(itemId) > 0 || itemId in state.unlockedAccessories
             if (!owned) return 0
@@ -587,14 +692,20 @@ class PetStateMachine(
         var nextGiftMs = state.lastGiftGeneratedMs
         var generated = false
 
-        val cooldownReady = nextGiftMs < 0L || (now - nextGiftMs >= GiftRules.COOLDOWN_MS)
+        // 滿 5 個獎勵格後才開始計算 30 分鐘冷卻時間
+        val cooldownActive = nextGiftMs >= 0L && (now - nextGiftMs < GiftRules.COOLDOWN_MS)
+        if (nextGiftMs >= 0L && !cooldownActive) {
+            nextGiftMs = -1L
+        }
         if (nextCount >= GiftRules.INPUT_THRESHOLD &&
             nextGifts < GiftRules.activeCap &&
-            cooldownReady
+            !cooldownActive
         ) {
             nextCount -= GiftRules.INPUT_THRESHOLD
             nextGifts += 1
-            nextGiftMs = now
+            if (nextGifts >= GiftRules.activeCap) {
+                nextGiftMs = now
+            }
             generated = true
         }
         state = state.copy(
@@ -610,19 +721,26 @@ class PetStateMachine(
         if (state.pendingGifts <= 0) return null
         val reward = GiftRules.rollReward(seed)
         val nextInv = state.inventory.toMutableMap()
+        var nextAccessories = state.unlockedAccessories
         if (reward.itemId != null) {
-            nextInv[reward.itemId] = (nextInv[reward.itemId] ?: 0) + 1
+            val shopItem = ShopCatalog.findById(reward.itemId)
+            if (shopItem?.accessorySlot != null) {
+                nextAccessories = nextAccessories + reward.itemId
+            } else {
+                nextInv[reward.itemId] = (nextInv[reward.itemId] ?: 0) + 1
+            }
         }
-        val nextSkins = if (reward.unlockedSkinId != null) {
-            state.unlockedSkins + reward.unlockedSkinId
+        val nextContainers = if (reward.unlockedContainerId != null) {
+            state.unlockedContainers + reward.unlockedContainerId
         } else {
-            state.unlockedSkins
+            state.unlockedContainers
         }
         state = state.copy(
             pendingGifts = state.pendingGifts - 1,
             inventory = nextInv,
             charcoalCount = nextInv[ShopCatalog.CHARCOAL_ID] ?: state.charcoalCount,
-            unlockedSkins = nextSkins,
+            unlockedAccessories = nextAccessories,
+            unlockedContainers = nextContainers,
             action = PetAction.OPEN,
             actionUntilMs = clock.nowMs() + STOKE_DURATION_MS,
         )
@@ -648,6 +766,31 @@ class PetStateMachine(
                 durationMs = durationMs,
                 activityId = activity.id,
                 multiplier = clampedMul,
+            ),
+        )
+        return true
+    }
+
+    fun startCustomActivity(modActivity: ModActivityDef, durationMinutes: Int, multiplier: Int): Boolean {
+        tick()
+        if (state.isDead || state.chilledThrough || state.activeExpedition != null) return false
+        val maxMul = ActivityRules.maxMultiplier(state.levelProgress.level)
+        val clampedMul = multiplier.coerceIn(1, maxMul)
+        val durationMs = if (modActivity.isEndless) 0L else durationMinutes.coerceAtLeast(1) * 60_000L
+        val now = clock.nowMs()
+        state = state.copy(
+            presence = Presence.IN_POT,
+            action = PetAction.SPECIAL,
+            activeExpedition = ActiveExpedition(
+                locationId = ExpeditionLocation.STOVE_EDGE.id,
+                startedAtMs = now,
+                durationMs = durationMs,
+                activityId = modActivity.id,
+                multiplier = clampedMul,
+                customTitle = modActivity.title,
+                customBrothPerMin = modActivity.brothPerMin,
+                customHeatCostPerMin = modActivity.baseHeatCostPerMin,
+                customEndless = modActivity.isEndless,
             ),
         )
         return true
@@ -799,5 +942,289 @@ class PetStateMachine(
             action = PetAction.HAPPY,
         )
         return true
+    }
+
+    /** 還原備份存檔狀態，並重置 Tick 時間避免立即觸發離線衰減。 */
+    fun restoreState(newState: PetState): PetState {
+        val now = clock.nowMs()
+        state = newState.copy(
+            lastTickMs = now,
+            sessionEarnedBroth = 0,
+        )
+        return state
+    }
+
+    fun setFpsCap(fps: Int): PetState {
+        state = state.copy(fpsCap = fps.coerceIn(10, 120))
+        return state
+    }
+
+    fun setPetScale(scale: Float): PetState {
+        state = state.copy(petScale = scale.coerceIn(0.5f, 2.0f))
+        return state
+    }
+
+    fun setAlwaysOnTop(enabled: Boolean): PetState {
+        state = state.copy(alwaysOnTop = enabled)
+        return state
+    }
+
+    fun setHoverOpacity(opacity: Float): PetState {
+        state = state.copy(hoverOpacity = opacity.coerceIn(0.2f, 1.0f))
+        return state
+    }
+
+    fun setGameModeEnabled(enabled: Boolean): PetState {
+        state = state.copy(gameModeEnabled = enabled)
+        return state
+    }
+
+    fun setAutoGameModeOnFullscreen(enabled: Boolean): PetState {
+        state = state.copy(autoGameModeOnFullscreen = enabled)
+        return state
+    }
+
+    fun setWeekStartsOnSunday(startsOnSunday: Boolean): PetState {
+        state = state.copy(weekStartsOnSunday = startsOnSunday)
+        return state
+    }
+
+    fun setHoverFadeSeconds(seconds: Float): PetState {
+        state = state.copy(hoverFadeSeconds = seconds.coerceIn(0.0f, 2.0f))
+        return state
+    }
+
+    fun setAutoBackupIntervalMinutes(minutes: Int): PetState {
+        state = state.copy(autoBackupIntervalMinutes = minutes.coerceIn(0, 60))
+        return state
+    }
+
+    fun setMaxBackupCount(count: Int): PetState {
+        state = state.copy(maxBackupCount = count.coerceIn(1, 1000))
+        return state
+    }
+
+    fun setLanguageCode(code: String): PetState {
+        state = state.copy(languageCode = code.trim())
+        return state
+    }
+
+    fun setOfflineActivityResumeMode(mode: OfflineActivityResumeMode): PetState {
+        state = state.copy(offlineActivityResumeMode = mode)
+        return state
+    }
+
+    fun setOwnerProfile(name: String, birthday: String): PetState {
+        val cleanName = name.trim().ifEmpty { state.ownerName }
+        state = state.copy(ownerName = cleanName, ownerBirthday = birthday.trim())
+        return state
+    }
+
+    fun setVolumes(master: Float, pet: Float, ui: Float): PetState {
+        state = state.copy(
+            masterVolume = master.coerceIn(0f, 1f),
+            petSoundVolume = pet.coerceIn(0f, 1f),
+            uiSoundVolume = ui.coerceIn(0f, 1f),
+        )
+        return state
+    }
+
+    fun setTheme(
+        themeId: String,
+        customPrimaryHex: Long = state.customThemePrimaryHex,
+        customSecondaryHex: Long = state.customThemeSecondaryHex,
+        customBackgroundHex: Long = state.customThemeBackgroundHex,
+        customCardHex: Long = state.customThemeCardHex,
+    ): PetState {
+        state = state.copy(
+            themeId = themeId,
+            customThemePrimaryHex = customPrimaryHex,
+            customThemeSecondaryHex = customSecondaryHex,
+            customThemeBackgroundHex = customBackgroundHex,
+            customThemeCardHex = customCardHex,
+        )
+        return state
+    }
+
+    private fun ensureScheduleRequirements(requiredMinTemp: Double) {
+        if (state.temperature < requiredMinTemp && (state.autoHeatEnabled || state.autoBuyNecessitiesEnabled)) {
+            var guard = 0
+            while (state.temperature < requiredMinTemp && guard < 5) {
+                guard++
+                val deficit = (requiredMinTemp - state.temperature).coerceAtLeast(1.0)
+                val ownedFuel = ShopCatalog.items
+                    .filter { it.tempDelta > 0 && state.itemCount(it.id) > 0 }
+                    .minByOrNull { (it.tempDelta - deficit).coerceAtLeast(0.0) * 100.0 + it.price }
+                if (ownedFuel != null) {
+                    useItem(ownedFuel.id, 1)
+                } else if (state.autoBuyNecessitiesEnabled) {
+                    val buyFuel = ShopCatalog.items
+                        .filter { it.tempDelta > 0 && state.broth >= it.price }
+                        .maxByOrNull { it.tempDelta.coerceAtMost(deficit) / it.price.toDouble() }
+                    if (buyFuel != null && buyItem(buyFuel.id, 1)) {
+                        useItem(buyFuel.id, 1)
+                    } else {
+                        break
+                    }
+                } else {
+                    break
+                }
+            }
+        }
+        if (state.mood < 0 && state.autoBuyGiftEnabled) {
+            val moodItem = ShopCatalog.items
+                .filter { it.moodDelta > 0 && state.broth >= it.price }
+                .maxByOrNull { it.moodDelta.toDouble() / it.price.toDouble() }
+            if (moodItem != null && buyItem(moodItem.id, 1)) {
+                useItem(moodItem.id, 1)
+            }
+        }
+    }
+
+    fun addUptimeSeconds(seconds: Long): PetState {
+        if (seconds <= 0L) return state
+        state = state.copy(totalUptimeSeconds = state.totalUptimeSeconds + seconds)
+        return state
+    }
+
+    fun upsertScheduleEntry(entry: ScheduleEntry): PetState {
+        val next = ScheduleOverlapResolver.applyWithOverlapTrim(state.scheduleEntries, entry)
+        state = state.copy(scheduleEntries = next)
+        return state
+    }
+
+    fun replaceScheduleEntries(entries: List<ScheduleEntry>): PetState {
+        state = state.copy(
+            scheduleEntries = entries.sortedWith(compareBy({ it.dayOfWeek }, { it.hour }, { it.minute }, { it.id })),
+        )
+        return state
+    }
+
+    fun removeScheduleEntry(id: String): PetState {
+        state = state.copy(scheduleEntries = state.scheduleEntries.filterNot { it.id == id })
+        return state
+    }
+
+    fun toggleScheduleEntry(id: String, enabled: Boolean): PetState {
+        state = state.copy(
+            scheduleEntries = state.scheduleEntries.map { if (it.id == id) it.copy(enabled = enabled) else it },
+        )
+        return state
+    }
+
+    /**
+     * 依目前本機時刻與星期 (1=週一..7=週日) 檢查並觸發當日尚未執行的排程（觸發視窗為預定時間後 5 分鐘內）。
+     */
+    fun checkAndRunScheduledTasks(
+        currentHour: Int,
+        currentMinute: Int,
+        epochDay: Long,
+        dayOfWeek: Int = 0,
+    ): ScheduleTriggerResult? {
+        if (!ModRegistry.isScheduleEnabled(state.disabledModIds) || state.isDead || state.chilledThrough) return null
+        val nowMins = currentHour * 60 + currentMinute
+        val due = state.scheduleEntries.firstOrNull { entry ->
+            val dayMatches = entry.dayOfWeek == 0 || dayOfWeek == 0 || entry.dayOfWeek == dayOfWeek
+            if (!entry.enabled || !dayMatches || entry.lastTriggeredDay == epochDay) return@firstOrNull false
+            val schedMins = entry.hour * 60 + entry.minute
+            val diff = nowMins - schedMins
+            diff in 0..5
+        } ?: return null
+
+        // 標記今日已觸發，避免同分鐘重複觸發
+        state = state.copy(
+            scheduleEntries = state.scheduleEntries.map {
+                if (it.id == due.id) it.copy(lastTriggeredDay = epochDay) else it
+            },
+        )
+
+        if (state.activeExpedition != null) {
+            if (!due.overrideActive) {
+                return ScheduleTriggerResult(due, executed = false, reason = "已有進行中活動，已略過")
+            }
+            recallExpeditionEarly()
+        }
+
+        val started = when (due.actionKind) {
+            ScheduleActionKind.ACTIVITY -> {
+                ensureScheduleRequirements(40.0)
+                val act = ActivityType.entries.firstOrNull { it.name == due.targetId }
+                if (act != null) {
+                    startActivity(act, due.durationMinutes, due.multiplier)
+                } else {
+                    val custom = ModRegistry.activeCustomActivities(state.disabledModIds)
+                        .firstOrNull { it.id == due.targetId }
+                    if (custom != null) startCustomActivity(custom, due.durationMinutes, due.multiplier) else false
+                }
+            }
+
+            ScheduleActionKind.EXPEDITION -> {
+                val loc = ExpeditionLocation.entries.firstOrNull { it.name == due.targetId }
+                if (loc != null) {
+                    ensureScheduleRequirements(loc.minTemp)
+                    startExpedition(loc, due.durationMinutes)
+                } else {
+                    false
+                }
+            }
+        }
+        return ScheduleTriggerResult(
+            entry = due,
+            executed = started,
+            reason = if (started) "已按日程開始" else "條件不足無法開始",
+        )
+    }
+
+    /**
+     * 改動日程表後，若目前無進行中的活動，立即檢查當前時刻是否正處於某個已啟用排程時段內並開始執行。
+     */
+    fun checkAndRunActiveSlotNow(
+        currentHour: Int,
+        currentMinute: Int,
+        epochDay: Long,
+        dayOfWeek: Int = 0,
+    ): ScheduleTriggerResult? {
+        if (!ModRegistry.isScheduleEnabled(state.disabledModIds) || state.isDead || state.chilledThrough || state.activeExpedition != null) return null
+        val nowMins = currentHour * 60 + currentMinute
+        val activeEntry = state.scheduleEntries.firstOrNull { entry ->
+            val dayMatches = entry.dayOfWeek == 0 || dayOfWeek == 0 || entry.dayOfWeek == dayOfWeek
+            entry.enabled && dayMatches && nowMins in entry.startMinutes until entry.endMinutes
+        } ?: return null
+
+        val remainingMins = (activeEntry.endMinutes - nowMins).coerceAtLeast(15)
+        state = state.copy(
+            scheduleEntries = state.scheduleEntries.map {
+                if (it.id == activeEntry.id) it.copy(lastTriggeredDay = epochDay) else it
+            },
+        )
+
+        val started = when (activeEntry.actionKind) {
+            ScheduleActionKind.ACTIVITY -> {
+                ensureScheduleRequirements(40.0)
+                val act = ActivityType.entries.firstOrNull { it.name == activeEntry.targetId }
+                if (act != null) {
+                    startActivity(act, remainingMins, activeEntry.multiplier)
+                } else {
+                    val custom = ModRegistry.activeCustomActivities(state.disabledModIds)
+                        .firstOrNull { it.id == activeEntry.targetId }
+                    if (custom != null) startCustomActivity(custom, remainingMins, activeEntry.multiplier) else false
+                }
+            }
+
+            ScheduleActionKind.EXPEDITION -> {
+                val loc = ExpeditionLocation.entries.firstOrNull { it.name == activeEntry.targetId }
+                if (loc != null) {
+                    ensureScheduleRequirements(loc.minTemp)
+                    startExpedition(loc, remainingMins)
+                } else {
+                    false
+                }
+            }
+        }
+        return ScheduleTriggerResult(
+            entry = activeEntry,
+            executed = started,
+            reason = if (started) "已立即開始當前時段日程" else "條件不足無法開始",
+        )
     }
 }

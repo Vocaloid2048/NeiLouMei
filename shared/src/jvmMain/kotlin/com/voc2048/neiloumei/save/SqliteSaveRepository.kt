@@ -273,6 +273,7 @@ class SqliteSaveRepository(
                 snapshot.equippedGlassesId,
                 snapshot.equippedNeckId,
                 if (snapshot.soundMuted) "1" else "0",
+                snapshot.disabledModsEncoded,
                 snapshot.inventoryEncoded,
                 snapshot.starredEncoded,
                 snapshot.activeExpeditionEncoded,

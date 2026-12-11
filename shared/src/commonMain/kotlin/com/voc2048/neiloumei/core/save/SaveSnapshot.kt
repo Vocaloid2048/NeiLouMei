@@ -2,8 +2,10 @@ package com.voc2048.neiloumei.core.save
 
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
+import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
+import com.voc2048.neiloumei.core.schedule.ScheduleCodec
 import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 
 /**
@@ -42,6 +44,31 @@ data class SaveSnapshot(
     val equippedGlassesId: String = "",
     val equippedNeckId: String = "",
     val soundMuted: Boolean = false,
+    val fpsCap: Int = 60,
+    val petScale: Float = 1.0f,
+    val alwaysOnTop: Boolean = true,
+    val hoverOpacity: Float = 0.4f,
+    val hoverFadeSeconds: Float = 0.5f,
+    val gameModeEnabled: Boolean = false,
+    val autoGameModeOnFullscreen: Boolean = true,
+    val weekStartsOnSunday: Boolean = true,
+    val autoBackupIntervalMinutes: Int = 60,
+    val maxBackupCount: Int = 48,
+    val languageCode: String = "",
+    val totalUptimeSeconds: Long = 0L,
+    val offlineActivityResumeMode: String = OfflineActivityResumeMode.ASK.name,
+    val ownerName: String = "主人",
+    val ownerBirthday: String = "",
+    val masterVolume: Float = 1.0f,
+    val petSoundVolume: Float = 1.0f,
+    val uiSoundVolume: Float = 1.0f,
+    val themeId: String = "tea_light",
+    val customThemePrimaryHex: Long = 0xFF9E531AL,
+    val customThemeSecondaryHex: Long = 0xFFD4BEA7L,
+    val customThemeBackgroundHex: Long = 0xFFF6EFE6L,
+    val customThemeCardHex: Long = 0xFFFFFDF9L,
+    val scheduleEncoded: String = "",
+    val disabledModsEncoded: String = "",
     val inventoryEncoded: String = "",
     val starredEncoded: String = "",
     val activeExpeditionEncoded: String = "",
@@ -76,6 +103,32 @@ data class SaveSnapshot(
             equippedGlassesId = equippedGlassesId.ifBlank { null },
             equippedNeckId = equippedNeckId.ifBlank { null },
             soundMuted = soundMuted,
+            fpsCap = fpsCap.coerceIn(10, 120),
+            petScale = petScale.coerceIn(0.5f, 2.0f),
+            alwaysOnTop = alwaysOnTop,
+            hoverOpacity = hoverOpacity.coerceIn(0.2f, 1.0f),
+            hoverFadeSeconds = hoverFadeSeconds.coerceIn(0.0f, 2.0f),
+            gameModeEnabled = gameModeEnabled,
+            autoGameModeOnFullscreen = autoGameModeOnFullscreen,
+            weekStartsOnSunday = weekStartsOnSunday,
+            autoBackupIntervalMinutes = autoBackupIntervalMinutes.coerceIn(0, 60),
+            maxBackupCount = maxBackupCount.coerceIn(1, 1000),
+            languageCode = languageCode,
+            totalUptimeSeconds = totalUptimeSeconds.coerceAtLeast(0L),
+            offlineActivityResumeMode = runCatching { OfflineActivityResumeMode.valueOf(offlineActivityResumeMode) }
+                .getOrDefault(OfflineActivityResumeMode.ASK),
+            ownerName = ownerName.ifBlank { "主人" },
+            ownerBirthday = ownerBirthday,
+            masterVolume = masterVolume.coerceIn(0f, 1f),
+            petSoundVolume = petSoundVolume.coerceIn(0f, 1f),
+            uiSoundVolume = uiSoundVolume.coerceIn(0f, 1f),
+            themeId = themeId.ifBlank { "tea_light" },
+            customThemePrimaryHex = customThemePrimaryHex,
+            customThemeSecondaryHex = customThemeSecondaryHex,
+            customThemeBackgroundHex = customThemeBackgroundHex,
+            customThemeCardHex = customThemeCardHex,
+            scheduleEntries = ScheduleCodec.decode(scheduleEncoded),
+            disabledModIds = disabledModsEncoded.split(',').filter { it.isNotBlank() }.toSet(),
             presenceDay = presenceDay,
             presenceEarnedToday = presenceEarnedToday,
             autoHeatUnlocked = autoHeatUnlocked,
@@ -130,6 +183,31 @@ data class SaveSnapshot(
             equippedGlassesId = state.equippedGlassesId ?: "",
             equippedNeckId = state.equippedNeckId ?: "",
             soundMuted = state.soundMuted,
+            fpsCap = state.fpsCap.coerceIn(10, 120),
+            petScale = state.petScale.coerceIn(0.5f, 2.0f),
+            alwaysOnTop = state.alwaysOnTop,
+            hoverOpacity = state.hoverOpacity.coerceIn(0.2f, 1.0f),
+            hoverFadeSeconds = state.hoverFadeSeconds.coerceIn(0.0f, 2.0f),
+            gameModeEnabled = state.gameModeEnabled,
+            autoGameModeOnFullscreen = state.autoGameModeOnFullscreen,
+            weekStartsOnSunday = state.weekStartsOnSunday,
+            autoBackupIntervalMinutes = state.autoBackupIntervalMinutes.coerceIn(0, 60),
+            maxBackupCount = state.maxBackupCount.coerceIn(1, 1000),
+            languageCode = state.languageCode,
+            totalUptimeSeconds = state.totalUptimeSeconds.coerceAtLeast(0L),
+            offlineActivityResumeMode = state.offlineActivityResumeMode.name,
+            ownerName = state.ownerName,
+            ownerBirthday = state.ownerBirthday,
+            masterVolume = state.masterVolume.coerceIn(0f, 1f),
+            petSoundVolume = state.petSoundVolume.coerceIn(0f, 1f),
+            uiSoundVolume = state.uiSoundVolume.coerceIn(0f, 1f),
+            themeId = state.themeId,
+            customThemePrimaryHex = state.customThemePrimaryHex,
+            customThemeSecondaryHex = state.customThemeSecondaryHex,
+            customThemeBackgroundHex = state.customThemeBackgroundHex,
+            customThemeCardHex = state.customThemeCardHex,
+            scheduleEncoded = ScheduleCodec.encode(state.scheduleEntries),
+            disabledModsEncoded = state.disabledModIds.joinToString(","),
             inventoryEncoded = encodeInventory(state.inventory),
             starredEncoded = state.starredItemIds.joinToString(","),
             activeExpeditionEncoded = encodeExpedition(state.activeExpedition),
@@ -162,18 +240,26 @@ data class SaveSnapshot(
                 exp.activityId ?: "",
                 exp.multiplier.toString(),
                 exp.earnedBroth.toString(),
+                exp.customTitle?.replace("|", "_") ?: "",
+                exp.customBrothPerMin?.toString() ?: "",
+                exp.customHeatCostPerMin?.toString() ?: "",
+                if (exp.customEndless) "1" else "0",
             ).joinToString("|")
         }
 
         private fun decodeExpedition(raw: String): ActiveExpedition? {
             if (raw.isBlank()) return null
             val parts = raw.split('|')
-            if (parts.size < 6) return null
+            if (parts.size < 3) return null
             val started = parts[1].toLongOrNull() ?: return null
             val duration = parts[2].toLongOrNull() ?: return null
-            val actId = parts[3].ifBlank { null }
-            val mul = parts[4].toIntOrNull() ?: 1
-            val earned = parts[5].toIntOrNull() ?: 0
+            val actId = parts.getOrNull(3)?.ifBlank { null }
+            val mul = parts.getOrNull(4)?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            val earned = parts.getOrNull(5)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+            val cTitle = parts.getOrNull(6)?.ifBlank { null }
+            val cBroth = parts.getOrNull(7)?.toDoubleOrNull()
+            val cHeat = parts.getOrNull(8)?.toDoubleOrNull()
+            val cEndless = parts.getOrNull(9) == "1"
             return ActiveExpedition(
                 locationId = parts[0],
                 startedAtMs = started,
@@ -181,6 +267,10 @@ data class SaveSnapshot(
                 activityId = actId,
                 multiplier = mul,
                 earnedBroth = earned,
+                customTitle = cTitle,
+                customBrothPerMin = cBroth,
+                customHeatCostPerMin = cHeat,
+                customEndless = cEndless,
             )
         }
     }

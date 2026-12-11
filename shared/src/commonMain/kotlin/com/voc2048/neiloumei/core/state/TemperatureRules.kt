@@ -13,7 +13,7 @@ object TemperatureRules {
     const val CRACK_PENALTY_PER_LEVEL = 10.0
 
     const val DECAY_PER_HOUR_IN_POT = 8.0
-    const val DECAY_PER_HOUR_EXPEDITION = 12.0
+    const val DECAY_PER_HOUR_EXPEDITION = 8.0
     const val DECAY_PER_HOUR_OFFLINE = 3.0
 
     const val STOKE_TEMP_GAIN = 12.0

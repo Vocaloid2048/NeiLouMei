@@ -1,9 +1,39 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+}
+
+val versionProps = Properties().apply {
+    val propsFile = rootProject.layout.projectDirectory.file("version.properties").asFile
+    if (propsFile.exists()) {
+        propsFile.inputStream().use { load(it) }
+    }
+}
+val appVersion = versionProps.getProperty("appVersion") ?: "1.0.0"
+val buildNumber = versionProps.getProperty("buildNumber") ?: "100"
+val dynamicPackageVersion = "1.0.$buildNumber"
+
+val bumpBuildNumber by tasks.registering {
+    val propsFile = rootProject.layout.projectDirectory.file("version.properties").asFile
+    doLast {
+        val props = Properties()
+        if (propsFile.exists()) {
+            propsFile.inputStream().use { props.load(it) }
+        }
+        val currentBuild = props.getProperty("buildNumber")?.toIntOrNull() ?: 100
+        props.setProperty("appVersion", props.getProperty("appVersion") ?: "1.0.0")
+        props.setProperty("buildNumber", (currentBuild + 1).toString())
+        propsFile.outputStream().use { props.store(it, "Auto-incremented on compile") }
+    }
+}
+
+tasks.named<Copy>("processResources") {
+    dependsOn(bumpBuildNumber)
+    from(rootProject.layout.projectDirectory.file("version.properties"))
 }
 
 dependencies {
@@ -16,12 +46,21 @@ dependencies {
     implementation(libs.jna.core)
     implementation(libs.jna.platform)
 
-    implementation(libs.compose.uiToolingPreview)
+    compileOnly(libs.compose.uiToolingPreview)
 }
 
 compose.desktop {
     application {
         mainClass = "com.voc2048.neiloumei.MainKt"
+
+        jvmArgs += listOf(
+            "-Xms24m",
+            "-Xmx128m",
+            "-XX:+UseG1GC",
+            "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=25",
+            "-XX:+UseStringDeduplication",
+        )
 
         buildTypes.release.proguard {
             configurationFiles.from(project.file("proguard-rules.pro"))
@@ -29,10 +68,11 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "你滷味"
-            packageVersion = "1.0.0"
+            modules("java.base", "java.desktop", "java.logging", "java.sql", "java.management", "jdk.unsupported")
+            packageName = "NeiLouMei"
+            packageVersion = dynamicPackageVersion
             vendor = "voc2048"
-            description = "你滷味 / Your Lou Mei — 桌面像素茶葉蛋桌寵"
+            description = "NeiLouMei Desktop Pet"
 
             macOS {
                 bundleID = "com.voc2048.neiloumei"
@@ -40,7 +80,7 @@ compose.desktop {
                 iconFile.set(project.file("src/main/resources/app-icon.icns"))
             }
             windows {
-                menuGroup = "你滷味"
+                menuGroup = "NeiLouMei"
                 shortcut = true
                 iconFile.set(project.file("src/main/resources/app-icon.ico"))
             }

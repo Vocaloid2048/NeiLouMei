@@ -1,5 +1,7 @@
 package com.voc2048.neiloumei.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +18,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,10 +28,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.voc2048.neiloumei.core.expedition.ActivityType
+import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.model.PetState
+import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.render.PetLayersCanvas
 import kotlin.math.roundToInt
 
@@ -41,13 +50,37 @@ import kotlin.math.roundToInt
 fun PetRoot(
     state: PetState,
     nowMs: Long = 0L,
+    langCode: String = state.languageCode.ifBlank { "zh_TW" },
+    cardTheme: PetCardTheme = PetCardTheme(),
     onStopActivity: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var prevPresence by remember { mutableStateOf(state.presence) }
+    var returnTarget by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(state.presence) {
+        if (prevPresence == Presence.EXPEDITION && state.presence == Presence.IN_POT) {
+            returnTarget = 0f
+            kotlinx.coroutines.delay(16)
+            returnTarget = 1f
+        }
+        prevPresence = state.presence
+    }
+    val returnProgress by animateFloatAsState(
+        targetValue = returnTarget,
+        animationSpec = tween(durationMillis = 550),
+        label = "petReturnAnim",
+    )
+
     Box(modifier = modifier.fillMaxSize()) {
         PetLayersCanvas(
             state = state,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = returnProgress
+                    translationY = (1f - returnProgress) * 26f
+                    translationX = (1f - returnProgress) * 20f
+                },
         )
 
         // 1. 僅在有進行中的活動／出遊時顯示鍋中央卡片（右上角可切換隱藏／顯示）
@@ -66,8 +99,8 @@ fun PetRoot(
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
                     Text(
-                        text = "顯示卡片",
-                        color = Color(0xFFEED9B7),
+                        text = I18n.t("hud.show", langCode),
+                        color = cardTheme.onPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -76,12 +109,17 @@ fun PetRoot(
                 val elapsedMs = (nowMs - activeExp.startedAtMs).coerceAtLeast(0L)
                 val elapsedMin = (elapsedMs / 60_000L).toInt()
                 val elapsedHours = elapsedMs / 3_600_000.0
+                val minUnit = I18n.t("hud.min_unit", langCode)
                 val hoursText = if (activeExp.isEndless) {
-                    if (elapsedMin < 60) "已進行 $elapsedMin 分鐘" else "已進行 ${formatOneDecimal(elapsedHours)} h"
+                    if (elapsedMin < 60) {
+                        I18n.t("hud.elapsed", langCode).replace("{0}", "$elapsedMin $minUnit")
+                    } else {
+                        I18n.t("hud.elapsed", langCode).replace("{0}", "${formatOneDecimal(elapsedHours)} h")
+                    }
                 } else {
                     val totalMin = (activeExp.durationMs / 60_000L).toInt().coerceAtLeast(1)
                     if (totalMin < 60 && elapsedMin < 60) {
-                        "$elapsedMin / $totalMin 分鐘"
+                        "$elapsedMin / $totalMin $minUnit"
                     } else {
                         val totalHours = activeExp.durationMs / 3_600_000.0
                         "${formatOneDecimal(elapsedHours)} / ${formatOneDecimal(totalHours)} h"
@@ -105,14 +143,19 @@ fun PetRoot(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val expTitle = activeExp.activityId?.let { id ->
+                            ActivityType.entries.firstOrNull { it.id == id }?.let { I18n.t("act.${it.id}", langCode) }
+                        } ?: ExpeditionLocation.entries.firstOrNull { it.id == activeExp.locationId }?.let {
+                            I18n.t("exp.${it.id}", langCode)
+                        } ?: activeExp.displayTitle()
                         Text(
-                            text = activeExp.displayTitle() + if (activeExp.multiplier > 1) " ×${activeExp.multiplier}" else "",
+                            text = expTitle + if (activeExp.multiplier > 1) " ×${activeExp.multiplier}" else "",
                             color = Color(0xFFEED9B7),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
-                            text = "隱藏",
+                            text = I18n.t("hud.hide", langCode),
                             color = Color(0xFFFFD180),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
@@ -131,20 +174,20 @@ fun PetRoot(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "滷汁 +${activeExp.earnedBroth}",
+                        text = "${I18n.t("hud.broth", langCode)} +${activeExp.earnedBroth}",
                         color = Color(0xFFFFD180),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "提前結束",
+                        text = I18n.t("hud.stop", langCode),
                         color = Color(0xFFFFFFFF),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .padding(top = 4.dp)
                             .clip(RoundedCornerShape(5.dp))
-                            .background(Color(0xB39E531A))
+                            .background(cardTheme.primary.copy(alpha = 0.78f))
                             .border(0.75.dp, Color(0x66FFFFFF), RoundedCornerShape(5.dp))
                             .clickable(onClick = onStopActivity)
                             .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -164,7 +207,7 @@ fun PetRoot(
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
             Text(
-                text = "互動 ${state.inputCounter} 次",
+                text = I18n.t("hud.interactions", langCode).replace("{0}", "${state.inputCounter}"),
                 color = Color(0xFFFFFFFF),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,

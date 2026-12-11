@@ -64,6 +64,31 @@ class DatSaveRepository(
                 equippedGlassesId = props.getProperty("equippedGlassesId") ?: "",
                 equippedNeckId = props.getProperty("equippedNeckId") ?: "",
                 soundMuted = props.getProperty("soundMuted") == "1",
+                fpsCap = (props.getProperty("fpsCap")?.toIntOrNull() ?: 60).coerceIn(10, 120),
+                petScale = (props.getProperty("petScale")?.toFloatOrNull() ?: 1.0f).coerceIn(0.5f, 2.0f),
+                alwaysOnTop = props.getProperty("alwaysOnTop") != "0",
+                hoverOpacity = (props.getProperty("hoverOpacity")?.toFloatOrNull() ?: 0.4f).coerceIn(0.2f, 1.0f),
+                hoverFadeSeconds = (props.getProperty("hoverFadeSeconds")?.toFloatOrNull() ?: 0.5f).coerceIn(0.0f, 2.0f),
+                gameModeEnabled = props.getProperty("gameModeEnabled") == "1",
+                autoGameModeOnFullscreen = props.getProperty("autoGameModeOnFullscreen") != "0",
+                weekStartsOnSunday = props.getProperty("weekStartsOnSunday") != "0",
+                autoBackupIntervalMinutes = (props.getProperty("autoBackupIntervalMinutes")?.toIntOrNull() ?: 60).coerceIn(0, 60),
+                maxBackupCount = (props.getProperty("maxBackupCount")?.toIntOrNull() ?: 48).coerceIn(1, 1000),
+                languageCode = props.getProperty("languageCode") ?: "",
+                totalUptimeSeconds = (props.getProperty("totalUptimeSeconds")?.toLongOrNull() ?: 0L).coerceAtLeast(0L),
+                offlineActivityResumeMode = props.getProperty("offlineActivityResumeMode") ?: "ASK",
+                ownerName = props.getProperty("ownerName") ?: "主人",
+                ownerBirthday = props.getProperty("ownerBirthday") ?: "",
+                masterVolume = (props.getProperty("masterVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
+                petSoundVolume = (props.getProperty("petSoundVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
+                uiSoundVolume = (props.getProperty("uiSoundVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
+                themeId = props.getProperty("themeId") ?: "tea_light",
+                customThemePrimaryHex = props.getProperty("customThemePrimaryHex")?.toLongOrNull() ?: 0xFF9E531AL,
+                customThemeSecondaryHex = props.getProperty("customThemeSecondaryHex")?.toLongOrNull() ?: 0xFFD4BEA7L,
+                customThemeBackgroundHex = props.getProperty("customThemeBackgroundHex")?.toLongOrNull() ?: 0xFFF6EFE6L,
+                customThemeCardHex = props.getProperty("customThemeCardHex")?.toLongOrNull() ?: 0xFFFFFDF9L,
+                scheduleEncoded = props.getProperty("scheduleEncoded") ?: "",
+                disabledModsEncoded = props.getProperty("disabledModsEncoded") ?: "",
                 inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
                 starredEncoded = props.getProperty("starredEncoded") ?: "",
                 activeExpeditionEncoded = props.getProperty("activeExpeditionEncoded") ?: "",
@@ -110,6 +135,31 @@ class DatSaveRepository(
             setProperty("equippedGlassesId", snapshot.equippedGlassesId)
             setProperty("equippedNeckId", snapshot.equippedNeckId)
             setProperty("soundMuted", if (snapshot.soundMuted) "1" else "0")
+            setProperty("fpsCap", snapshot.fpsCap.coerceIn(10, 120).toString())
+            setProperty("petScale", snapshot.petScale.coerceIn(0.5f, 2.0f).toString())
+            setProperty("alwaysOnTop", if (snapshot.alwaysOnTop) "1" else "0")
+            setProperty("hoverOpacity", snapshot.hoverOpacity.coerceIn(0.2f, 1.0f).toString())
+            setProperty("hoverFadeSeconds", snapshot.hoverFadeSeconds.coerceIn(0.0f, 2.0f).toString())
+            setProperty("gameModeEnabled", if (snapshot.gameModeEnabled) "1" else "0")
+            setProperty("autoGameModeOnFullscreen", if (snapshot.autoGameModeOnFullscreen) "1" else "0")
+            setProperty("weekStartsOnSunday", if (snapshot.weekStartsOnSunday) "1" else "0")
+            setProperty("autoBackupIntervalMinutes", snapshot.autoBackupIntervalMinutes.coerceIn(0, 60).toString())
+            setProperty("maxBackupCount", snapshot.maxBackupCount.coerceIn(1, 1000).toString())
+            setProperty("languageCode", snapshot.languageCode)
+            setProperty("totalUptimeSeconds", snapshot.totalUptimeSeconds.coerceAtLeast(0L).toString())
+            setProperty("offlineActivityResumeMode", snapshot.offlineActivityResumeMode)
+            setProperty("ownerName", snapshot.ownerName)
+            setProperty("ownerBirthday", snapshot.ownerBirthday)
+            setProperty("masterVolume", snapshot.masterVolume.coerceIn(0f, 1f).toString())
+            setProperty("petSoundVolume", snapshot.petSoundVolume.coerceIn(0f, 1f).toString())
+            setProperty("uiSoundVolume", snapshot.uiSoundVolume.coerceIn(0f, 1f).toString())
+            setProperty("themeId", snapshot.themeId)
+            setProperty("customThemePrimaryHex", snapshot.customThemePrimaryHex.toString())
+            setProperty("customThemeSecondaryHex", snapshot.customThemeSecondaryHex.toString())
+            setProperty("customThemeBackgroundHex", snapshot.customThemeBackgroundHex.toString())
+            setProperty("customThemeCardHex", snapshot.customThemeCardHex.toString())
+            setProperty("scheduleEncoded", snapshot.scheduleEncoded)
+            setProperty("disabledModsEncoded", snapshot.disabledModsEncoded)
             setProperty("inventoryEncoded", snapshot.inventoryEncoded)
             setProperty("starredEncoded", snapshot.starredEncoded)
             setProperty("activeExpeditionEncoded", snapshot.activeExpeditionEncoded)

@@ -1,11 +1,17 @@
 package com.voc2048.neiloumei.window
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -17,16 +23,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingWindow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowDecoration
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.tray.createPetWindowIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -39,7 +51,6 @@ import java.awt.event.ComponentEvent
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-internal const val PET_WINDOW_TITLE = "你滷味 - 阿茶"
 private const val MENU_HIDE_GRACE_MS = 450L
 
 /**
@@ -51,8 +62,13 @@ private const val MENU_HIDE_GRACE_MS = 450L
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun PetWindowHost(
+    langCode: String = "zh_TW",
     visible: Boolean,
     petScale: Float,
+    alwaysOnTop: Boolean = true,
+    hoverOpacity: Float = 0.4f,
+    hoverFadeSeconds: Float = 0.5f,
+    toastText: String? = null,
     hasFourthBar: Boolean = false,
     windowState: WindowState,
     onWindowReady: (Window) -> Unit,
@@ -64,15 +80,19 @@ internal fun PetWindowHost(
     hoverMenuContent: @Composable (visible: Boolean) -> Unit,
     petContent: @Composable () -> Unit,
 ) {
+    val windowTitle = I18n.t("app.window_title", langCode).let { if (it == "app.window_title") "你滷味 - 阿茶" else it }
     var isDragging by remember { mutableStateOf(false) }
+    var isPetHovered by remember { mutableStateOf(false) }
     var showHoverMenu by remember { mutableStateOf(false) }
     var petWindow by remember { mutableStateOf<Window?>(null) }
     var menuWindow by remember { mutableStateOf<Window?>(null) }
 
-    val petSizeDp = (BASE_PET_SIZE_DP * petScale).roundToInt().dp
+    val clampedScale = petScale.coerceIn(0.5f, 2.0f)
+    val petSizeInt = (BASE_PET_SIZE_DP * clampedScale).roundToInt()
+    val petSizeDp = petSizeInt.dp
     val menuBaseH = if (hasFourthBar) BASE_MENU_HEIGHT_4BAR_DP else BASE_MENU_HEIGHT_DP
-    val menuWInt = (BASE_MENU_WIDTH_DP * petScale).roundToInt()
-    val menuHInt = (menuBaseH * petScale).roundToInt()
+    val menuWInt = BASE_MENU_WIDTH_DP.roundToInt()
+    val menuHInt = menuBaseH.roundToInt()
     val menuWidthDp = menuWInt.dp
     val menuHeightDp = menuHInt.dp
     val menuWindowState = rememberWindowState(
@@ -81,8 +101,8 @@ internal fun PetWindowHost(
     val petIcon = remember { BitmapPainter(createPetWindowIcon(64)) }
 
     fun syncMenuPosition(win: Window) {
-        // 蛋頂位於 64x64 網格 y=16（0.25），距離依等比縮放後的阿茶實際高度固定比例；若上方空間不足則改為下方展示
-        val gapPx = (6f * petScale).roundToInt().coerceAtLeast(3)
+        // 懸浮資訊卡維持清晰固定大小，並依實際頭頂距離固定間距（空間不足自動改放下方）
+        val gapPx = 8
         val eggTopY = win.y + (win.height * 0.25f).roundToInt()
         val monitorBounds = win.graphicsConfiguration?.bounds ?: Rectangle(0, 0, 1920, 1080)
         val minX = monitorBounds.x + 4
@@ -110,10 +130,16 @@ internal fun PetWindowHost(
         }
     }
 
-    LaunchedEffect(showHoverMenu, petScale, hasFourthBar) {
+    LaunchedEffect(showHoverMenu, clampedScale, hasFourthBar, alwaysOnTop) {
         windowState.size = DpSize(petSizeDp, petSizeDp)
         menuWindowState.size = DpSize(menuWidthDp, menuHeightDp)
         petWindow?.let { win ->
+            if (win.width != petSizeInt || win.height != petSizeInt) {
+                win.preferredSize = Dimension(petSizeInt, petSizeInt)
+                win.setSize(petSizeInt, petSizeInt)
+                win.validate()
+            }
+            win.isAlwaysOnTop = alwaysOnTop && !DesktopOs.isMac
             if (DesktopOs.isWindows) {
                 delay(30)
                 applyWindowsPetHitShape(win)
@@ -122,17 +148,20 @@ internal fun PetWindowHost(
                 syncMenuPosition(win)
             }
         }
+        menuWindow?.let { mw ->
+            mw.isAlwaysOnTop = alwaysOnTop
+        }
     }
 
     SwingWindow(
         onCloseRequest = onCloseRequest,
         visible = visible,
         state = windowState,
-        title = PET_WINDOW_TITLE,
+        title = windowTitle,
         icon = petIcon,
         decoration = WindowDecoration.Undecorated(),
         transparent = true,
-        alwaysOnTop = !DesktopOs.isMac,
+        alwaysOnTop = alwaysOnTop && !DesktopOs.isMac,
         resizable = false,
         init = { },
     ) {
@@ -156,7 +185,7 @@ internal fun PetWindowHost(
                 }
                 var attempts = 0
                 while (nsWindow == null && attempts < 20 && isActive) {
-                    nsWindow = MacOsWindowBridge.findNsWindowByTitle(PET_WINDOW_TITLE)
+                    nsWindow = MacOsWindowBridge.findNsWindowByTitle(windowTitle)
                     if (nsWindow == null) delay(50)
                     attempts++
                 }
@@ -195,6 +224,7 @@ internal fun PetWindowHost(
                 }
 
                 if (insidePet != lastHover) {
+                    isPetHovered = insidePet
                     onHoverChanged(insidePet)
                     lastHover = insidePet
                 }
@@ -252,18 +282,52 @@ internal fun PetWindowHost(
                 },
         ) {
             val petBaseDensity = LocalDensity.current
-            CompositionLocalProvider(
-                LocalDensity provides Density(
-                    density = petBaseDensity.density * petScale,
-                    fontScale = petBaseDensity.fontScale,
-                ),
-            ) {
-                petContent()
+            Box(modifier = Modifier.fillMaxSize()) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = petBaseDensity.density * clampedScale,
+                        fontScale = petBaseDensity.fontScale,
+                    ),
+                ) {
+                    val animatedPetAlpha by animateFloatAsState(
+                        targetValue = if (isPetHovered) hoverOpacity.coerceIn(0.2f, 1.0f) else 1f,
+                        animationSpec = tween(durationMillis = (hoverFadeSeconds.coerceIn(0f, 2f) * 1000f).roundToInt()),
+                        label = "petHoverOpacity",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                alpha = animatedPetAlpha
+                            },
+                    ) {
+                        petContent()
+                    }
+                }
+                if (toastText != null) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 8.dp, start = 10.dp, end = 10.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xEB8C4A1C))
+                            .border(1.dp, Color(0xFFFFD180), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = toastText,
+                            color = Color(0xFFFFFBF5),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
             }
         }
     }
 
-    // 獨立懸浮選單視窗：不計入阿茶主視窗高度，並依 petScale 等比縮放
+    // 獨立懸浮選單視窗：固定清晰大小，不受桌寵本體懸浮透明度影響
     SwingWindow(
         onCloseRequest = { showHoverMenu = false },
         visible = visible && showHoverMenu,
@@ -271,7 +335,7 @@ internal fun PetWindowHost(
         title = "NeiLouMei_HoverMenu",
         decoration = WindowDecoration.Undecorated(),
         transparent = true,
-        alwaysOnTop = true,
+        alwaysOnTop = alwaysOnTop,
         focusable = false,
         resizable = false,
         init = { composeWindow ->
@@ -283,21 +347,13 @@ internal fun PetWindowHost(
         LaunchedEffect(window) {
             menuWindow = window
         }
-        val windowBaseDensity = LocalDensity.current
-        CompositionLocalProvider(
-            LocalDensity provides Density(
-                density = windowBaseDensity.density * petScale,
-                fontScale = windowBaseDensity.fontScale,
-            ),
+        Box(
+            contentAlignment = Alignment.TopCenter,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(2.dp),
         ) {
-            Box(
-                contentAlignment = Alignment.TopCenter,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(2.dp),
-            ) {
-                hoverMenuContent(true)
-            }
+            hoverMenuContent(true)
         }
     }
 }

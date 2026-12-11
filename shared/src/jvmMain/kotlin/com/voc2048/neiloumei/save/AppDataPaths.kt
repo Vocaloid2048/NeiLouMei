@@ -28,4 +28,8 @@ object AppDataPaths {
     fun defaultSaveFile(): File = File(appDataDir(), "neiloumei.dat")
 
     fun defaultDbFile(): File = File(appDataDir(), "neiloumei.db")
+
+    fun defaultModsDir(): File = File(appDataDir(), "mods").apply { mkdirs() }
+
+    fun defaultBackupsDir(): File = File(appDataDir(), "backups").apply { mkdirs() }
 }
