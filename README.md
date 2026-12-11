@@ -32,6 +32,10 @@
 
 ## <span style="color:#569CD6">🎮 核心玩法與系統特色</span>
 
+### 🌐 多語言支援（i18n）與系統語系同步
+- **四語系完全在地化**：完整支援**繁體中文 (`zh_TW`)、粵語 (`zh_HK`)、簡體中文 (`zh_CN`) 與 English (`en`)**，涵蓋全部選單、設定、商店道具、日常活動、外出出遊與 Mod 說明。
+- **動態應用名稱與標題**：依系統／使用者語言自動對應應用程式名稱（`你滷味` / `你卤味` / `NeiLouMei`）與視窗標題（`你滷味 - 阿茶` / `NeiLouMei - Ahcha`）。
+
 ### 🔥 熱度、心情與照料
 - **滷水鍋三檔溫度**：隨時間自然降溫，呈現沸騰、溫熱、涼透不同滷水色澤與雙層蒸氣效果。
 - **心情區間（`-100 .. 100`）**：熱度低於 `30` 且未進行活動時會逐步扣減心情；心情 `≤ 0` 會顯示提示標籤（需禮物／`≤ -80` 需吃藥），跌至 `-100` 倒下後可**免費復活**（等級 `> 1` 扣減 1 等，Lv 1 不扣）。
@@ -50,8 +54,10 @@
 - **承載物與三槽位飾物**：支援切換 **滷水鍋、草地墊、竹蒸籠、青花瓷碗、溫泉木桶**，並可為 **頭飾、眼鏡、頸飾** 三個槽位搭配共 12 種飾物，於「外觀」分頁右側即時預覽動畫效果。
 - **自動轉檔腳本**：附帶 [`tools/generate_skin_from_image.py`](tools/generate_skin_from_image.py)，可直接將 `.png` / `.svg` 圖片採樣生成對應 `PetSkin` 類別檔。
 
-### 🖥️ 桌面整合體驗
+### 🖥️ 桌面整合與 Windows MSI 升級 pipeline
+- **統一 32dp 圓角 TeaPopupWindow**：所有彈窗介面統一採用 `TeaPopupWindow` 容器，並限制可調整尺寸視窗之最小邊長為 `800x640`，確保畫面佈局不擠壓。
 - **Windows / macOS 視窗與托盤**：Windows 隱藏工作列按鈕並保留 `Alt+Tab` 與可擷取性；托盤採用 Swing `JPopupMenu`（直達「投餵、活動、外觀、設定」）；全螢幕應用程式自動避讓隱藏。
+- **自動化動態版本與 MSI 升級**：整合 `version.properties` 與三段式版本號（`1.0.$buildNumber`），支援 Windows Installer（MSI）無縫覆蓋安裝與升級（`./gradlew :desktopApp:packageReleaseMsi`）。
 - **Discord Rich Presence & 音效**：支援即時展示等級、進行中活動、熱度與心情；內建輕量 PCM 合成音效與靜音開關、支援開機自動啟動。
 
 ---
@@ -72,7 +78,10 @@ cd NeiLouMei
 # 3. 執行核心邏輯與存檔單元測試
 ./gradlew :shared:jvmTest
 
-# 4. 打包各平台安裝檔（你滷味）
+# 4. 打包 Windows MSI 安裝檔
+./gradlew :desktopApp:packageReleaseMsi
+
+# 5. 打包當前平台發行安裝包
 ./gradlew :desktopApp:packageDistributionForCurrentOS
 ```
 
