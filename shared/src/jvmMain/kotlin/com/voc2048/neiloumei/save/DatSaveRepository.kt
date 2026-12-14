@@ -83,6 +83,10 @@ class DatSaveRepository(
                 controllerInputEnabled = props.getProperty("controllerInputEnabled") != "0",
                 lastBirthdayGiftYear = props.getProperty("lastBirthdayGiftYear")?.toIntOrNull() ?: 0,
                 lastHolidayGiftKey = props.getProperty("lastHolidayGiftKey") ?: "",
+                unlockedAchievementsEncoded = props.getProperty("unlockedAchievementsEncoded") ?: "",
+                discoveredItemsEncoded = props.getProperty("discoveredItemsEncoded") ?: "",
+                discoveredLocationsEncoded = props.getProperty("discoveredLocationsEncoded") ?: "",
+                completedExpeditionsCount = (props.getProperty("completedExpeditionsCount")?.toIntOrNull() ?: 0).coerceAtLeast(0),
                 masterVolume = (props.getProperty("masterVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
                 petSoundVolume = (props.getProperty("petSoundVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
                 uiSoundVolume = (props.getProperty("uiSoundVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
@@ -158,6 +162,10 @@ class DatSaveRepository(
             setProperty("controllerInputEnabled", if (snapshot.controllerInputEnabled) "1" else "0")
             setProperty("lastBirthdayGiftYear", snapshot.lastBirthdayGiftYear.toString())
             setProperty("lastHolidayGiftKey", snapshot.lastHolidayGiftKey)
+            setProperty("unlockedAchievementsEncoded", snapshot.unlockedAchievementsEncoded)
+            setProperty("discoveredItemsEncoded", snapshot.discoveredItemsEncoded)
+            setProperty("discoveredLocationsEncoded", snapshot.discoveredLocationsEncoded)
+            setProperty("completedExpeditionsCount", snapshot.completedExpeditionsCount.toString())
             setProperty("masterVolume", snapshot.masterVolume.coerceIn(0f, 1f).toString())
             setProperty("petSoundVolume", snapshot.petSoundVolume.coerceIn(0f, 1f).toString())
             setProperty("uiSoundVolume", snapshot.uiSoundVolume.coerceIn(0f, 1f).toString())

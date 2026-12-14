@@ -473,5 +473,12 @@ class GiftAndExpeditionTest {
         assertEquals("christmas", xmasEvent.holiday?.id)
         assertEquals(88, xmasEvent.grantedBroth)
         assertEquals(0, idleMachine.checkSpecialDateEvent(year = 2026, month = 12, day = 25).grantedBroth)
+
+        // 測試成就解鎖與圖鑑收集追蹤
+        idleMachine.recordInputActivity(1)
+        val unlocked = idleMachine.checkAndUnlockAchievements()
+        assertTrue(unlocked.any { it.id == "first_poke" })
+        assertTrue("first_poke" in idleMachine.state.unlockedAchievements)
+        assertTrue(idleMachine.checkAndUnlockAchievements().none { it.id == "first_poke" })
     }
 }

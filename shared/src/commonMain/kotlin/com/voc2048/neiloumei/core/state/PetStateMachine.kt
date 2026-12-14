@@ -1,6 +1,8 @@
 package com.voc2048.neiloumei.core.state
 
 import com.voc2048.neiloumei.core.clock.Clock
+import com.voc2048.neiloumei.core.codex.AchievementAndCodexRules
+import com.voc2048.neiloumei.core.codex.AchievementDef
 import com.voc2048.neiloumei.core.dialogue.PetDialogueRules
 import com.voc2048.neiloumei.core.dialogue.SpecialDateEvent
 import com.voc2048.neiloumei.core.economy.GiftReward
@@ -496,8 +498,10 @@ class PetStateMachine(
             broth = state.broth - totalCost,
             inventory = nextInv,
             unlockedAccessories = nextUnlockedAcc,
+            discoveredItemIds = state.discoveredItemIds + itemId,
             charcoalCount = if (itemId == ShopCatalog.CHARCOAL_ID) newQty else state.charcoalCount,
         )
+        checkAndUnlockAchievements()
         return true
     }
 
@@ -743,12 +747,14 @@ class PetStateMachine(
             charcoalCount = nextInv[ShopCatalog.CHARCOAL_ID] ?: state.charcoalCount,
             unlockedAccessories = nextAccessories,
             unlockedContainers = nextContainers,
+            discoveredItemIds = if (reward.itemId != null) state.discoveredItemIds + reward.itemId else state.discoveredItemIds,
             action = PetAction.OPEN,
             actionUntilMs = clock.nowMs() + STOKE_DURATION_MS,
         )
         if (reward.brothBonus > 0) {
             earnBroth(reward.brothBonus)
         }
+        checkAndUnlockAchievements()
         return reward
     }
 
@@ -859,8 +865,11 @@ class PetStateMachine(
             failMarks = if (enteredChilled) ExpeditionRules.MAX_FAIL_MARKS else nextFails,
             chilledThrough = state.chilledThrough || enteredChilled,
             cracks = nextCracks,
+            discoveredLocationIds = state.discoveredLocationIds + loc.id,
+            completedExpeditionsCount = state.completedExpeditionsCount + 1,
         )
         earnBroth(reward)
+        checkAndUnlockAchievements()
         return ExpeditionSettlement(
             locationTitle = loc.title,
             returnTemperature = returnTemp,
@@ -1029,6 +1038,19 @@ class PetStateMachine(
             uiSoundVolume = ui.coerceIn(0f, 1f),
         )
         return state
+    }
+
+    fun checkAndUnlockAchievements(): List<AchievementDef> {
+        val newly = AchievementAndCodexRules.newlyUnlocked(state)
+        if (newly.isEmpty()) return emptyList()
+        val bonusBroth = newly.sumOf { it.rewardBroth }
+        state = state.copy(
+            unlockedAchievements = state.unlockedAchievements + newly.map { it.id },
+        )
+        if (bonusBroth > 0) {
+            earnBroth(bonusBroth)
+        }
+        return newly
     }
 
     fun setSpeechBubbleEnabled(enabled: Boolean): PetState {
