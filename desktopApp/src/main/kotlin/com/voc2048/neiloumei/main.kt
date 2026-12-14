@@ -245,6 +245,15 @@ fun main() {
                         petState.mood < 0 -> showBubble(DialogueTrigger.LOW_MOOD, null, 0)
                     }
                 }
+                if (probeTicks % 20 == 0) {
+                    val unlockedNow = stateMachine.checkAndUnlockAchievements()
+                    if (unlockedNow.isNotEmpty()) {
+                        petState = stateMachine.state
+                        val firstAch = I18n.t("ach.${unlockedNow.first().id}.title", effectiveLang)
+                        giftToastText = I18n.t("codex.ach_unlocked_toast", effectiveLang).replace("{0}", firstAch)
+                        persistNow()
+                    }
+                }
                 if (probeTicks % 7 == 0) {
                     val elapsedPresenceMs = (nowMs - lastPresenceCheckMs).coerceAtLeast(0L)
                     lastPresenceCheckMs = nowMs

@@ -130,6 +130,7 @@ internal fun CategoryPopupDialog(
         MenuCategory.ACTIVITY -> "menu.activity"
         MenuCategory.SCHEDULE -> "menu.schedule"
         MenuCategory.APPEARANCE -> "menu.appearance"
+        MenuCategory.CODEX -> "menu.codex"
         MenuCategory.MODS -> "menu.mods"
         MenuCategory.BACKUP -> "menu.backup"
         MenuCategory.SETTINGS -> "menu.settings"
@@ -182,6 +183,7 @@ internal fun CategoryPopupDialog(
                             MenuCategory.ACTIVITY -> "menu.activity"
                             MenuCategory.SCHEDULE -> "menu.schedule"
                             MenuCategory.APPEARANCE -> "menu.appearance"
+                            MenuCategory.CODEX -> "menu.codex"
                             MenuCategory.MODS -> "menu.mods"
                             MenuCategory.BACKUP -> "menu.backup"
                             MenuCategory.SETTINGS -> "menu.settings"
@@ -260,6 +262,8 @@ internal fun CategoryPopupDialog(
                                 onSelectContainer = onSelectContainer,
                                 onEquipAccessory = onEquipAccessory,
                             )
+
+                            MenuCategory.CODEX -> CodexPanel(state = state)
 
                             MenuCategory.MODS -> ModManagerPanel(
                                 state = state,

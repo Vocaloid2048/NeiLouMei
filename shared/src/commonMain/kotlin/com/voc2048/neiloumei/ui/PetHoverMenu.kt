@@ -265,6 +265,7 @@ fun PetHoverMenu(
                                 MenuCategory.ACTIVITY -> "menu.activity"
                                 MenuCategory.SCHEDULE -> "menu.schedule"
                                 MenuCategory.APPEARANCE -> "menu.appearance"
+                                MenuCategory.CODEX -> "menu.codex"
                                 MenuCategory.MODS -> "menu.mods"
                                 MenuCategory.BACKUP -> "menu.backup"
                                 MenuCategory.SETTINGS -> "menu.settings"
