@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+kotlin {
+    jvmToolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
+        vendor.set(JvmVendorSpec.JETBRAINS)
+    }
+}
+
 val versionProps = Properties().apply {
     val propsFile = rootProject.layout.projectDirectory.file("version.properties").asFile
     if (propsFile.exists()) {
@@ -54,6 +61,9 @@ compose.desktop {
         mainClass = "com.voc2048.neiloumei.MainKt"
 
         jvmArgs += listOf(
+            "-Dsun.java2d.d3d=false",
+            "-Dsun.java2d.noddraw=true",
+            "-Dcompose.reload.devToolsEnabled=false",
             "-Xms24m",
             "-Xmx128m",
             "-XX:+UseG1GC",
