@@ -1,5 +1,6 @@
 package com.voc2048.neiloumei.core.mod
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.voc2048.neiloumei.core.dialogue.DialogueTrigger
 import com.voc2048.neiloumei.core.economy.ShopCategory
 import com.voc2048.neiloumei.core.economy.ShopItem
@@ -66,6 +67,10 @@ data class ModSkinDef(
     val eyeHex: Long = 0xFFA9DFCDL,
     val footHex: Long = 0xFF606366L,
     val earHex: Long = 0xFF9C3E42L,
+    val spriteSheetPath: String? = null,
+    val frameWidth: Int = 64,
+    val frameHeight: Int = 64,
+    val frameCount: Int = 1,
 )
 
 data class LoadedMod(
@@ -74,6 +79,7 @@ data class LoadedMod(
     val activities: List<ModActivityDef> = emptyList(),
     val skins: List<ModSkinDef> = emptyList(),
     val dialogues: Map<String, List<String>> = emptyMap(),
+    val sounds: Map<String, String> = emptyMap(),
     val sourcePath: String = "",
 ) {
     val itemCount: Int get() = items.size
@@ -146,6 +152,7 @@ object ModRegistry {
     )
 
     private var externalMods: List<LoadedMod> = emptyList()
+    var spriteImageLoader: ((String) -> ImageBitmap?)? = null
 
     fun setExternalMods(mods: List<LoadedMod>) {
         externalMods = mods.filter {
@@ -173,6 +180,9 @@ object ModRegistry {
 
     fun activeCustomDialogues(trigger: DialogueTrigger, disabledModIds: Set<String>): List<String> =
         activeExternalMods(disabledModIds).flatMap { it.dialogues[trigger.name].orEmpty() }
+
+    fun activeCustomSoundPath(eventKey: String, disabledModIds: Set<String>): String? =
+        activeExternalMods(disabledModIds).firstNotNullOfOrNull { it.sounds[eventKey] }
 
     fun findCustomItem(id: String, disabledModIds: Set<String> = emptySet()): ShopItem? =
         activeCustomItems(disabledModIds).firstOrNull { it.id == id }

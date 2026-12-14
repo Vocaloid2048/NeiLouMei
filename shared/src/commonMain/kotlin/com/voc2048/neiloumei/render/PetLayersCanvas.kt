@@ -17,7 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
@@ -104,20 +108,40 @@ fun PetLayersCanvas(
 
         val activeActivityId = state.activeExpedition?.takeIf { it.isActivity }?.activityId
         if (state.presence == Presence.IN_POT) {
-            grid.drawTeaEggCharacter(
-                characterId = state.characterId,
-                cracks = state.cracks,
-                action = action,
-                squash = squash,
-                liftGrid = lift.roundToInt(),
-                phase = effectivePhase,
-                tier = tier,
-                activeActivityId = activeActivityId,
-                equippedHatId = state.equippedHatId,
-                equippedGlassesId = state.equippedGlassesId,
-                equippedNeckId = state.equippedNeckId,
-                isBirthdayToday = isBirthdayToday,
-            )
+            val customSkin = ModRegistry.findCustomSkin(state.characterId)
+            val customBitmap = customSkin?.spriteSheetPath?.let { path -> ModRegistry.spriteImageLoader?.invoke(path) }
+            if (customSkin != null && customBitmap != null) {
+                val frameCount = customSkin.frameCount.coerceAtLeast(1)
+                val fw = customSkin.frameWidth.coerceAtLeast(1).coerceAtMost(customBitmap.width)
+                val fh = customSkin.frameHeight.coerceAtLeast(1).coerceAtMost(customBitmap.height)
+                val frameIdx = if (frameCount <= 1) 0 else ((effectivePhase * frameCount).toInt() % frameCount)
+                val srcX = (frameIdx * fw).coerceIn(0, (customBitmap.width - fw).coerceAtLeast(0))
+                val liftPx = (lift.roundToInt() * px).roundToInt()
+                val dstSizePx = (GRID_SIZE * px).roundToInt()
+                drawImage(
+                    image = customBitmap,
+                    srcOffset = IntOffset(srcX, 0),
+                    srcSize = IntSize(fw, fh),
+                    dstOffset = IntOffset(ox.roundToInt(), oy.roundToInt() + liftPx),
+                    dstSize = IntSize(dstSizePx, dstSizePx),
+                    filterQuality = FilterQuality.None,
+                )
+            } else {
+                grid.drawTeaEggCharacter(
+                    characterId = state.characterId,
+                    cracks = state.cracks,
+                    action = action,
+                    squash = squash,
+                    liftGrid = lift.roundToInt(),
+                    phase = effectivePhase,
+                    tier = tier,
+                    activeActivityId = activeActivityId,
+                    equippedHatId = state.equippedHatId,
+                    equippedGlassesId = state.equippedGlassesId,
+                    equippedNeckId = state.equippedNeckId,
+                    isBirthdayToday = isBirthdayToday,
+                )
+            }
         }
 
         when (state.containerId) {

@@ -175,6 +175,10 @@ internal object DesktopModLoader {
             val m = entry as? Map<*, *> ?: return@mapNotNull null
             val skinId = (m["id"] as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val displayName = (m["displayName"] as? String)?.takeIf { it.isNotBlank() } ?: skinId
+            val spriteRel = ((m["spriteSheet"] as? String) ?: (m["image"] as? String))?.trim()?.takeIf { it.isNotEmpty() }
+            val resolvedSprite = spriteRel?.let { rel ->
+                File(sourcePath, rel).takeIf { it.exists() && it.isFile }?.absolutePath
+            }
             ModSkinDef(
                 id = skinId,
                 displayName = displayName,
@@ -182,6 +186,10 @@ internal object DesktopModLoader {
                 eyeHex = parseHexColor(m["eyeHex"] as? String, 0xFFA9DFCDL),
                 footHex = parseHexColor(m["footHex"] as? String, 0xFF606366L),
                 earHex = parseHexColor(m["earHex"] as? String, 0xFF9C3E42L),
+                spriteSheetPath = resolvedSprite,
+                frameWidth = (m["frameWidth"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 64,
+                frameHeight = (m["frameHeight"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 64,
+                frameCount = (m["frameCount"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 1,
             )
         } ?: emptyList()
 
@@ -191,6 +199,14 @@ internal object DesktopModLoader {
             val lines = (v as? List<*>)?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
                 ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             key to lines
+        }?.toMap() ?: emptyMap()
+
+        val soundsRaw = root["sounds"] as? Map<*, *>
+        val sounds = soundsRaw?.entries?.mapNotNull { (k, v) ->
+            val key = (k as? String)?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val rel = (v as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val file = File(sourcePath, rel).takeIf { it.exists() && it.isFile } ?: return@mapNotNull null
+            key to file.absolutePath
         }?.toMap() ?: emptyMap()
 
         return LoadedMod(
@@ -210,6 +226,7 @@ internal object DesktopModLoader {
             activities = activities,
             skins = skins,
             dialogues = dialogues,
+            sounds = sounds,
             sourcePath = sourcePath,
         )
     }

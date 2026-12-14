@@ -2,6 +2,7 @@ package com.voc2048.neiloumei
 
 import com.voc2048.neiloumei.core.dialogue.DialogueTrigger
 import com.voc2048.neiloumei.core.dialogue.PetDialogueRules
+import androidx.compose.ui.graphics.toComposeImageBitmap
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -137,11 +138,25 @@ fun main() {
             exitApplication()
         }
 
-        LaunchedEffect(petState.soundMuted, petState.masterVolume, petState.petSoundVolume, petState.uiSoundVolume) {
+        LaunchedEffect(petState.soundMuted, petState.masterVolume, petState.petSoundVolume, petState.uiSoundVolume, petState.disabledModIds) {
             soundEngine.muted = petState.soundMuted
             soundEngine.masterVolume = petState.masterVolume
             soundEngine.petVolume = petState.petSoundVolume
             soundEngine.uiVolume = petState.uiSoundVolume
+            soundEngine.disabledModIds = petState.disabledModIds
+        }
+        DisposableEffect(Unit) {
+            val spriteCache = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.graphics.ImageBitmap>()
+            ModRegistry.spriteImageLoader = { path ->
+                spriteCache[path] ?: runCatching {
+                    java.io.File(path).takeIf { it.exists() && it.isFile }?.let { f ->
+                        javax.imageio.ImageIO.read(f)?.toComposeImageBitmap()
+                    }
+                }.getOrNull()?.also { spriteCache[path] = it }
+            }
+            onDispose {
+                ModRegistry.spriteImageLoader = null
+            }
         }
 
         DisposableEffect(Unit) {
