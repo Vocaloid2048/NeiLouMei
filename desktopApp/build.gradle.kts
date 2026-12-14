@@ -61,10 +61,7 @@ compose.desktop {
         mainClass = "com.voc2048.neiloumei.MainKt"
 
         jvmArgs += listOf(
-            "-Dsun.java2d.d3d=false",
-            "-Dsun.java2d.noddraw=true",
-            "-Dcompose.reload.devToolsEnabled=false",
-            "-Xms64m",
+            "-Xms16m",
             "-Xmx512m",
             "-XX:+UseG1GC",
             "-XX:MinHeapFreeRatio=10",
