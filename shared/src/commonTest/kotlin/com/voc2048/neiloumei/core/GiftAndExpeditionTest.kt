@@ -453,5 +453,25 @@ class GiftAndExpeditionTest {
         assertEquals(0.6f, idleMachine.state.petSoundVolume)
         assertEquals(0.5f, idleMachine.state.uiSoundVolume)
         assertEquals("crimson_sunset", idleMachine.state.themeId)
+
+        // 測試主人生日與節日彩蛋（每年／每節日只發放一次）
+        val brothBeforeBirthday = idleMachine.state.broth
+        val giftsBeforeBirthday = idleMachine.state.pendingGifts
+        val bdayEvent = idleMachine.checkSpecialDateEvent(year = 2026, month = 5, day = 25)
+        assertTrue(bdayEvent.isBirthday)
+        assertTrue(bdayEvent.grantedGiftBox)
+        assertEquals(100, bdayEvent.grantedBroth)
+        assertEquals(brothBeforeBirthday + 100, idleMachine.state.broth)
+        assertEquals(giftsBeforeBirthday + 1, idleMachine.state.pendingGifts)
+
+        val repeatBday = idleMachine.checkSpecialDateEvent(year = 2026, month = 5, day = 25)
+        assertTrue(repeatBday.isBirthday)
+        assertFalse(repeatBday.grantedGiftBox)
+        assertEquals(0, repeatBday.grantedBroth)
+
+        val xmasEvent = idleMachine.checkSpecialDateEvent(year = 2026, month = 12, day = 25)
+        assertEquals("christmas", xmasEvent.holiday?.id)
+        assertEquals(88, xmasEvent.grantedBroth)
+        assertEquals(0, idleMachine.checkSpecialDateEvent(year = 2026, month = 12, day = 25).grantedBroth)
     }
 }

@@ -1,6 +1,8 @@
 package com.voc2048.neiloumei.core.state
 
 import com.voc2048.neiloumei.core.clock.Clock
+import com.voc2048.neiloumei.core.dialogue.PetDialogueRules
+import com.voc2048.neiloumei.core.dialogue.SpecialDateEvent
 import com.voc2048.neiloumei.core.economy.GiftReward
 import com.voc2048.neiloumei.core.economy.GiftRules
 import com.voc2048.neiloumei.core.economy.LevelCurve
@@ -1027,6 +1029,56 @@ class PetStateMachine(
             uiSoundVolume = ui.coerceIn(0f, 1f),
         )
         return state
+    }
+
+    fun setSpeechBubbleEnabled(enabled: Boolean): PetState {
+        state = state.copy(speechBubbleEnabled = enabled)
+        return state
+    }
+
+    fun setControllerInputEnabled(enabled: Boolean): PetState {
+        state = state.copy(controllerInputEnabled = enabled)
+        return state
+    }
+
+    fun checkSpecialDateEvent(year: Int, month: Int, day: Int): SpecialDateEvent {
+        val isBirthdayToday = PetDialogueRules.isOwnerBirthday(state.ownerBirthday, month, day)
+        val holiday = PetDialogueRules.matchHoliday(year, month, day)
+        var grantedBroth = 0
+        var grantedGift = false
+        var nextBirthdayYear = state.lastBirthdayGiftYear
+        var nextHolidayKey = state.lastHolidayGiftKey
+        var nextPendingGifts = state.pendingGifts
+
+        if (isBirthdayToday && state.lastBirthdayGiftYear != year) {
+            nextBirthdayYear = year
+            grantedBroth += 100
+            nextPendingGifts += 1
+            grantedGift = true
+        }
+        if (holiday != null) {
+            val hKey = "$year-${holiday.id}"
+            if (state.lastHolidayGiftKey != hKey) {
+                nextHolidayKey = hKey
+                grantedBroth += holiday.brothBonus
+            }
+        }
+        if (grantedBroth > 0 || grantedGift || nextBirthdayYear != state.lastBirthdayGiftYear || nextHolidayKey != state.lastHolidayGiftKey) {
+            state = state.copy(
+                pendingGifts = nextPendingGifts,
+                lastBirthdayGiftYear = nextBirthdayYear,
+                lastHolidayGiftKey = nextHolidayKey,
+            )
+            if (grantedBroth > 0) {
+                earnBroth(grantedBroth)
+            }
+        }
+        return SpecialDateEvent(
+            isBirthday = isBirthdayToday,
+            holiday = holiday,
+            grantedBroth = grantedBroth,
+            grantedGiftBox = grantedGift,
+        )
     }
 
     fun setTheme(

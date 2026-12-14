@@ -79,6 +79,10 @@ class DatSaveRepository(
                 offlineActivityResumeMode = props.getProperty("offlineActivityResumeMode") ?: "ASK",
                 ownerName = props.getProperty("ownerName") ?: "主人",
                 ownerBirthday = props.getProperty("ownerBirthday") ?: "",
+                speechBubbleEnabled = props.getProperty("speechBubbleEnabled") != "0",
+                controllerInputEnabled = props.getProperty("controllerInputEnabled") != "0",
+                lastBirthdayGiftYear = props.getProperty("lastBirthdayGiftYear")?.toIntOrNull() ?: 0,
+                lastHolidayGiftKey = props.getProperty("lastHolidayGiftKey") ?: "",
                 masterVolume = (props.getProperty("masterVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
                 petSoundVolume = (props.getProperty("petSoundVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
                 uiSoundVolume = (props.getProperty("uiSoundVolume")?.toFloatOrNull() ?: 1.0f).coerceIn(0f, 1f),
@@ -150,6 +154,10 @@ class DatSaveRepository(
             setProperty("offlineActivityResumeMode", snapshot.offlineActivityResumeMode)
             setProperty("ownerName", snapshot.ownerName)
             setProperty("ownerBirthday", snapshot.ownerBirthday)
+            setProperty("speechBubbleEnabled", if (snapshot.speechBubbleEnabled) "1" else "0")
+            setProperty("controllerInputEnabled", if (snapshot.controllerInputEnabled) "1" else "0")
+            setProperty("lastBirthdayGiftYear", snapshot.lastBirthdayGiftYear.toString())
+            setProperty("lastHolidayGiftKey", snapshot.lastHolidayGiftKey)
             setProperty("masterVolume", snapshot.masterVolume.coerceIn(0f, 1f).toString())
             setProperty("petSoundVolume", snapshot.petSoundVolume.coerceIn(0f, 1f).toString())
             setProperty("uiSoundVolume", snapshot.uiSoundVolume.coerceIn(0f, 1f).toString())

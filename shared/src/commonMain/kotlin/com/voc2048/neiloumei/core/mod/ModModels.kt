@@ -1,5 +1,6 @@
 package com.voc2048.neiloumei.core.mod
 
+import com.voc2048.neiloumei.core.dialogue.DialogueTrigger
 import com.voc2048.neiloumei.core.economy.ShopCategory
 import com.voc2048.neiloumei.core.economy.ShopItem
 
@@ -72,6 +73,7 @@ data class LoadedMod(
     val items: List<ShopItem> = emptyList(),
     val activities: List<ModActivityDef> = emptyList(),
     val skins: List<ModSkinDef> = emptyList(),
+    val dialogues: Map<String, List<String>> = emptyMap(),
     val sourcePath: String = "",
 ) {
     val itemCount: Int get() = items.size
@@ -168,6 +170,9 @@ object ModRegistry {
 
     fun activeCustomSkins(disabledModIds: Set<String>): List<ModSkinDef> =
         activeExternalMods(disabledModIds).flatMap { it.skins }
+
+    fun activeCustomDialogues(trigger: DialogueTrigger, disabledModIds: Set<String>): List<String> =
+        activeExternalMods(disabledModIds).flatMap { it.dialogues[trigger.name].orEmpty() }
 
     fun findCustomItem(id: String, disabledModIds: Set<String> = emptySet()): ShopItem? =
         activeCustomItems(disabledModIds).firstOrNull { it.id == id }
