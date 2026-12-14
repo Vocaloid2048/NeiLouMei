@@ -64,6 +64,7 @@ data class PetState(
     val fpsCap: Int = 60,
     val petScale: Float = 1.0f,
     val alwaysOnTop: Boolean = true,
+    val alwaysOnTopInFullscreen: Boolean = false,
     val hoverOpacity: Float = 0.4f,
     val hoverFadeSeconds: Float = 0.5f,
     val gameModeEnabled: Boolean = false,

@@ -67,6 +67,7 @@ class DatSaveRepository(
                 fpsCap = (props.getProperty("fpsCap")?.toIntOrNull() ?: 60).coerceIn(10, 120),
                 petScale = (props.getProperty("petScale")?.toFloatOrNull() ?: 1.0f).coerceIn(0.5f, 2.0f),
                 alwaysOnTop = props.getProperty("alwaysOnTop") != "0",
+                alwaysOnTopInFullscreen = props.getProperty("alwaysOnTopInFullscreen") == "1",
                 hoverOpacity = (props.getProperty("hoverOpacity")?.toFloatOrNull() ?: 0.4f).coerceIn(0.2f, 1.0f),
                 hoverFadeSeconds = (props.getProperty("hoverFadeSeconds")?.toFloatOrNull() ?: 0.5f).coerceIn(0.0f, 2.0f),
                 gameModeEnabled = props.getProperty("gameModeEnabled") == "1",
@@ -146,6 +147,7 @@ class DatSaveRepository(
             setProperty("fpsCap", snapshot.fpsCap.coerceIn(10, 120).toString())
             setProperty("petScale", snapshot.petScale.coerceIn(0.5f, 2.0f).toString())
             setProperty("alwaysOnTop", if (snapshot.alwaysOnTop) "1" else "0")
+            setProperty("alwaysOnTopInFullscreen", if (snapshot.alwaysOnTopInFullscreen) "1" else "0")
             setProperty("hoverOpacity", snapshot.hoverOpacity.coerceIn(0.2f, 1.0f).toString())
             setProperty("hoverFadeSeconds", snapshot.hoverFadeSeconds.coerceIn(0.0f, 2.0f).toString())
             setProperty("gameModeEnabled", if (snapshot.gameModeEnabled) "1" else "0")

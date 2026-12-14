@@ -378,7 +378,7 @@ fun main() {
             langCode = effectiveLang,
             visible = userVisible && !gameModeActive,
             petScale = petState.petScale,
-            alwaysOnTop = petState.alwaysOnTop,
+            alwaysOnTop = petState.alwaysOnTop && (!hiddenByFullscreen || petState.alwaysOnTopInFullscreen),
             hoverOpacity = petState.hoverOpacity,
             hoverFadeSeconds = petState.hoverFadeSeconds,
             toastText = giftToastText,
@@ -541,6 +541,10 @@ fun main() {
                 },
                 onToggleAlwaysOnTop = { enabled ->
                     petState = stateMachine.setAlwaysOnTop(enabled)
+                    persistNow()
+                },
+                onToggleAlwaysOnTopInFullscreen = { enabled ->
+                    petState = stateMachine.setAlwaysOnTopInFullscreen(enabled)
                     persistNow()
                 },
                 onChangeHoverOpacity = { opacity ->

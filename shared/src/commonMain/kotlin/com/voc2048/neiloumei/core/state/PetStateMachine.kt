@@ -980,6 +980,11 @@ class PetStateMachine(
         return state
     }
 
+    fun setAlwaysOnTopInFullscreen(enabled: Boolean): PetState {
+        state = state.copy(alwaysOnTopInFullscreen = enabled)
+        return state
+    }
+
     fun setHoverOpacity(opacity: Float): PetState {
         state = state.copy(hoverOpacity = opacity.coerceIn(0.2f, 1.0f))
         return state

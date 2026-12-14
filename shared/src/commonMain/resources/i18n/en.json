@@ -230,6 +230,8 @@
   "settings.vol_ui": "UI Sounds",
   "settings.always_on_top_title": "Always on Top",
   "settings.always_on_top_desc": "Always keep window on top of other windows",
+  "settings.always_on_top_in_fullscreen_title": "Keep Always-on-Top in Fullscreen/Game Mode",
+  "settings.always_on_top_in_fullscreen_desc": "Keep pet window on top even during fullscreen apps when auto game mode is enabled",
   "settings.scale_title": "Pet Scale ({0}% · {1}×{1})",
   "settings.scale_width_height": "Width/Height",
   "settings.opacity_title": "Hover Opacity ({0}%) (Info card stays 100%)",

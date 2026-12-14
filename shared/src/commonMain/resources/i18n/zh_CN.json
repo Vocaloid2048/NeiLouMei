@@ -230,6 +230,8 @@
   "settings.vol_ui": "界面声音",
   "settings.always_on_top_title": "桌宠置顶",
   "settings.always_on_top_desc": "永远保持在最上层，不被其他窗口遮挡",
+  "settings.always_on_top_in_fullscreen_title": "全屏幕/游戏模式下依旧置顶桌宠",
+  "settings.always_on_top_in_fullscreen_desc": "当全屏幕模式与置顶同时开启时，桌宠在全屏幕画面下依然保持最上层",
   "settings.scale_title": "桌宠缩放大小 ({0}% · {1}×{1})",
   "settings.scale_width_height": "宽高",
   "settings.opacity_title": "鼠标悬浮桌宠透明度 ({0}%)（悬浮资讯卡维持 100% 不受影响）",

@@ -230,6 +230,8 @@
   "settings.vol_ui": "介面聲音",
   "settings.always_on_top_title": "桌寵置頂",
   "settings.always_on_top_desc": "永遠保持喺最上層，唔會被其他視窗遮住",
+  "settings.always_on_top_in_fullscreen_title": "全螢幕/打機模式下依然置頂桌寵",
+  "settings.always_on_top_in_fullscreen_desc": "當全螢幕模式同置頂同時開咗嗰陣，桌寵喺全螢幕畫面依然保持最上層",
   "settings.scale_title": "桌寵縮放大小 ({0}% · {1}×{1})",
   "settings.scale_width_height": "寬高",
   "settings.opacity_title": "滑鼠移入桌寵透明度 ({0}%)（懸浮資訊卡保持 100% 唔受影響）",

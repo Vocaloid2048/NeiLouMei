@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
@@ -109,6 +110,7 @@ internal fun ColumnScope.SettingsPanel(
     onToggleDiscord: (Boolean) -> Unit,
     onChangeFpsCap: (Int) -> Unit,
     onToggleAlwaysOnTop: (Boolean) -> Unit,
+    onToggleAlwaysOnTopInFullscreen: (Boolean) -> Unit,
     onChangeHoverOpacity: (Float) -> Unit,
     onChangeHoverFadeSeconds: (Float) -> Unit,
     onChangeLanguageCode: (String) -> Unit,
@@ -291,24 +293,7 @@ internal fun ColumnScope.SettingsPanel(
         }
     }
 
-    if (matches(SettingsTab.PET, "置頂", "Always on Top", "最上層")) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(theme.card)
-                .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(I18n.t("settings.always_on_top_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
-                Text(I18n.t("settings.always_on_top_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
-            }
-            Switch(checked = state.alwaysOnTop, onCheckedChange = onToggleAlwaysOnTop)
-        }
-    }
+
 
     if (matches(SettingsTab.PET, "縮放", "大小", "寬高", "比例", "scale")) {
         Column(
@@ -457,7 +442,7 @@ internal fun ColumnScope.SettingsPanel(
         SubCategoryHeader(I18n.t("settings.header_performance", langCode), theme)
     }
 
-    if (matches(SettingsTab.PERFORMANCE, "遊戲模式", "全螢幕", "隱藏", "效能")) {
+    if (matches(SettingsTab.PERFORMANCE, "遊戲模式", "全螢幕", "隱藏", "效能", "置頂", "Always on Top", "最上層")) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -488,6 +473,36 @@ internal fun ColumnScope.SettingsPanel(
                     Text(I18n.t("settings.auto_game_mode_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
                 }
                 Switch(checked = state.autoGameModeOnFullscreen, onCheckedChange = onToggleAutoGameModeFullscreen)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(I18n.t("settings.always_on_top_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                    Text(I18n.t("settings.always_on_top_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
+                }
+                Switch(checked = state.alwaysOnTop, onCheckedChange = onToggleAlwaysOnTop)
+            }
+
+            val unlockedAlwaysOnTopFullscreen = state.autoGameModeOnFullscreen && state.alwaysOnTop
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = if (unlockedAlwaysOnTopFullscreen) 1f else 0.4f },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(I18n.t("settings.always_on_top_in_fullscreen_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                    Text(I18n.t("settings.always_on_top_in_fullscreen_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
+                }
+                Switch(
+                    checked = state.alwaysOnTopInFullscreen,
+                    enabled = unlockedAlwaysOnTopFullscreen,
+                    onCheckedChange = onToggleAlwaysOnTopInFullscreen,
+                )
             }
         }
     }
