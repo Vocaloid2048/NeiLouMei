@@ -61,6 +61,7 @@ compose.desktop {
         mainClass = "com.voc2048.neiloumei.MainKt"
 
         jvmArgs += listOf(
+            "-Dskiko.renderApi=SOFTWARE",
             "-Xms16m",
             "-Xmx512m",
             "-XX:+UseG1GC",
