@@ -457,5 +457,12 @@
   "ach.collector_5.title": "Codex Collector",
   "ach.collector_5.desc": "Discover 5 different shop items",
   "ach.uptime_1h.title": "Cozy Hour",
-  "ach.uptime_1h.desc": "Run the desktop pet for 1 hour"
+  "ach.uptime_1h.desc": "Run the desktop pet for 1 hour",
+  "about.update_check": "Check Updates",
+  "about.update_checking": "Checking GitHub Releases...",
+  "about.update_latest": "You are on the latest version",
+  "about.update_available": "Update available: {0}",
+  "about.update_download": "Download & Install",
+  "about.update_downloading": "Downloading installer... {0}%",
+  "about.update_failed": "Update check or download failed"
 }

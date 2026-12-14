@@ -45,6 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.voc2048.neiloumei.platform.AppUpdateChecker
+import com.voc2048.neiloumei.platform.ReleaseUpdateInfo
 import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetState
@@ -996,6 +1002,84 @@ internal fun ColumnScope.SettingsPanel(
                     shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(I18n.t("about.libraries.btn", langCode), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            // App 內檢查更新與下載新版安裝檔
+            val scope = rememberCoroutineScope()
+            var updateChecking by remember { mutableStateOf(false) }
+            var updateInfo by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
+            var updateError by remember { mutableStateOf(false) }
+            var downloadProgress by remember { mutableStateOf<Int?>(null) }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(I18n.t("about.update_check", langCode), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                    val statusMsg = when {
+                        updateChecking -> I18n.t("about.update_checking", langCode)
+                        downloadProgress != null -> I18n.t("about.update_downloading", langCode).replace("{0}", "${downloadProgress ?: 0}")
+                        updateError -> I18n.t("about.update_failed", langCode)
+                        updateInfo?.isUpdateAvailable == true -> I18n.t("about.update_available", langCode).replace("{0}", updateInfo?.latestTag.orEmpty())
+                        updateInfo != null -> I18n.t("about.update_latest", langCode)
+                        else -> AppVersionInfo.formatted
+                    }
+                    Text(statusMsg, fontSize = 11.sp, color = theme.mutedOnCard)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val foundUpdate = updateInfo
+                    if (foundUpdate != null && foundUpdate.isUpdateAvailable && downloadProgress == null) {
+                        Button(
+                            onClick = {
+                                val assetUrl = foundUpdate.installerUrl
+                                val assetName = foundUpdate.installerFileName
+                                if (assetUrl != null && assetName != null) {
+                                    downloadProgress = 0
+                                    scope.launch {
+                                        val res = withContext(Dispatchers.IO) {
+                                            AppUpdateChecker.downloadAndLaunchInstaller(assetUrl, assetName) { pct ->
+                                                downloadProgress = pct
+                                            }
+                                        }
+                                        downloadProgress = null
+                                        if (res.isFailure) updateError = true
+                                    }
+                                } else {
+                                    runCatching {
+                                        if (Desktop.isDesktopSupported()) {
+                                            Desktop.getDesktop().browse(URI(foundUpdate.htmlUrl))
+                                        }
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text(I18n.t("about.update_download", langCode), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    OutlinedButton(
+                        enabled = !updateChecking && downloadProgress == null,
+                        onClick = {
+                            updateChecking = true
+                            updateError = false
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    AppUpdateChecker.checkLatestRelease(
+                                        currentVersion = AppVersionInfo.version,
+                                        currentBuildNumber = AppVersionInfo.buildNumber,
+                                    )
+                                }
+                                updateChecking = false
+                                res.onSuccess { updateInfo = it }.onFailure { updateError = true }
+                            }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(I18n.t("about.update_check", langCode), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

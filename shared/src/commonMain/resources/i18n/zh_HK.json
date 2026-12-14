@@ -457,5 +457,12 @@
   "ach.collector_5.title": "圖鑑收藏家",
   "ach.collector_5.desc": "圖鑑收錄達 5 種道具",
   "ach.uptime_1h.title": "陪伴一小時",
-  "ach.uptime_1h.desc": "累計運行總時數達 1 小時"
+  "ach.uptime_1h.desc": "累計運行總時數達 1 小時",
+  "about.update_check": "檢查更新",
+  "about.update_checking": "正喺 GitHub Releases 檢查最新版本...",
+  "about.update_latest": "目前已經係最新版本",
+  "about.update_available": "發現新版本：{0}",
+  "about.update_download": "下載並安裝",
+  "about.update_downloading": "正在下載安裝檔... {0}%",
+  "about.update_failed": "檢查或下載更新失敗，請稍後再試"
 }
