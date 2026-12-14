@@ -195,7 +195,7 @@ fun main() {
 
         LaunchedEffect(Unit) {
             while (isActive) {
-                val counts = inputCounter.pollNewPresses()
+                val counts = inputCounter.pollNewPresses(includeController = stateMachine.state.controllerInputEnabled)
                 if (counts.total > 0) {
                     stateMachine.recordInputActivity(counts.total)
                     if (counts.keyPresses > 0) {
