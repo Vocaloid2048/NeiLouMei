@@ -70,6 +70,8 @@ import java.awt.Taskbar
 import java.awt.Window
 
 fun main() {
+    System.setProperty("skiko.renderApi", "SOFTWARE")
+
     // macOS: 不設 UIElement，並將 Dock 圖示設為阿茶、確保視窗可被 Discord 擷取
     if (DesktopOs.isMac && Taskbar.isTaskbarSupported()) {
         runCatching {
