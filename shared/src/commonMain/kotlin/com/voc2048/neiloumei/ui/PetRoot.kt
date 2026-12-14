@@ -52,6 +52,7 @@ fun PetRoot(
     nowMs: Long = 0L,
     langCode: String = state.languageCode.ifBlank { "zh_TW" },
     cardTheme: PetCardTheme = PetCardTheme(),
+    isBirthdayToday: Boolean = false,
     onStopActivity: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -74,6 +75,7 @@ fun PetRoot(
     Box(modifier = modifier.fillMaxSize()) {
         PetLayersCanvas(
             state = state,
+            isBirthdayToday = isBirthdayToday,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {

@@ -69,6 +69,7 @@ internal fun PetWindowHost(
     hoverOpacity: Float = 0.4f,
     hoverFadeSeconds: Float = 0.5f,
     toastText: String? = null,
+    bubbleText: String? = null,
     hasFourthBar: Boolean = false,
     windowState: WindowState,
     onWindowReady: (Window) -> Unit,
@@ -320,6 +321,24 @@ internal fun PetWindowHost(
                             color = Color(0xFFFFFBF5),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
+                        )
+                    }
+                } else if (bubbleText != null && !showHoverMenu) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 6.dp, start = 10.dp, end = 10.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xF5FFFDF9))
+                            .border(1.5.dp, Color(0xFF9E531A), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = bubbleText,
+                            color = Color(0xFF2B2118),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }

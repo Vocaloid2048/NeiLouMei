@@ -185,6 +185,14 @@ internal object DesktopModLoader {
             )
         } ?: emptyList()
 
+        val dialoguesRaw = root["dialogues"] as? Map<*, *>
+        val dialogues = dialoguesRaw?.entries?.mapNotNull { (k, v) ->
+            val key = (k as? String)?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val lines = (v as? List<*>)?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            key to lines
+        }?.toMap() ?: emptyMap()
+
         return LoadedMod(
             manifest = ModManifest(
                 id = id,
@@ -201,6 +209,7 @@ internal object DesktopModLoader {
             items = items,
             activities = activities,
             skins = skins,
+            dialogues = dialogues,
             sourcePath = sourcePath,
         )
     }

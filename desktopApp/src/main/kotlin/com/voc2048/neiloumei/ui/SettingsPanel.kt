@@ -111,6 +111,8 @@ internal fun ColumnScope.SettingsPanel(
     onToggleAutoGameModeFullscreen: (Boolean) -> Unit,
     onToggleWeekStartsOnSunday: (Boolean) -> Unit,
     onChangeOfflineResumeMode: (OfflineActivityResumeMode) -> Unit,
+    onToggleSpeechBubble: (Boolean) -> Unit,
+    onToggleControllerInput: (Boolean) -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
@@ -661,6 +663,44 @@ internal fun ColumnScope.SettingsPanel(
         ) {
             Text(I18n.t("settings.interactions_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
             Text(I18n.t("settings.interactions_unit", langCode).replace("{0}", "${state.totalInteractions}"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.primary)
+        }
+    }
+
+    if (matches(SettingsTab.SOCIAL, "氣泡", "對話", "bubble", "speech")) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(theme.card)
+                .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(I18n.t("settings.speech_bubble_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                Text(I18n.t("settings.speech_bubble_desc", langCode), fontSize = 12.sp, color = theme.mutedOnCard)
+            }
+            Switch(checked = state.speechBubbleEnabled, onCheckedChange = onToggleSpeechBubble)
+        }
+    }
+
+    if (matches(SettingsTab.SOCIAL, "手把", "手掣", "手柄", "controller", "gamepad", "steam", "ps", "xbox", "switch")) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(theme.card)
+                .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(I18n.t("settings.controller_input_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                Text(I18n.t("settings.controller_input_desc", langCode), fontSize = 12.sp, color = theme.mutedOnCard)
+            }
+            Switch(checked = state.controllerInputEnabled, onCheckedChange = onToggleControllerInput)
         }
     }
 

@@ -16,6 +16,7 @@ fun App(
     nowMs: Long = 0L,
     langCode: String = state.languageCode.ifBlank { "zh_TW" },
     cardTheme: PetCardTheme = PetCardTheme(),
+    isBirthdayToday: Boolean = false,
     onStopActivity: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -24,6 +25,7 @@ fun App(
         nowMs = nowMs,
         langCode = langCode,
         cardTheme = cardTheme,
+        isBirthdayToday = isBirthdayToday,
         onStopActivity = onStopActivity,
         modifier = modifier,
     )

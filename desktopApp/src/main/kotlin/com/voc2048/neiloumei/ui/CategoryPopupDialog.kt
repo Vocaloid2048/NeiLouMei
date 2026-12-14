@@ -95,6 +95,8 @@ internal fun CategoryPopupDialog(
     onToggleAutoGameModeFullscreen: (Boolean) -> Unit,
     onToggleWeekStartsOnSunday: (Boolean) -> Unit,
     onChangeOfflineResumeMode: (OfflineActivityResumeMode) -> Unit,
+    onToggleSpeechBubble: (Boolean) -> Unit,
+    onToggleControllerInput: (Boolean) -> Unit,
     onUpsertSchedule: (ScheduleEntry) -> Unit,
     onReplaceSchedule: (List<ScheduleEntry>) -> Unit,
     onRemoveSchedule: (String) -> Unit,
@@ -298,6 +300,8 @@ internal fun CategoryPopupDialog(
                                 onToggleAutoGameModeFullscreen = onToggleAutoGameModeFullscreen,
                                 onToggleWeekStartsOnSunday = onToggleWeekStartsOnSunday,
                                 onChangeOfflineResumeMode = onChangeOfflineResumeMode,
+                                onToggleSpeechBubble = onToggleSpeechBubble,
+                                onToggleControllerInput = onToggleControllerInput,
                                 onToggleAutoStart = onToggleAutoStart,
                                 onHide = {
                                     onHide()

@@ -1,5 +1,8 @@
 package com.voc2048.neiloumei
 
+import com.voc2048.neiloumei.core.dialogue.DialogueTrigger
+import com.voc2048.neiloumei.core.dialogue.PetDialogueRules
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -108,12 +111,19 @@ fun main() {
         var idleSeconds by remember { mutableDoubleStateOf(0.0) }
         var petWindowRef by remember { mutableStateOf<Window?>(null) }
         var giftToastText by remember { mutableStateOf<String?>(null) }
+        var bubbleText by remember { mutableStateOf<String?>(null) }
         var pendingGiftReward by remember { mutableStateOf<GiftReward?>(null) }
 
         LaunchedEffect(giftToastText) {
             if (giftToastText != null) {
                 delay(3_200L)
                 giftToastText = null
+            }
+        }
+        LaunchedEffect(bubbleText) {
+            if (bubbleText != null) {
+                delay(4_000L)
+                bubbleText = null
             }
         }
 
@@ -159,6 +169,30 @@ fun main() {
         }
 
         // 30ms 誠實按鍵／滑鼠邊緣計數：按下瞬間更新、長按只算一次、滾輪不算，打滿 100 字額外 +1 滷汁
+        val effectiveLang = I18n.effectiveLanguage(
+            savedCode = petState.languageCode,
+            sysLanguage = java.util.Locale.getDefault().language,
+            sysCountry = java.util.Locale.getDefault().country,
+            sysScript = java.util.Locale.getDefault().script,
+        )
+        val todayDate = java.time.LocalDate.now()
+        val isBirthdayToday = PetDialogueRules.isOwnerBirthday(petState.ownerBirthday, todayDate.monthValue, todayDate.dayOfMonth)
+        val showBubble: (DialogueTrigger, String?, Int) -> Unit = { trigger, holidayId, grantedBroth ->
+            if (stateMachine.state.speechBubbleEnabled) {
+                val modLines = ModRegistry.activeCustomDialogues(trigger, stateMachine.state.disabledModIds)
+                val seed = (SystemClock.nowMs() % 1000L).toInt()
+                val raw = if (modLines.isNotEmpty() && seed % 2 == 0) {
+                    modLines[seed % modLines.size]
+                } else {
+                    val key = PetDialogueRules.dialogueKey(trigger, seed, holidayId)
+                    I18n.t(key, effectiveLang)
+                }
+                bubbleText = raw
+                    .replace("{0}", stateMachine.state.ownerName.ifBlank { "主人" })
+                    .replace("{1}", "$grantedBroth")
+            }
+        }
+
         LaunchedEffect(Unit) {
             while (isActive) {
                 val counts = inputCounter.pollNewPresses()
@@ -202,7 +236,14 @@ fun main() {
                 petState = stateMachine.tick()
                 stateMachine.checkExpeditionCompletion(rollFraction = ((nowMs % 100) / 100.0))?.let {
                     petState = stateMachine.state
+                    showBubble(DialogueTrigger.ACTIVITY_DONE, null, 0)
                     persistNow()
+                }
+                if (probeTicks > 0 && probeTicks % 300 == 0 && bubbleText == null) {
+                    when {
+                        petState.temperature < 25.0 -> showBubble(DialogueTrigger.LOW_HEAT, null, 0)
+                        petState.mood < 0 -> showBubble(DialogueTrigger.LOW_MOOD, null, 0)
+                    }
                 }
                 if (probeTicks % 7 == 0) {
                     val elapsedPresenceMs = (nowMs - lastPresenceCheckMs).coerceAtLeast(0L)
@@ -257,12 +298,17 @@ fun main() {
             persistNow()
         }
 
-        val effectiveLang = I18n.effectiveLanguage(
-            savedCode = petState.languageCode,
-            sysLanguage = java.util.Locale.getDefault().language,
-            sysCountry = java.util.Locale.getDefault().country,
-            sysScript = java.util.Locale.getDefault().script,
-        )
+        LaunchedEffect(petState.ownerBirthday) {
+            val d = java.time.LocalDate.now()
+            val ev = stateMachine.checkSpecialDateEvent(d.year, d.monthValue, d.dayOfMonth)
+            petState = stateMachine.state
+            val holiday = ev.holiday
+            when {
+                ev.isBirthday -> showBubble(DialogueTrigger.BIRTHDAY, null, ev.grantedBroth)
+                holiday != null -> showBubble(DialogueTrigger.HOLIDAY, holiday.id, ev.grantedBroth)
+                bubbleText == null -> showBubble(DialogueTrigger.GREETING, null, 0)
+            }
+        }
 
         PetTray(
             petName = petState.petName,
@@ -310,6 +356,7 @@ fun main() {
             hoverOpacity = petState.hoverOpacity,
             hoverFadeSeconds = petState.hoverFadeSeconds,
             toastText = giftToastText,
+            bubbleText = bubbleText,
             hasFourthBar = hasFourthBar,
             windowState = windowState,
             onWindowReady = { petWindowRef = it },
@@ -318,6 +365,7 @@ fun main() {
                 stateMachine.poke()
                 petState = stateMachine.state
                 soundEngine.playPoke()
+                showBubble(DialogueTrigger.POKE, null, 0)
             },
             onDragStart = { petState = stateMachine.startDrag() },
             onDragEnd = { petState = stateMachine.endDrag() },
@@ -347,6 +395,7 @@ fun main() {
                 nowMs = nowMs,
                 langCode = effectiveLang,
                 cardTheme = petCardTheme,
+                isBirthdayToday = isBirthdayToday,
                 onStopActivity = {
                     stateMachine.recallExpeditionEarly()
                     petState = stateMachine.state
@@ -391,6 +440,7 @@ fun main() {
                     if (stateMachine.useItem(itemId, qty) > 0) {
                         petState = stateMachine.state
                         soundEngine.playStoke()
+                        showBubble(DialogueTrigger.FEED, null, 0)
                         persistNow()
                     }
                 },
@@ -505,6 +555,15 @@ fun main() {
                 },
                 onChangeOfflineResumeMode = { mode ->
                     petState = stateMachine.setOfflineActivityResumeMode(mode)
+                    persistNow()
+                },
+                onToggleSpeechBubble = { enabled ->
+                    petState = stateMachine.setSpeechBubbleEnabled(enabled)
+                    if (!enabled) bubbleText = null
+                    persistNow()
+                },
+                onToggleControllerInput = { enabled ->
+                    petState = stateMachine.setControllerInputEnabled(enabled)
                     persistNow()
                 },
                 onUpsertSchedule = { entry ->

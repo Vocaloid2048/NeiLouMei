@@ -40,6 +40,7 @@ fun PetLayersCanvas(
     state: PetState,
     modifier: Modifier = Modifier,
     animate: Boolean = true,
+    isBirthdayToday: Boolean = false,
 ) {
     val tier = state.temperatureTier
     val action = state.action
@@ -115,6 +116,7 @@ fun PetLayersCanvas(
                 equippedHatId = state.equippedHatId,
                 equippedGlassesId = state.equippedGlassesId,
                 equippedNeckId = state.equippedNeckId,
+                isBirthdayToday = isBirthdayToday,
             )
         }
 
@@ -204,6 +206,7 @@ private fun PixelGridScope.drawTeaEggCharacter(
     equippedHatId: String? = null,
     equippedGlassesId: String? = null,
     equippedNeckId: String? = null,
+    isBirthdayToday: Boolean = false,
 ) {
     val bob = when {
         activeActivityId == "gaming" -> if (sin(phase * 6.0 * Math.PI) > 0.0) -1 else 0
@@ -277,6 +280,16 @@ private fun PixelGridScope.drawTeaEggCharacter(
             rect(36 + dragWiggle, y0 - 5, 2, 3, Color(0xFFFFD866))
             dot(31 + dragWiggle, y0 - 2, Color(0xFFD64545))
         }
+    }
+    if (isBirthdayToday) {
+        val hatOffsetY = if (equippedHatId != null) y0 - 11 else y0 - 2
+        // 像素慶生派對帽與閃亮彩點
+        rect(28 + dragWiggle, hatOffsetY, 8, 2, Color(0xFFFFD166))
+        rect(29 + dragWiggle, hatOffsetY - 2, 6, 2, Color(0xFFEF476F))
+        rect(30 + dragWiggle, hatOffsetY - 4, 4, 2, Color(0xFF06D6A0))
+        rect(31 + dragWiggle, hatOffsetY - 6, 2, 2, Color(0xFFFFD166))
+        dot(24 + dragWiggle, hatOffsetY - 4, Color(0xFFFFD166))
+        dot(39 + dragWiggle, hatOffsetY - 3, Color(0xFFEF476F))
     }
     when (equippedGlassesId) {
         "acc_round_glasses" -> {
