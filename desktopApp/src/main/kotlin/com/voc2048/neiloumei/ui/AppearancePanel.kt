@@ -383,7 +383,9 @@ private fun VisualOptionCard(
 @Composable
 private fun AccessoryThumb(itemId: String?) {
     Canvas(modifier = Modifier.size(36.dp)) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
         val px = size.width / 8f
+        if (px <= 0f || px.isNaN()) return@Canvas
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
             drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
         }

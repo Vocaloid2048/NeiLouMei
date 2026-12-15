@@ -12,7 +12,7 @@ internal class PixelGridScope(
     private val oy: Float,
 ) {
     fun rect(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
-        if (gw <= 0 || gh <= 0) return
+        if (gw <= 0 || gh <= 0 || px <= 0f || px.isNaN() || ox.isNaN() || oy.isNaN()) return
         scope.drawRect(
             color = color,
             topLeft = androidx.compose.ui.geometry.Offset(ox + gx * px, oy + gy * px),

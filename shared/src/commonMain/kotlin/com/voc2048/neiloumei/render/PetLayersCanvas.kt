@@ -29,6 +29,7 @@ import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.render.skins.CharacterRenderContext
 import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 import com.voc2048.neiloumei.render.skins.PixelGridScope
+import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -89,10 +90,14 @@ fun PetLayersCanvas(
     )
 
     Canvas(modifier = modifier.fillMaxSize()) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+        val minDim = minOf(size.width, size.height)
+        if (minDim <= 0f || minDim.isNaN()) return@Canvas
         // 鎖定為整數實體像素，避免非整除導致相鄰方格錯位或半格偏移
-        val px = floor(minOf(size.width, size.height) / GRID_SIZE).coerceAtLeast(1f)
+        val px = floor(minDim / GRID_SIZE).coerceAtLeast(1f)
         val ox = ((size.width - GRID_SIZE * px) / 2f).roundToInt().toFloat()
         val oy = ((size.height - GRID_SIZE * px) / 2f).roundToInt().toFloat()
+        if (ox.isNaN() || oy.isNaN()) return@Canvas
         val grid = PixelGridScope(this, px, ox, oy)
 
         when (state.containerId) {
@@ -233,14 +238,14 @@ private fun PixelGridScope.drawTeaEggCharacter(
     isBirthdayToday: Boolean = false,
 ) {
     val bob = when {
-        activeActivityId == "gaming" -> if (sin(phase * 6.0 * Math.PI) > 0.0) -1 else 0
-        activeActivityId == "workout" -> if (sin(phase * 4.0 * Math.PI) > 0.2) -1 else 0
-        activeActivityId == "study" -> if (sin(phase * 2.0 * Math.PI) > 0.6) 1 else 0
-        tier == TemperatureTier.BOILING && action == PetAction.IDLE && sin(phase * 2.0 * Math.PI) > 0.35 -> -1
+        activeActivityId == "gaming" -> if (sin(phase * 6.0 * PI) > 0.0) -1 else 0
+        activeActivityId == "workout" -> if (sin(phase * 4.0 * PI) > 0.2) -1 else 0
+        activeActivityId == "study" -> if (sin(phase * 2.0 * PI) > 0.6) 1 else 0
+        tier == TemperatureTier.BOILING && action == PetAction.IDLE && sin(phase * 2.0 * PI) > 0.35 -> -1
         else -> 0
     }
-    val rollWiggle = if (activeActivityId == "rolling") (sin(phase * 4.0 * Math.PI) * 3.0).roundToInt() else 0
-    val dragWiggle = (if (action == PetAction.DRAG && sin(phase * 8.0 * Math.PI) > 0.0) 1 else 0) + rollWiggle
+    val rollWiggle = if (activeActivityId == "rolling") (sin(phase * 4.0 * PI) * 3.0).roundToInt() else 0
+    val dragWiggle = (if (action == PetAction.DRAG && sin(phase * 8.0 * PI) > 0.0) 1 else 0) + rollWiggle
     val squashDown = (squash * 2f).roundToInt().coerceIn(0, 2)
     val squashOut = (squash * 1f).roundToInt().coerceIn(0, 1)
 
@@ -560,7 +565,7 @@ private fun PixelGridScope.drawActivityOverlay(
         }
         "workout" -> {
             // 上下舉起的啞鈴與汗珠
-            val dy = 24 + if (sin(phase * 4.0 * Math.PI) > 0.2) -3 else 1
+            val dy = 24 + if (sin(phase * 4.0 * PI) > 0.2) -3 else 1
             rect(13, dy, 2, 5, Color(0xFF3B3F45))
             rect(15, dy + 2, 5, 1, Color(0xFF8C96A3))
             rect(49, dy, 2, 5, Color(0xFF3B3F45))

@@ -65,6 +65,11 @@ dependencies {
     compileOnly(libs.compose.uiToolingPreview)
 }
 
+tasks.withType<JavaExec>().configureEach {
+    environment("SKIKO_RENDER_API", "SOFTWARE")
+    systemProperty("skiko.renderApi", "SOFTWARE")
+}
+
 compose.desktop {
     application {
         mainClass = "com.voc2048.neiloumei.MainKt"

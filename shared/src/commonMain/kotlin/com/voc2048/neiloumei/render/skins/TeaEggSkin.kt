@@ -3,6 +3,7 @@ package com.voc2048.neiloumei.render.skins
 import androidx.compose.ui.graphics.Color
 import com.voc2048.neiloumei.core.model.PetAction
 import com.voc2048.neiloumei.render.PixelPalette
+import kotlin.math.PI
 import kotlin.math.sin
 
 internal object TeaEggSkin : PetSkin {
@@ -53,7 +54,7 @@ internal object TeaEggSkin : PetSkin {
         }
 
         val mouthY = y0 + 15
-        if (ctx.activeActivityId == "singing" && sin(ctx.phase * 6.0 * Math.PI) > -0.2) {
+        if (ctx.activeActivityId == "singing" && sin(ctx.phase * 6.0 * PI) > -0.2) {
             rect(30 + dragWiggle, mouthY, 4, 3, PixelPalette.eggMouth)
             rect(31 + dragWiggle, mouthY + 1, 2, 1, Color(0xFFD9796C))
         } else {

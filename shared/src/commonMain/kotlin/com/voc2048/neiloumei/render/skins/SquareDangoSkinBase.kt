@@ -2,6 +2,7 @@ package com.voc2048.neiloumei.render.skins
 
 import androidx.compose.ui.graphics.Color
 import com.voc2048.neiloumei.core.model.PetAction
+import kotlin.math.PI
 import kotlin.math.sin
 
 internal enum class DangoMouthStyle { OMEGA, CARET, TRIANGLE, TONGUE }
@@ -37,7 +38,7 @@ internal abstract class SquareDangoSkinBase(
         val h = 23 - ctx.squashDown
         val dragWiggle = ctx.dragWiggle
         val hornBob = if (ctx.activeActivityId == "gaming" || ctx.activeActivityId == "singing") {
-            if (sin(ctx.phase * 6.0 * Math.PI) > 0.0) -1 else 0
+            if (sin(ctx.phase * 6.0 * PI) > 0.0) -1 else 0
         } else 0
 
         drawEarsAndTopDecor(ctx, hornBob)
@@ -86,7 +87,7 @@ internal abstract class SquareDangoSkinBase(
 
         // 嘴巴
         val mouthY = y0 + 15
-        if (ctx.activeActivityId == "singing" && sin(ctx.phase * 6.0 * Math.PI) > -0.2) {
+        if (ctx.activeActivityId == "singing" && sin(ctx.phase * 6.0 * PI) > -0.2) {
             rect(30 + dragWiggle, mouthY, 4, 3, outline)
             rect(31 + dragWiggle, mouthY + 1, 2, 1, Color(0xFFD9796C))
         } else {

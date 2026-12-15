@@ -319,21 +319,26 @@ private fun StripedProgressRow(
                 .border(0.75.dp, cardTheme.borderColor, RoundedCornerShape(5.dp)),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val fillW = size.width * ratio
-                if (fillW > 0f) {
+                if (size.width <= 0f || size.height <= 0f) return@Canvas
+                val fillW = (size.width * ratio.coerceIn(0f, 1f)).coerceIn(0f, size.width)
+                if (fillW > 0f && !fillW.isNaN() && size.height > 0f) {
                     drawRect(
                         color = barColor,
                         size = Size(fillW, size.height),
                     )
                     var sx = -size.height
+                    val step = 10f
                     while (sx < fillW) {
-                        drawLine(
-                            color = stripeColor,
-                            start = Offset(sx, size.height),
-                            end = Offset((sx + size.height).coerceAtMost(fillW), 0f),
-                            strokeWidth = 3f,
-                        )
-                        sx += 10f
+                        val endX = (sx + size.height).coerceAtMost(fillW)
+                        if (endX > sx) {
+                            drawLine(
+                                color = stripeColor,
+                                start = Offset(sx, size.height),
+                                end = Offset(endX, 0f),
+                                strokeWidth = 3f,
+                            )
+                        }
+                        sx += step
                     }
                 }
             }
@@ -392,7 +397,9 @@ private fun PixelGiftBoxButton(onClick: () -> Unit) {
             .clip(RoundedCornerShape(4.dp))
             .clickable(onClick = onClick),
     ) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
         val px = size.width / 8f
+        if (px <= 0f || px.isNaN()) return@Canvas
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
             drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
         }

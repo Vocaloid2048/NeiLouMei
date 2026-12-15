@@ -525,7 +525,9 @@ private fun FilterChipPill(
 @Composable
 internal fun BrothDropletIcon(modifier: Modifier = Modifier.size(14.dp)) {
     Canvas(modifier = modifier) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
         val px = size.width / 7f
+        if (px <= 0f || px.isNaN()) return@Canvas
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
             drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
         }
@@ -540,7 +542,9 @@ internal fun BrothDropletIcon(modifier: Modifier = Modifier.size(14.dp)) {
 @Composable
 internal fun CategoryItemIcon(category: ShopCategory) {
     Canvas(modifier = Modifier.size(46.dp)) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
         val px = size.width / 12f
+        if (px <= 0f || px.isNaN()) return@Canvas
         fun block(gx: Int, gy: Int, gw: Int, gh: Int, color: Color) {
             drawRect(color, Offset(gx * px, gy * px), Size(gw * px, gh * px))
         }
