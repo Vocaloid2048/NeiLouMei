@@ -34,12 +34,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import com.voc2048.neiloumei.addon.AddonHostContext
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.LoadedMod
 import com.voc2048.neiloumei.core.mod.ModActivityDef
 import com.voc2048.neiloumei.core.mod.ModRegistry
+import com.voc2048.neiloumei.mod.JarAddonManager
+import com.voc2048.neiloumei.mod.LoadedJarAddon
 import com.voc2048.neiloumei.core.model.AccessorySlot
 import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetState
@@ -62,6 +65,9 @@ internal fun CategoryPopupDialog(
     discordStatus: String,
     autoStartEnabled: Boolean,
     loadedMods: List<LoadedMod>,
+    jarAddons: List<LoadedJarAddon> = emptyList(),
+    jarAddonManager: JarAddonManager? = null,
+    addonHost: AddonHostContext? = null,
     onToggleAutoFeed: (Boolean) -> Unit,
     onToggleAutoBuyNecessities: (Boolean) -> Unit,
     onToggleAutoBuyGift: (Boolean) -> Unit,
@@ -109,17 +115,26 @@ internal fun CategoryPopupDialog(
     onDismiss: () -> Unit,
 ) {
     var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
+    var selectedJarAddonId by remember { mutableStateOf<String?>(null) }
     var renameDraft by remember(state.petName) { mutableStateOf(state.petName) }
-    val scheduleEnabled = ModRegistry.isScheduleEnabled(state.disabledModIds)
-    if (!scheduleEnabled && selectedCategory == MenuCategory.SCHEDULE) {
-        selectedCategory = MenuCategory.MODS
-    }
     val langCode = I18n.effectiveLanguage(
         savedCode = state.languageCode,
         sysLanguage = Locale.getDefault().language,
         sysCountry = Locale.getDefault().country,
         sysScript = Locale.getDefault().script,
     )
+    val scheduleEnabled = ModRegistry.isScheduleEnabled(state.disabledModIds)
+    if (!scheduleEnabled && selectedCategory == MenuCategory.SCHEDULE && selectedJarAddonId == null) {
+        selectedCategory = MenuCategory.MODS
+    }
+    val activeTabAddons = jarAddons.filter {
+        it.addon.id !in state.disabledModIds &&
+            it.addon.id != ModRegistry.SCHEDULE_MOD_ID &&
+            it.addon.localizedMenuTitle(langCode) != null
+    }
+    if (selectedJarAddonId != null && activeTabAddons.none { it.addon.id == selectedJarAddonId }) {
+        selectedJarAddonId = null
+    }
 
     val windowState = rememberWindowState(
         size = DpSize(1080.dp, 720.dp),
@@ -178,7 +193,7 @@ internal fun CategoryPopupDialog(
                 MenuCategory.entries
                     .filter { it != MenuCategory.SCHEDULE || scheduleEnabled }
                     .forEach { category ->
-                        val selected = selectedCategory == category
+                        val selected = selectedJarAddonId == null && selectedCategory == category
                         val labelKey = when (category) {
                             MenuCategory.FEED -> "menu.feed"
                             MenuCategory.ACTIVITY -> "menu.activity"
@@ -193,7 +208,10 @@ internal fun CategoryPopupDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(if (selected) theme.primary else Color.Transparent)
-                                .clickable { selectedCategory = category }
+                                .clickable {
+                                    selectedJarAddonId = null
+                                    selectedCategory = category
+                                }
                                 .padding(horizontal = 18.dp, vertical = 12.dp),
                         ) {
                             Text(
@@ -204,6 +222,25 @@ internal fun CategoryPopupDialog(
                             )
                         }
                     }
+
+                activeTabAddons.forEach { jarEntry ->
+                    val addonId = jarEntry.addon.id
+                    val selected = selectedJarAddonId == addonId
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(if (selected) theme.primary else Color.Transparent)
+                            .clickable { selectedJarAddonId = addonId }
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                    ) {
+                        Text(
+                            text = jarEntry.addon.localizedMenuTitle(langCode) ?: jarEntry.addon.name,
+                            color = if (selected) theme.onPrimary else theme.onCard,
+                            fontSize = 15.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
             }
 
             val scrollState = rememberScrollState()
@@ -213,7 +250,17 @@ internal fun CategoryPopupDialog(
                     .fillMaxHeight()
                     .background(theme.background),
             ) {
-                if (selectedCategory == MenuCategory.SCHEDULE) {
+                val activeJarEntry = selectedJarAddonId?.let { id -> activeTabAddons.firstOrNull { it.addon.id == id } }
+                if (activeJarEntry != null && jarAddonManager != null && addonHost != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .padding(start = 24.dp, top = 24.dp, end = 34.dp, bottom = 24.dp),
+                    ) {
+                        jarAddonManager.RenderSafeTab(activeJarEntry, addonHost)
+                    }
+                } else if (selectedCategory == MenuCategory.SCHEDULE) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -269,6 +316,7 @@ internal fun CategoryPopupDialog(
                             MenuCategory.MODS -> ModManagerPanel(
                                 state = state,
                                 mods = loadedMods,
+                                jarAddons = jarAddons,
                                 onToggleMod = onToggleMod,
                                 onRescanMods = onRescanMods,
                             )

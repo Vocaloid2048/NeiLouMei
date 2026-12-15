@@ -37,9 +37,17 @@ import com.voc2048.neiloumei.core.economy.OfflineSummary
 import com.voc2048.neiloumei.core.i18n.I18n
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.TemperatureTier
+import com.voc2048.neiloumei.addon.AddonActivityInfo
+import com.voc2048.neiloumei.addon.AddonExpeditionInfo
+import com.voc2048.neiloumei.addon.AddonHostContext
+import com.voc2048.neiloumei.addon.AddonStateSnapshot
+import com.voc2048.neiloumei.addon.AddonThemeColors
+import com.voc2048.neiloumei.core.expedition.ActivityType
+import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
 import com.voc2048.neiloumei.core.save.SaveSnapshot
 import com.voc2048.neiloumei.core.state.PetStateMachine
 import com.voc2048.neiloumei.mod.DesktopModLoader
+import com.voc2048.neiloumei.mod.JarAddonManager
 import com.voc2048.neiloumei.save.AppDataPaths
 import com.voc2048.neiloumei.save.DatSaveRepository
 import com.voc2048.neiloumei.save.DesktopBackupManager
@@ -92,6 +100,7 @@ fun main() {
         val discordClient = remember { DiscordIpcClient() }
         val inputCounter = remember { DesktopInputEdgeCounter() }
         val soundEngine = remember { DesktopSoundEngine() }
+        val jarAddonManager = remember { JarAddonManager() }
         var offlineSummary by remember { mutableStateOf<OfflineSummary?>(null) }
         val stateMachine = remember {
             val loaded = saveRepo.load()
@@ -102,6 +111,7 @@ fun main() {
             }
         }
         var loadedMods by remember { mutableStateOf(DesktopModLoader.scanAndLoad()) }
+        var jarAddons by remember { mutableStateOf(jarAddonManager.allLoaded()) }
         var petState by remember { mutableStateOf(stateMachine.state) }
         var nowMs by remember { mutableLongStateOf(SystemClock.nowMs()) }
         var userVisible by remember { mutableStateOf(true) }
@@ -210,6 +220,112 @@ fun main() {
             }
         }
 
+        val activeTheme = AppThemeRegistry.resolve(
+            themeId = petState.themeId,
+            customPrimaryHex = petState.customThemePrimaryHex,
+            customSecondaryHex = petState.customThemeSecondaryHex,
+            customBackgroundHex = petState.customThemeBackgroundHex,
+            customCardHex = petState.customThemeCardHex,
+        )
+        val addonHost = remember(effectiveLang, activeTheme) {
+            object : AddonHostContext {
+                override fun snapshot(): AddonStateSnapshot {
+                    val s = stateMachine.state
+                    return AddonStateSnapshot(
+                        petName = s.petName,
+                        level = s.levelProgress.level,
+                        broth = s.broth,
+                        temperature = s.temperature,
+                        mood = s.mood,
+                        langCode = effectiveLang,
+                        weekStartsOnSunday = s.weekStartsOnSunday,
+                        isActivityActive = s.activeExpedition != null,
+                        theme = AddonThemeColors(
+                            primary = activeTheme.primary,
+                            secondary = activeTheme.secondary,
+                            background = activeTheme.background,
+                            card = activeTheme.card,
+                            onPrimary = activeTheme.onPrimary,
+                            onCard = activeTheme.onCard,
+                            mutedOnCard = activeTheme.mutedOnCard,
+                            borderColor = activeTheme.borderColor,
+                        ),
+                    )
+                }
+
+                override fun availableActivities(): List<AddonActivityInfo> =
+                    ActivityType.entries.map {
+                        AddonActivityInfo(it.id, I18n.t("act.${it.id}", effectiveLang), it.brothPerMin, it.isEndless)
+                    }
+
+                override fun availableExpeditions(): List<AddonExpeditionInfo> =
+                    ExpeditionLocation.entries.map {
+                        AddonExpeditionInfo(it.id, I18n.t("exp.${it.id}", effectiveLang), it.minTemp, it.costBroth, it.durationsMinutes.firstOrNull() ?: 60)
+                    }
+
+                override fun startActivity(activityId: String, durationMin: Int, multiplier: Int, overrideActive: Boolean): Boolean {
+                    val act = ActivityType.entries.firstOrNull { it.id == activityId } ?: return false
+                    if (overrideActive && stateMachine.state.activeExpedition != null) {
+                        stateMachine.recallExpeditionEarly()
+                    }
+                    val ok = stateMachine.startActivity(act, durationMin, multiplier)
+                    if (ok) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                    return ok
+                }
+
+                override fun startExpedition(locationId: String, durationMin: Int, overrideActive: Boolean): Boolean {
+                    val loc = ExpeditionLocation.entries.firstOrNull { it.id == locationId } ?: return false
+                    if (overrideActive && stateMachine.state.activeExpedition != null) {
+                        stateMachine.recallExpeditionEarly()
+                    }
+                    val ok = stateMachine.startExpedition(loc, durationMin)
+                    if (ok) {
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                    return ok
+                }
+
+                override fun stopActivityEarly() {
+                    stateMachine.recallExpeditionEarly()
+                    petState = stateMachine.state
+                    persistNow()
+                }
+
+                override fun grantBroth(amount: Int) {
+                    if (amount > 0) {
+                        stateMachine.earnBroth(amount)
+                        petState = stateMachine.state
+                        persistNow()
+                    }
+                }
+
+                override fun showBubble(text: String) {
+                    if (stateMachine.state.speechBubbleEnabled) bubbleText = text
+                }
+
+                override fun showToast(text: String) {
+                    giftToastText = text
+                }
+
+                override fun i18n(key: String): String = I18n.t(key, effectiveLang)
+
+                override fun readAddonData(fileName: String): String? {
+                    val f = java.io.File(DesktopModLoader.modsDirectory(), "addon_data/$fileName")
+                    return if (f.exists() && f.isFile) runCatching { f.readText() }.getOrNull() else null
+                }
+
+                override fun writeAddonData(fileName: String, content: String) {
+                    val f = java.io.File(DesktopModLoader.modsDirectory(), "addon_data/$fileName")
+                    f.parentFile?.mkdirs()
+                    runCatching { f.writeText(content) }
+                }
+            }
+        }
+
         LaunchedEffect(Unit) {
             while (isActive) {
                 val counts = inputCounter.pollNewPresses(includeController = stateMachine.state.controllerInputEnabled)
@@ -289,6 +405,7 @@ fun main() {
                     }
                     petState = stateMachine.state
                     hiddenByFullscreen = DesktopSystemProbe.isFullscreenAppActive(petWindowRef)
+                    jarAddonManager.tickAll(addonHost, nowMs, stateMachine.state.disabledModIds)
                 }
                 if (probeTicks % 33 == 0 && discordEnabled) {
                     withContext(Dispatchers.IO) {
@@ -356,13 +473,13 @@ fun main() {
         LaunchedEffect(gameModeActive) {
             soundEngine.gameModePaused = gameModeActive
         }
-        val activeTheme = AppThemeRegistry.resolve(
-            themeId = petState.themeId,
-            customPrimaryHex = petState.customThemePrimaryHex,
-            customSecondaryHex = petState.customThemeSecondaryHex,
-            customBackgroundHex = petState.customThemeBackgroundHex,
-            customCardHex = petState.customThemeCardHex,
-        )
+        LaunchedEffect(Unit) {
+            withContext(Dispatchers.IO) {
+                jarAddonManager.ensureBundledAddonsExtracted(DesktopModLoader.modsDirectory())
+                jarAddonManager.reloadAll(DesktopModLoader.modsDirectory(), addonHost, stateMachine.state.disabledModIds)
+            }
+            jarAddons = jarAddonManager.allLoaded()
+        }
         val petCardTheme = com.voc2048.neiloumei.ui.PetCardTheme(
             card = activeTheme.card,
             onCard = activeTheme.onCard,
@@ -441,6 +558,9 @@ fun main() {
                 discordStatus = discordStatus,
                 autoStartEnabled = autoStartEnabled,
                 loadedMods = loadedMods,
+                jarAddons = jarAddons,
+                jarAddonManager = jarAddonManager,
+                addonHost = addonHost,
                 onToggleAutoFeed = { enabled ->
                     petState = stateMachine.setAutoHeatEnabled(enabled)
                     persistNow()
@@ -518,10 +638,13 @@ fun main() {
                 },
                 onToggleMod = { modId, enabled ->
                     petState = stateMachine.setModEnabled(modId, enabled)
+                    jarAddonManager.onModToggled(modId, enabled, addonHost)
                     persistNow()
                 },
                 onRescanMods = {
                     loadedMods = DesktopModLoader.scanAndLoad()
+                    jarAddonManager.reloadAll(DesktopModLoader.modsDirectory(), addonHost, stateMachine.state.disabledModIds)
+                    jarAddons = jarAddonManager.allLoaded()
                 },
                 onRestoreState = { restored ->
                     petState = stateMachine.restoreState(restored)

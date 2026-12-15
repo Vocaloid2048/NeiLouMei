@@ -39,8 +39,16 @@ val bumpBuildNumber by tasks.registering {
 }
 
 tasks.named<Copy>("processResources") {
-    dependsOn(bumpBuildNumber)
+    dependsOn(bumpBuildNumber, ":addons:schedule-addon:jar", ":addons:pomodoro-addon:jar")
     from(rootProject.layout.projectDirectory.file("version.properties"))
+    from(project(":addons:schedule-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
+        into("addons")
+        rename { "schedule-addon.jar" }
+    }
+    from(project(":addons:pomodoro-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
+        into("addons")
+        rename { "pomodoro-addon.jar" }
+    }
 }
 
 dependencies {

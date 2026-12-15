@@ -36,6 +36,7 @@ import com.voc2048.neiloumei.core.mod.ModFeature
 import com.voc2048.neiloumei.core.mod.ModRegistry
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.mod.DesktopModLoader
+import com.voc2048.neiloumei.mod.LoadedJarAddon
 import com.voc2048.neiloumei.render.PetLayersCanvas
 import java.awt.Desktop
 import java.io.File
@@ -49,6 +50,7 @@ import javax.imageio.ImageIO
 internal fun ModManagerPanel(
     state: PetState,
     mods: List<LoadedMod>,
+    jarAddons: List<LoadedJarAddon> = emptyList(),
     onToggleMod: (String, Boolean) -> Unit,
     onRescanMods: () -> Unit,
 ) {
@@ -57,8 +59,30 @@ internal fun ModManagerPanel(
 
     ModDirectoryCard(theme = theme, lang = lang, onRescanMods = onRescanMods)
 
-    mods.forEach { mod ->
+    val jarIds = jarAddons.map { it.addon.id }.toSet()
+    mods.filter { it.manifest.id !in jarIds }.forEach { mod ->
         ModItemCard(mod = mod, state = state, theme = theme, lang = lang, onToggleMod = onToggleMod)
+    }
+
+    jarAddons.forEach { jarEntry ->
+        val a = jarEntry.addon
+        val enabled = a.id !in state.disabledModIds
+        val synthetic = LoadedMod(
+            manifest = com.voc2048.neiloumei.core.mod.ModManifest(
+                id = a.id,
+                name = a.localizedName(lang),
+                version = a.version,
+                author = a.author,
+                description = buildString {
+                    append(a.localizedDescription(lang))
+                    if (jarEntry.lastError != null) append(" [Error: ${jarEntry.lastError}]")
+                },
+                isBuiltin = false,
+                customFeatureLabels = a.features,
+            ),
+            sourcePath = jarEntry.jarFile.parentFile?.absolutePath.orEmpty(),
+        )
+        ModItemCard(mod = synthetic, state = state, theme = theme, lang = lang, onToggleMod = onToggleMod)
     }
 
     ModSpecCard(theme = theme, lang = lang)
@@ -121,12 +145,12 @@ private fun ModItemCard(
     val isOfficial = m.isBuiltin || m.id == ModRegistry.SCHEDULE_MOD_ID
     val modName = when (m.id) {
         ModRegistry.BUILTIN_MOD_ID -> I18n.t("mods.core_name", lang)
-        ModRegistry.SCHEDULE_MOD_ID -> I18n.t("mods.schedule_name", lang)
+        ModRegistry.SCHEDULE_MOD_ID -> m.name.ifBlank { I18n.t("mods.schedule_name", lang) }
         else -> m.name
     }
     val modDesc = when (m.id) {
         ModRegistry.BUILTIN_MOD_ID -> I18n.t("mods.core_desc", lang)
-        ModRegistry.SCHEDULE_MOD_ID -> I18n.t("mods.schedule_desc", lang)
+        ModRegistry.SCHEDULE_MOD_ID -> m.description.ifBlank { I18n.t("mods.schedule_desc", lang) }
         else -> m.description
     }
 
