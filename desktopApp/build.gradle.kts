@@ -45,6 +45,7 @@ tasks.named<Copy>("processResources") {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":addon-api"))
 
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
