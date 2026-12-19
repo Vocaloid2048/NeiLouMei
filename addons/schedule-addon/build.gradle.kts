@@ -8,6 +8,10 @@ kotlin {
     jvmToolchain(17)
 }
 
+composeCompiler {
+    includeSourceInformation.set(false)
+}
+
 dependencies {
     compileOnly(project(":addon-api"))
     compileOnly(libs.compose.runtime)

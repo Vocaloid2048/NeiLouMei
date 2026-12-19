@@ -486,7 +486,7 @@ internal fun ColumnScope.SettingsPanel(
                 Switch(checked = state.alwaysOnTop, onCheckedChange = onToggleAlwaysOnTop)
             }
 
-            val unlockedAlwaysOnTopFullscreen = state.autoGameModeOnFullscreen && state.alwaysOnTop
+            val unlockedAlwaysOnTopFullscreen = state.alwaysOnTop && !state.autoGameModeOnFullscreen
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

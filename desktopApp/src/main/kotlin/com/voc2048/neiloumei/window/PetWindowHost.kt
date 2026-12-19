@@ -87,6 +87,7 @@ internal fun PetWindowHost(
     var showHoverMenu by remember { mutableStateOf(false) }
     var petWindow by remember { mutableStateOf<Window?>(null) }
     var menuWindow by remember { mutableStateOf<Window?>(null) }
+    var macNsWindow by remember { mutableStateOf<com.sun.jna.Pointer?>(null) }
 
     val clampedScale = petScale.coerceIn(0.5f, 2.0f)
     val petSizeInt = (BASE_PET_SIZE_DP * clampedScale).roundToInt()
@@ -131,7 +132,7 @@ internal fun PetWindowHost(
         }
     }
 
-    LaunchedEffect(showHoverMenu, clampedScale, hasFourthBar, alwaysOnTop) {
+    LaunchedEffect(showHoverMenu, clampedScale, hasFourthBar, alwaysOnTop, visible) {
         windowState.size = DpSize(petSizeDp, petSizeDp)
         menuWindowState.size = DpSize(menuWidthDp, menuHeightDp)
         petWindow?.let { win ->
@@ -140,7 +141,16 @@ internal fun PetWindowHost(
                 win.setSize(petSizeInt, petSizeInt)
                 win.validate()
             }
-            win.isAlwaysOnTop = alwaysOnTop && !DesktopOs.isMac
+            if (DesktopOs.isMac) {
+                win.isAlwaysOnTop = alwaysOnTop
+                macNsWindow?.let { MacOsWindowBridge.setAlwaysOnTop(it, alwaysOnTop && visible) }
+            } else {
+                // Windows 隱藏再顯示（如退出遊戲模式）後需重設 alwaysOnTop 才能恢復 HWND_TOPMOST
+                if (visible && alwaysOnTop && win.isAlwaysOnTop) {
+                    win.isAlwaysOnTop = false
+                }
+                win.isAlwaysOnTop = alwaysOnTop
+            }
             if (DesktopOs.isWindows) {
                 delay(30)
                 applyWindowsPetHitShape(win)
@@ -150,6 +160,9 @@ internal fun PetWindowHost(
             }
         }
         menuWindow?.let { mw ->
+            if (visible && alwaysOnTop && mw.isAlwaysOnTop) {
+                mw.isAlwaysOnTop = false
+            }
             mw.isAlwaysOnTop = alwaysOnTop
         }
     }
@@ -162,7 +175,7 @@ internal fun PetWindowHost(
         icon = petIcon,
         decoration = WindowDecoration.Undecorated(),
         transparent = true,
-        alwaysOnTop = alwaysOnTop && !DesktopOs.isMac,
+        alwaysOnTop = alwaysOnTop,
         resizable = false,
         init = { },
     ) {
@@ -191,7 +204,8 @@ internal fun PetWindowHost(
                     attempts++
                 }
                 if (nsWindow != null) {
-                    MacOsWindowBridge.configurePetWindow(nsWindow)
+                    macNsWindow = nsWindow
+                    MacOsWindowBridge.configurePetWindow(nsWindow, alwaysOnTop)
                 }
             }
 

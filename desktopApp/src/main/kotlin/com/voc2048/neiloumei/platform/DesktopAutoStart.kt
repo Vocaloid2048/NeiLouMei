@@ -20,12 +20,38 @@ internal object DesktopAutoStart {
     private fun resolveLaunchCommand(): String {
         val codeSource = DesktopAutoStart::class.java.protectionDomain?.codeSource?.location?.toURI()?.let { File(it) }
         val exePath = ProcessHandle.current().info().command().orElse(null)
+        val isJavaLauncher = exePath == null ||
+            exePath.endsWith("java.exe", ignoreCase = true) ||
+            exePath.endsWith("javaw.exe", ignoreCase = true)
         return when {
-            DesktopOs.isWindows && exePath != null && !exePath.endsWith("java.exe", ignoreCase = true) ->
+            DesktopOs.isWindows && !isJavaLauncher ->
                 "\"$exePath\""
-            codeSource != null && codeSource.isFile && codeSource.name.endsWith(".jar", ignoreCase = true) ->
-                "javaw -jar \"${codeSource.absolutePath}\""
-            else -> "\"${exePath ?: "java"}\""
+            codeSource != null && codeSource.isFile && codeSource.name.endsWith(".jar", ignoreCase = true) -> {
+                val javaw = exePath?.replace("java.exe", "javaw.exe", ignoreCase = true) ?: "javaw"
+                "\"$javaw\" -jar \"${codeSource.absolutePath}\""
+            }
+            else -> {
+                val javaw = exePath?.replace("java.exe", "javaw.exe", ignoreCase = true) ?: "javaw"
+                val cp = System.getProperty("java.class.path").orEmpty()
+                if (cp.isNotBlank()) "\"$javaw\" -cp \"$cp\" com.voc2048.neiloumei.MainKt" else "\"$javaw\""
+            }
+        }
+    }
+
+    private fun resolveMacLaunchArgs(): List<String> {
+        val exePath = ProcessHandle.current().info().command().orElse("/usr/bin/java")
+        val marker = ".app/Contents/MacOS/"
+        val idx = exePath.indexOf(marker)
+        if (idx > 0) {
+            val appBundle = exePath.substring(0, idx + 4)
+            return listOf("/usr/bin/open", "-a", appBundle)
+        }
+        val codeSource = DesktopAutoStart::class.java.protectionDomain?.codeSource?.location?.toURI()?.let { File(it) }
+        return if (codeSource != null && codeSource.isFile && codeSource.name.endsWith(".jar", ignoreCase = true)) {
+            listOf(exePath, "-jar", codeSource.absolutePath)
+        } else {
+            val cp = System.getProperty("java.class.path").orEmpty()
+            if (cp.isNotBlank()) listOf(exePath, "-cp", cp, "com.voc2048.neiloumei.MainKt") else listOf(exePath)
         }
     }
 
@@ -45,6 +71,7 @@ internal object DesktopAutoStart {
     fun setEnabled(enabled: Boolean): Boolean {
         return when {
             DesktopOs.isWindows -> runCatching {
+                if (!enabled && !isEnabled()) return true
                 val cmd = if (enabled) {
                     listOf("reg", "add", WIN_RUN_KEY, "/v", APP_NAME, "/t", "REG_SZ", "/d", resolveLaunchCommand(), "/f")
                 } else {
@@ -59,7 +86,10 @@ internal object DesktopAutoStart {
                     !plist.exists() || plist.delete()
                 } else {
                     plist.parentFile?.mkdirs()
-                    val exe = ProcessHandle.current().info().command().orElse("/usr/bin/java")
+                    val argsXml = resolveMacLaunchArgs().joinToString("\n") { arg ->
+                        val escaped = arg.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                        "        <string>$escaped</string>"
+                    }
                     plist.writeText(
                         """
                         <?xml version="1.0" encoding="UTF-8"?>
@@ -70,8 +100,10 @@ internal object DesktopAutoStart {
                             <string>$MAC_PLIST_ID</string>
                             <key>ProgramArguments</key>
                             <array>
-                                <string>$exe</string>
+                        $argsXml
                             </array>
+                            <key>LimitLoadToSessionType</key>
+                            <string>Aqua</string>
                             <key>RunAtLoad</key>
                             <true/>
                         </dict>

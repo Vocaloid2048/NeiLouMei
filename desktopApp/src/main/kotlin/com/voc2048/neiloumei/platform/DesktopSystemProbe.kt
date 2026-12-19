@@ -68,11 +68,17 @@ internal object DesktopSystemProbe : IdleTimeProvider {
                 val ownPtr = runCatching { Native.getWindowPointer(petWindow) }.getOrNull()
                 if (ownPtr != null && fg.pointer == ownPtr) return false
             }
+            // 忽略本程式自身的所有視窗（包含功能選單、懸浮卡片與彈窗）
+            val pidRef = com.sun.jna.ptr.IntByReference()
+            user32.GetWindowThreadProcessId(fg, pidRef)
+            if (pidRef.value == Kernel32.INSTANCE.GetCurrentProcessId()) {
+                return false
+            }
 
             val classBuf = CharArray(64)
             val len = user32.GetClassName(fg, classBuf, classBuf.size)
             val className = if (len > 0) String(classBuf, 0, len) else ""
-            if (className == "Progman" || className == "WorkerW" || className == "Shell_TrayWnd") {
+            if (className == "Progman" || className == "WorkerW" || className == "Shell_TrayWnd" || className == "Shell_SecondaryTrayWnd") {
                 return false
             }
 

@@ -37,10 +37,11 @@ internal class JarAddonManager {
         val cl = Thread.currentThread().contextClassLoader ?: JarAddonManager::class.java.classLoader
         bundled.forEach { fileName ->
             val target = File(modsDir, fileName)
-            if (!target.exists()) {
-                runCatching {
-                    cl.getResourceAsStream("addons/$fileName")?.use { input ->
-                        target.outputStream().use { output -> input.copyTo(output) }
+            runCatching {
+                cl.getResourceAsStream("addons/$fileName")?.use { input ->
+                    val bytes = input.readBytes()
+                    if (!target.exists() || target.length() != bytes.size.toLong()) {
+                        target.writeBytes(bytes)
                     }
                 }
             }

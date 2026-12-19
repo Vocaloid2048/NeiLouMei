@@ -110,7 +110,7 @@ internal object MacOsWindowBridge {
         }.getOrNull()
     }
 
-    fun configurePetWindow(nsWindow: Pointer) {
+    fun configurePetWindow(nsWindow: Pointer, alwaysOnTop: Boolean = true) {
         val lib = objc ?: return
         val send = msgSend ?: return
         runOnMainThread {
@@ -121,9 +121,9 @@ internal object MacOsWindowBridge {
                 lib.sel_registerName("setHidesOnDeactivate:")?.let { sel ->
                     send.invokeVoid(arrayOf(nsWindow, sel, 0))
                 }
-                // NSNormalWindowLevel = 0：Discord macOS 視窗擷取僅辨識 kCGWindowLayer == 0 的一般視窗
+                // NSFloatingWindowLevel = 3 (置頂) / NSNormalWindowLevel = 0 (一般層級)
                 lib.sel_registerName("setLevel:")?.let { sel ->
-                    send.invokeVoid(arrayOf(nsWindow, sel, 0L))
+                    send.invokeVoid(arrayOf(nsWindow, sel, if (alwaysOnTop) 3L else 0L))
                 }
                 // 補上 Titled + FullSizeContentView 並隱藏標題列與三顆交通燈按鈕，讓 Discord 將其辨識為標準可擷取視窗
                 lib.sel_registerName("setStyleMask:")?.let { sel ->
@@ -171,6 +171,23 @@ internal object MacOsWindowBridge {
         }
     }
 
+    fun setAlwaysOnTop(nsWindow: Pointer, alwaysOnTop: Boolean) {
+        val lib = objc ?: return
+        val send = msgSend ?: return
+        runOnMainThread {
+            runCatching {
+                lib.sel_registerName("setLevel:")?.let { sel ->
+                    send.invokeVoid(arrayOf(nsWindow, sel, if (alwaysOnTop) 3L else 0L))
+                }
+                if (alwaysOnTop) {
+                    lib.sel_registerName("orderFrontRegardless")?.let { sel ->
+                        send.invokeVoid(arrayOf(nsWindow, sel))
+                    }
+                }
+            }
+        }
+    }
+
     fun setIgnoresMouseEvents(nsWindow: Pointer, ignore: Boolean): Boolean {
         val lib = objc ?: return false
         val send = msgSend ?: return false
@@ -179,10 +196,6 @@ internal object MacOsWindowBridge {
                 val setSel = lib.sel_registerName("setIgnoresMouseEvents:") ?: return@runOnMainThread
                 send.invokeVoid(arrayOf(nsWindow, setSel, if (ignore) 1 else 0))
                 if (!ignore) {
-                    // 其他視窗為前景時，在 AppKit 主執行緒強制刷新 WindowServer 命中區域
-                    lib.sel_registerName("setLevel:")?.let { sel ->
-                        send.invokeVoid(arrayOf(nsWindow, sel, 0L))
-                    }
                     lib.sel_registerName("orderFrontRegardless")?.let { sel ->
                         send.invokeVoid(arrayOf(nsWindow, sel))
                     }

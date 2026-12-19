@@ -191,6 +191,7 @@ internal fun CategoryPopupDialog(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
                 )
                 MenuCategory.entries
+                    .filter { it != MenuCategory.SETTINGS }
                     .filter { it != MenuCategory.SCHEDULE || scheduleEnabled }
                     .forEach { category ->
                         val selected = selectedJarAddonId == null && selectedCategory == category
@@ -240,6 +241,26 @@ internal fun CategoryPopupDialog(
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         )
                     }
+                }
+
+                // 固定將「設定」置於側邊欄最後一行
+                val settingsSelected = selectedJarAddonId == null && selectedCategory == MenuCategory.SETTINGS
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (settingsSelected) theme.primary else Color.Transparent)
+                        .clickable {
+                            selectedJarAddonId = null
+                            selectedCategory = MenuCategory.SETTINGS
+                        }
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = I18n.t("menu.settings", langCode),
+                        color = if (settingsSelected) theme.onPrimary else theme.onCard,
+                        fontSize = 15.sp,
+                        fontWeight = if (settingsSelected) FontWeight.Bold else FontWeight.Medium,
+                    )
                 }
             }
 
