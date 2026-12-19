@@ -719,6 +719,15 @@ fun main() {
                     petState = stateMachine.setControllerInputEnabled(enabled)
                     persistNow()
                 },
+                onChangeHoverMenuCategories = { categories ->
+                    petState = stateMachine.setHoverMenuCategories(categories)
+                    persistNow()
+                },
+                onToggleReceiveBetaUpdates = { enabled ->
+                    petState = stateMachine.setReceiveBetaUpdates(enabled)
+                    persistNow()
+                },
+                onRequestAppExitForUpdate = exitWithSave,
                 onUpsertSchedule = { entry ->
                     stateMachine.upsertScheduleEntry(entry)
                     val localNow = java.time.ZonedDateTime.now()

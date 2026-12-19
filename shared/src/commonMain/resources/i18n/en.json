@@ -466,5 +466,10 @@
   "about.update_available": "Update available: {0}",
   "about.update_download": "Download & Install",
   "about.update_downloading": "Downloading installer... {0}%",
-  "about.update_failed": "Update check or download failed"
+  "about.update_failed": "Update check or download failed",
+  "about.beta_updates_title": "Receive Beta Updates (Dev)",
+  "about.beta_updates_desc": "Include cmp-v2 pre-releases when checking for updates",
+  "settings.hover_buttons_title": "Hover Card Quick Buttons",
+  "settings.hover_buttons_desc": "Choose which buttons appear in the two rows and customize their order",
+  "settings.hover_buttons_reset": "Reset"
 }

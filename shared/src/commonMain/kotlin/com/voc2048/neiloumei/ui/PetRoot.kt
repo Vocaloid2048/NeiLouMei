@@ -92,8 +92,8 @@ fun PetRoot(
             if (isActivityCardHidden) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 110.dp)
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 18.dp, bottom = 110.dp)
                         .clip(RoundedCornerShape(7.dp))
                         .background(Color(0x661E1B1A))
                         .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(7.dp))

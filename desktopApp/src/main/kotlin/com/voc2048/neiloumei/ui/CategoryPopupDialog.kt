@@ -104,6 +104,9 @@ internal fun CategoryPopupDialog(
     onChangeOfflineResumeMode: (OfflineActivityResumeMode) -> Unit,
     onToggleSpeechBubble: (Boolean) -> Unit,
     onToggleControllerInput: (Boolean) -> Unit,
+    onChangeHoverMenuCategories: (List<String>) -> Unit,
+    onToggleReceiveBetaUpdates: (Boolean) -> Unit,
+    onRequestAppExitForUpdate: () -> Unit,
     onUpsertSchedule: (ScheduleEntry) -> Unit,
     onReplaceSchedule: (List<ScheduleEntry>) -> Unit,
     onRemoveSchedule: (String) -> Unit,
@@ -377,6 +380,9 @@ internal fun CategoryPopupDialog(
                                 onChangeOfflineResumeMode = onChangeOfflineResumeMode,
                                 onToggleSpeechBubble = onToggleSpeechBubble,
                                 onToggleControllerInput = onToggleControllerInput,
+                                onChangeHoverMenuCategories = onChangeHoverMenuCategories,
+                                onToggleReceiveBetaUpdates = onToggleReceiveBetaUpdates,
+                                onRequestAppExitForUpdate = onRequestAppExitForUpdate,
                                 onToggleAutoStart = onToggleAutoStart,
                                 onHide = {
                                     onHide()

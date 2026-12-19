@@ -466,5 +466,10 @@
   "about.update_available": "发现新版本：{0}",
   "about.update_download": "下载并安装",
   "about.update_downloading": "正在下载安装包... {0}%",
-  "about.update_failed": "检查或下载更新失败，请稍后再试"
+  "about.update_failed": "检查或下载更新失败，请稍后再试",
+  "about.beta_updates_title": "接收 Beta 版本更新（开发版）",
+  "about.beta_updates_desc": "开启后将同步检查 cmp-v2 的 Pre-release 测试版本",
+  "settings.hover_buttons_title": "悬浮卡快捷按钮排序与显示",
+  "settings.hover_buttons_desc": "自定义悬浮信息卡底部两行按钮的显示项目与顺序",
+  "settings.hover_buttons_reset": "恢复默认"
 }

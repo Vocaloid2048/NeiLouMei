@@ -2,6 +2,7 @@ package com.voc2048.neiloumei.core.save
 
 import com.voc2048.neiloumei.core.economy.ShopCatalog
 import com.voc2048.neiloumei.core.expedition.ActiveExpedition
+import com.voc2048.neiloumei.core.model.DEFAULT_HOVER_MENU_CATEGORIES
 import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
@@ -76,6 +77,8 @@ data class SaveSnapshot(
     val customThemeSecondaryHex: Long = 0xFFD4BEA7L,
     val customThemeBackgroundHex: Long = 0xFFF6EFE6L,
     val customThemeCardHex: Long = 0xFFFFFDF9L,
+    val hoverMenuCategoriesEncoded: String = "",
+    val receiveBetaUpdates: Boolean = false,
     val scheduleEncoded: String = "",
     val disabledModsEncoded: String = "",
     val inventoryEncoded: String = "",
@@ -145,6 +148,8 @@ data class SaveSnapshot(
             customThemeSecondaryHex = customThemeSecondaryHex,
             customThemeBackgroundHex = customThemeBackgroundHex,
             customThemeCardHex = customThemeCardHex,
+            hoverMenuCategories = decodeHoverMenuCategories(hoverMenuCategoriesEncoded),
+            receiveBetaUpdates = receiveBetaUpdates,
             scheduleEntries = ScheduleCodec.decode(scheduleEncoded),
             disabledModIds = disabledModsEncoded.split(',').filter { it.isNotBlank() }.toSet(),
             presenceDay = presenceDay,
@@ -233,6 +238,8 @@ data class SaveSnapshot(
             customThemeSecondaryHex = state.customThemeSecondaryHex,
             customThemeBackgroundHex = state.customThemeBackgroundHex,
             customThemeCardHex = state.customThemeCardHex,
+            hoverMenuCategoriesEncoded = state.hoverMenuCategories.joinToString(","),
+            receiveBetaUpdates = state.receiveBetaUpdates,
             scheduleEncoded = ScheduleCodec.encode(state.scheduleEntries),
             disabledModsEncoded = state.disabledModIds.joinToString(","),
             inventoryEncoded = encodeInventory(state.inventory),
@@ -241,6 +248,11 @@ data class SaveSnapshot(
             lastSavedAtMs = savedAtMs,
             lastStokeMs = state.lastStokeMs,
         )
+
+        private fun decodeHoverMenuCategories(raw: String): List<String> {
+            if (raw.isBlank()) return DEFAULT_HOVER_MENU_CATEGORIES
+            return if (raw == "__NONE__") emptyList() else raw.split(',').filter { it.isNotBlank() }
+        }
 
         private fun encodeInventory(inv: Map<String, Int>): String =
             inv.entries.filter { it.value > 0 }.joinToString(";") { "${it.key}:${it.value}" }

@@ -7,6 +7,17 @@ import com.voc2048.neiloumei.core.expedition.ActiveExpedition
 import com.voc2048.neiloumei.core.schedule.ScheduleEntry
 import com.voc2048.neiloumei.render.skins.PetSkinRegistry
 
+val DEFAULT_HOVER_MENU_CATEGORIES: List<String> = listOf(
+    "FEED",
+    "ACTIVITY",
+    "SCHEDULE",
+    "APPEARANCE",
+    "CODEX",
+    "MODS",
+    "BACKUP",
+    "SETTINGS",
+)
+
 enum class AccessorySlot(val title: String) {
     HAT("頭飾"),
     GLASSES("眼鏡"),
@@ -93,6 +104,8 @@ data class PetState(
     val customThemeSecondaryHex: Long = 0xFFD4BEA7L,
     val customThemeBackgroundHex: Long = 0xFFF6EFE6L,
     val customThemeCardHex: Long = 0xFFFFFDF9L,
+    val hoverMenuCategories: List<String> = DEFAULT_HOVER_MENU_CATEGORIES,
+    val receiveBetaUpdates: Boolean = false,
     val scheduleEntries: List<ScheduleEntry> = emptyList(),
     val failMarks: Int = 0,
     val isDead: Boolean = false,

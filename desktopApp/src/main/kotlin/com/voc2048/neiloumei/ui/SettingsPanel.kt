@@ -53,8 +53,10 @@ import kotlinx.coroutines.withContext
 import com.voc2048.neiloumei.platform.AppUpdateChecker
 import com.voc2048.neiloumei.platform.ReleaseUpdateInfo
 import com.voc2048.neiloumei.core.i18n.I18n
+import com.voc2048.neiloumei.core.model.DEFAULT_HOVER_MENU_CATEGORIES
 import com.voc2048.neiloumei.core.model.OfflineActivityResumeMode
 import com.voc2048.neiloumei.core.model.PetState
+import com.voc2048.neiloumei.platform.UpdateApplyOutcome
 import com.voc2048.neiloumei.window.BASE_PET_SIZE_DP
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -121,6 +123,9 @@ internal fun ColumnScope.SettingsPanel(
     onChangeOfflineResumeMode: (OfflineActivityResumeMode) -> Unit,
     onToggleSpeechBubble: (Boolean) -> Unit,
     onToggleControllerInput: (Boolean) -> Unit,
+    onChangeHoverMenuCategories: (List<String>) -> Unit,
+    onToggleReceiveBetaUpdates: (Boolean) -> Unit,
+    onRequestAppExitForUpdate: () -> Unit,
     onToggleAutoStart: (Boolean) -> Unit,
     onHide: () -> Unit,
     onExit: () -> Unit,
@@ -204,7 +209,7 @@ internal fun ColumnScope.SettingsPanel(
     // =========================================================================
     val showPetSection = matches(
         SettingsTab.PET,
-        "名字", "主人", "生日", "音效", "音量", "置頂", "縮放", "大小", "透明度", "漸變",
+        "名字", "主人", "生日", "音效", "音量", "置頂", "縮放", "大小", "透明度", "漸變", "懸浮", "按鈕", "排序",
     )
     if (showPetSection) {
         SubCategoryHeader(I18n.t("settings.header_pet", langCode), theme)
@@ -432,6 +437,112 @@ internal fun ColumnScope.SettingsPanel(
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+
+    if (matches(SettingsTab.PET, "懸浮", "按鈕", "排序", "顯示", "hover", "button", "order")) {
+        val enabledOrdered = state.hoverMenuCategories.filter { id ->
+            MenuCategory.entries.any { it.name == id }
+        }
+        val allOrdered = enabledOrdered + MenuCategory.entries.map { it.name }.filter { it !in enabledOrdered }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(theme.card)
+                .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(I18n.t("settings.hover_buttons_title", langCode), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                    Text(I18n.t("settings.hover_buttons_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
+                }
+                OutlinedButton(
+                    onClick = { onChangeHoverMenuCategories(DEFAULT_HOVER_MENU_CATEGORIES) },
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(I18n.t("settings.hover_buttons_reset", langCode), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            allOrdered.forEachIndexed { idx, catName ->
+                val cat = MenuCategory.entries.first { it.name == catName }
+                val labelKey = when (cat) {
+                    MenuCategory.FEED -> "menu.feed"
+                    MenuCategory.ACTIVITY -> "menu.activity"
+                    MenuCategory.SCHEDULE -> "menu.schedule"
+                    MenuCategory.APPEARANCE -> "menu.appearance"
+                    MenuCategory.CODEX -> "menu.codex"
+                    MenuCategory.MODS -> "menu.mods"
+                    MenuCategory.BACKUP -> "menu.backup"
+                    MenuCategory.SETTINGS -> "menu.settings"
+                }
+                val isEnabled = catName in enabledOrdered
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(theme.background)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${idx + 1}. ${I18n.t(labelKey, langCode)}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isEnabled) theme.onCard else theme.mutedOnCard,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(
+                            enabled = idx > 0,
+                            onClick = {
+                                val mutable = allOrdered.toMutableList()
+                                val prev = mutable[idx - 1]
+                                mutable[idx - 1] = mutable[idx]
+                                mutable[idx] = prev
+                                onChangeHoverMenuCategories(mutable.filter { it in enabledOrdered })
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text("↑", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            enabled = idx < allOrdered.lastIndex,
+                            onClick = {
+                                val mutable = allOrdered.toMutableList()
+                                val next = mutable[idx + 1]
+                                mutable[idx + 1] = mutable[idx]
+                                mutable[idx] = next
+                                onChangeHoverMenuCategories(mutable.filter { it in enabledOrdered })
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text("↓", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Switch(
+                            checked = isEnabled,
+                            onCheckedChange = { checked ->
+                                val nextEnabled = if (checked) {
+                                    allOrdered.filter { it in enabledOrdered || it == catName }
+                                } else {
+                                    enabledOrdered.filter { it != catName }
+                                }
+                                onChangeHoverMenuCategories(nextEnabled)
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -1020,7 +1131,19 @@ internal fun ColumnScope.SettingsPanel(
                 }
             }
 
-            // App 內檢查更新與下載新版安裝檔
+            // App 內檢查更新與下載新版（支援 Beta 分流與免重裝就地熱更新）
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(I18n.t("about.beta_updates_title", langCode), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = theme.onCard)
+                    Text(I18n.t("about.beta_updates_desc", langCode), fontSize = 11.sp, color = theme.mutedOnCard)
+                }
+                Switch(checked = state.receiveBetaUpdates, onCheckedChange = onToggleReceiveBetaUpdates)
+            }
+
             val scope = rememberCoroutineScope()
             var updateChecking by remember { mutableStateOf(false) }
             var updateInfo by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
@@ -1049,18 +1172,22 @@ internal fun ColumnScope.SettingsPanel(
                     if (foundUpdate != null && foundUpdate.isUpdateAvailable && downloadProgress == null) {
                         Button(
                             onClick = {
-                                val assetUrl = foundUpdate.installerUrl
-                                val assetName = foundUpdate.installerFileName
-                                if (assetUrl != null && assetName != null) {
+                                if (foundUpdate.payloadUrl != null || foundUpdate.installerUrl != null) {
                                     downloadProgress = 0
                                     scope.launch {
                                         val res = withContext(Dispatchers.IO) {
-                                            AppUpdateChecker.downloadAndLaunchInstaller(assetUrl, assetName) { pct ->
+                                            AppUpdateChecker.downloadAndApplyUpdate(foundUpdate) { pct ->
                                                 downloadProgress = pct
                                             }
                                         }
                                         downloadProgress = null
-                                        if (res.isFailure) updateError = true
+                                        res.onSuccess { outcome ->
+                                            if (outcome == UpdateApplyOutcome.HOT_UPDATE_RESTARTING) {
+                                                onRequestAppExitForUpdate()
+                                            }
+                                        }.onFailure {
+                                            updateError = true
+                                        }
                                     }
                                 } else {
                                     runCatching {
@@ -1085,6 +1212,7 @@ internal fun ColumnScope.SettingsPanel(
                                     AppUpdateChecker.checkLatestRelease(
                                         currentVersion = AppVersionInfo.version,
                                         currentBuildNumber = AppVersionInfo.buildNumber,
+                                        includeBeta = state.receiveBetaUpdates,
                                     )
                                 }
                                 updateChecking = false

@@ -247,14 +247,17 @@ fun PetHoverMenu(
                 }
             }
 
-            val visibleCategories = MenuCategory.entries.filter {
-                it != MenuCategory.SCHEDULE || ModRegistry.isScheduleEnabled(state.disabledModIds)
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                visibleCategories.chunked(4).forEach { rowItems ->
+            val scheduleEnabled = ModRegistry.isScheduleEnabled(state.disabledModIds)
+            val configuredCategories = state.hoverMenuCategories
+                .mapNotNull { name -> MenuCategory.entries.firstOrNull { it.name == name } }
+                .distinct()
+                .filter { it != MenuCategory.SCHEDULE || scheduleEnabled }
+            if (configuredCategories.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    configuredCategories.chunked(4).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -282,6 +285,7 @@ fun PetHoverMenu(
             }
         }
     }
+}
 }
 
 @Composable

@@ -96,6 +96,8 @@ class DatSaveRepository(
                 customThemeSecondaryHex = props.getProperty("customThemeSecondaryHex")?.toLongOrNull() ?: 0xFFD4BEA7L,
                 customThemeBackgroundHex = props.getProperty("customThemeBackgroundHex")?.toLongOrNull() ?: 0xFFF6EFE6L,
                 customThemeCardHex = props.getProperty("customThemeCardHex")?.toLongOrNull() ?: 0xFFFFFDF9L,
+                hoverMenuCategoriesEncoded = props.getProperty("hoverMenuCategoriesEncoded") ?: "",
+                receiveBetaUpdates = props.getProperty("receiveBetaUpdates") == "1",
                 scheduleEncoded = props.getProperty("scheduleEncoded") ?: "",
                 disabledModsEncoded = props.getProperty("disabledModsEncoded") ?: "",
                 inventoryEncoded = props.getProperty("inventoryEncoded") ?: "",
@@ -176,6 +178,8 @@ class DatSaveRepository(
             setProperty("customThemeSecondaryHex", snapshot.customThemeSecondaryHex.toString())
             setProperty("customThemeBackgroundHex", snapshot.customThemeBackgroundHex.toString())
             setProperty("customThemeCardHex", snapshot.customThemeCardHex.toString())
+            setProperty("hoverMenuCategoriesEncoded", if (snapshot.hoverMenuCategoriesEncoded.isEmpty()) "__NONE__" else snapshot.hoverMenuCategoriesEncoded)
+            setProperty("receiveBetaUpdates", if (snapshot.receiveBetaUpdates) "1" else "0")
             setProperty("scheduleEncoded", snapshot.scheduleEncoded)
             setProperty("disabledModsEncoded", snapshot.disabledModsEncoded)
             setProperty("inventoryEncoded", snapshot.inventoryEncoded)

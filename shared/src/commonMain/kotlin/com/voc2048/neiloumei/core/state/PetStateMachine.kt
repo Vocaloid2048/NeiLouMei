@@ -1068,6 +1068,16 @@ class PetStateMachine(
         return state
     }
 
+    fun setHoverMenuCategories(categories: List<String>): PetState {
+        state = state.copy(hoverMenuCategories = categories.distinct())
+        return state
+    }
+
+    fun setReceiveBetaUpdates(enabled: Boolean): PetState {
+        state = state.copy(receiveBetaUpdates = enabled)
+        return state
+    }
+
     fun checkSpecialDateEvent(year: Int, month: Int, day: Int): SpecialDateEvent {
         val isBirthdayToday = PetDialogueRules.isOwnerBirthday(state.ownerBirthday, month, day)
         val holiday = PetDialogueRules.matchHoliday(year, month, day)
