@@ -58,6 +58,7 @@ interface AddonHostContext {
     fun i18n(key: String): String
     fun readAddonData(fileName: String): String?
     fun writeAddonData(fileName: String, content: String)
+    fun setBeatPulse(intensity: Float) {}
 }
 
 /**
@@ -84,4 +85,7 @@ interface NeiLouMeiAddon {
 
     @Composable
     fun RenderTabContent(host: AddonHostContext) {}
+
+    @Composable
+    fun RenderOverlayWidget(host: AddonHostContext) {}
 }
