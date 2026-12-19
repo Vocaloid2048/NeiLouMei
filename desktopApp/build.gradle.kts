@@ -45,7 +45,6 @@ tasks.named<Copy>("processResources") {
         ":addons:pomodoro-addon:jar",
         ":addons:music-addon:jar",
         ":addons:sysmon-addon:jar",
-        ":addons:minigame-addon:jar",
     )
     from(rootProject.layout.projectDirectory.file("version.properties"))
     from(project(":addons:schedule-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
@@ -63,10 +62,6 @@ tasks.named<Copy>("processResources") {
     from(project(":addons:sysmon-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
         into("addons")
         rename { "sysmon-addon.jar" }
-    }
-    from(project(":addons:minigame-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
-        into("addons")
-        rename { "minigame-addon.jar" }
     }
 }
 

@@ -43,6 +43,17 @@ import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.core.state.TemperatureRules
 import kotlin.math.roundToInt
 
+data class HoverSystemStats(
+    val cpuPercent: Float = 0f,
+    val cpuTempC: Float? = null,
+    val ramUsedGb: Float = 0f,
+    val ramTotalGb: Float = 0f,
+    val gpuPercent: Float? = null,
+    val gpuTempC: Float? = null,
+    val vramUsedGb: Float? = null,
+    val vramTotalGb: Float? = null,
+)
+
 data class PetCardTheme(
     val card: Color = Color(0xFFFFFDF9),
     val onCard: Color = Color(0xFF2B2118),
@@ -65,6 +76,9 @@ fun PetHoverMenu(
     nowMs: Long = 0L,
     langCode: String = state.languageCode.ifBlank { "zh_TW" },
     cardTheme: PetCardTheme = PetCardTheme(),
+    isPinned: Boolean = false,
+    onTogglePin: () -> Unit = {},
+    systemStats: HoverSystemStats? = null,
     onOpenCategory: (MenuCategory) -> Unit,
     onOpenGift: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -119,16 +133,33 @@ fun PetHoverMenu(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Text(
-                    text = "${I18n.t("hud.broth", langCode)} ${state.broth}",
-                    color = cardTheme.primary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(cardTheme.secondary.copy(alpha = 0.22f))
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${I18n.t("hud.broth", langCode)} ${state.broth}",
+                        color = cardTheme.primary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(cardTheme.secondary.copy(alpha = 0.22f))
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                    Text(
+                        text = if (isPinned) "📌" else "📍",
+                        color = if (isPinned) cardTheme.onPrimary else cardTheme.mutedOnCard,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(if (isPinned) cardTheme.primary else cardTheme.background)
+                            .border(0.75.dp, cardTheme.borderColor, RoundedCornerShape(5.dp))
+                            .clickable(onClick = onTogglePin)
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                    )
+                }
             }
 
             StripedProgressRow(
@@ -188,6 +219,16 @@ fun PetHoverMenu(
                     barColor = Color(0xFFB84A39),
                     cardTheme = cardTheme,
                 )
+            }
+
+            if (systemStats != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(cardTheme.borderColor.copy(alpha = 0.7f)),
+                )
+                SystemStatsSection(systemStats = systemStats, cardTheme = cardTheme)
             }
 
             // 禮物獎勵水平捲動列（24dp x 24dp）與 CD 倒數（滿 5 個後才開始計時）
@@ -414,4 +455,64 @@ private fun PixelGiftBoxButton(onClick: () -> Unit) {
         block(2, 1, 1, 1, Color(0xFFFFD180))
         block(5, 1, 1, 1, Color(0xFFFFD180))
     }
+}
+
+@Composable
+private fun SystemStatsSection(
+    systemStats: HoverSystemStats,
+    cardTheme: PetCardTheme,
+) {
+    val cpuTemp = systemStats.cpuTempC?.let { "${it.roundToInt()}°C" } ?: "--°C"
+    val gpuPct = systemStats.gpuPercent?.let { "${it.roundToInt()}%" } ?: "--%"
+    val gpuTemp = systemStats.gpuTempC?.let { "${it.roundToInt()}°C" } ?: "--°C"
+    val ramText = "${formatTenths(systemStats.ramUsedGb)}/${formatTenths(systemStats.ramTotalGb)}G"
+    val vramText = if (systemStats.vramUsedGb != null && systemStats.vramTotalGb != null) {
+        "${formatTenths(systemStats.vramUsedGb)}/${formatTenths(systemStats.vramTotalGb)}G"
+    } else {
+        "--"
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "CPU ${systemStats.cpuPercent.roundToInt()}% · $cpuTemp",
+                color = cardTheme.onCard,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "GPU $gpuPct · $gpuTemp",
+                color = cardTheme.onCard,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "RAM $ramText",
+                color = cardTheme.mutedOnCard,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = "VRAM $vramText",
+                color = cardTheme.mutedOnCard,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+private fun formatTenths(v: Float): String {
+    val t = (v.coerceAtLeast(0f) * 10f).roundToInt()
+    return "${t / 10}.${t % 10}"
 }

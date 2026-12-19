@@ -71,6 +71,8 @@ internal fun PetWindowHost(
     toastText: String? = null,
     bubbleText: String? = null,
     hasFourthBar: Boolean = false,
+    hasSystemStats: Boolean = false,
+    isHoverMenuPinned: Boolean = false,
     windowState: WindowState,
     onWindowReady: (Window) -> Unit,
     onHoverChanged: (Boolean) -> Unit,
@@ -92,7 +94,8 @@ internal fun PetWindowHost(
     val clampedScale = petScale.coerceIn(0.5f, 2.0f)
     val petSizeInt = (BASE_PET_SIZE_DP * clampedScale).roundToInt()
     val petSizeDp = petSizeInt.dp
-    val menuBaseH = if (hasFourthBar) BASE_MENU_HEIGHT_4BAR_DP else BASE_MENU_HEIGHT_DP
+    val menuBaseH = (if (hasFourthBar) BASE_MENU_HEIGHT_4BAR_DP else BASE_MENU_HEIGHT_DP) +
+        (if (hasSystemStats) 54f else 0f)
     val menuWInt = BASE_MENU_WIDTH_DP.roundToInt()
     val menuHInt = menuBaseH.roundToInt()
     val menuWidthDp = menuWInt.dp
@@ -132,7 +135,7 @@ internal fun PetWindowHost(
         }
     }
 
-    LaunchedEffect(showHoverMenu, clampedScale, hasFourthBar, alwaysOnTop, visible) {
+    LaunchedEffect(showHoverMenu, clampedScale, hasFourthBar, hasSystemStats, alwaysOnTop, visible) {
         windowState.size = DpSize(petSizeDp, petSizeDp)
         menuWindowState.size = DpSize(menuWidthDp, menuHeightDp)
         petWindow?.let { win ->
@@ -225,6 +228,7 @@ internal fun PetWindowHost(
 
                 val nextShowMenu = when {
                     !visible || isDragging -> false
+                    isHoverMenuPinned -> true
                     insidePet -> true
                     showHoverMenu && (insideMenu || now - lastInsideAtMs < MENU_HIDE_GRACE_MS) -> true
                     else -> false

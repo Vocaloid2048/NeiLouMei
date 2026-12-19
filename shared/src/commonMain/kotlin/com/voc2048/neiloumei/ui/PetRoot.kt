@@ -8,12 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voc2048.neiloumei.core.expedition.ActivityType
@@ -39,12 +40,25 @@ import com.voc2048.neiloumei.core.model.PetState
 import com.voc2048.neiloumei.core.model.Presence
 import com.voc2048.neiloumei.render.PetLayersCanvas
 import kotlin.math.roundToInt
+import kotlin.math.sin
+
+data class HoverMediaInfo(
+    val title: String = "",
+    val artist: String = "",
+    val sourceApp: String = "",
+    val isPlaying: Boolean = false,
+)
+
+private enum class PotCenterCardMode {
+    ACTIVITY,
+    MUSIC,
+    HIDDEN,
+}
 
 /**
  * 桌寵共用 UI 組裝根節點：
- * - 鍋身中央：僅在進行活動／出遊時顯示時數、滷汁收益與「提前結束」按鈕
- * - 鍋底安全區（window.shape 內）：僅顯示扣除自動兌換後的剩餘互動次數（無進度條）
- * Shared UI root with activity-only pot center card and unclipped remaining-input counter pill.
+ * - 鍋身中央卡片（拉寬 30%）：右上角可循環切換「活動倒數 / 音樂卡片 / 隱藏」
+ * - 鍋底安全區（window.shape 內）：僅顯示扣除自動兌換後的剩餘互動次數
  */
 @Composable
 fun PetRoot(
@@ -54,8 +68,9 @@ fun PetRoot(
     cardTheme: PetCardTheme = PetCardTheme(),
     isBirthdayToday: Boolean = false,
     beatPulse: Float = 0f,
+    mediaInfo: HoverMediaInfo? = null,
+    onMediaCommand: (String) -> Unit = {},
     onStopActivity: () -> Unit = {},
-    overlayContent: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var prevPresence by remember { mutableStateOf(state.presence) }
@@ -76,7 +91,7 @@ fun PetRoot(
 
     Box(modifier = modifier.fillMaxSize()) {
         val beatBobY = -beatPulse.coerceIn(0f, 1f) * 5f
-        val beatTilt = (kotlin.math.sin(nowMs / 150.0).toFloat()) * beatPulse.coerceIn(0f, 1f) * 3.5f
+        val beatTilt = sin(nowMs / 150.0).toFloat() * beatPulse.coerceIn(0f, 1f) * 3.5f
         PetLayersCanvas(
             state = state,
             isBirthdayToday = isBirthdayToday,
@@ -90,19 +105,35 @@ fun PetRoot(
                 },
         )
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(horizontal = 24.dp, vertical = 6.dp),
-        ) {
-            overlayContent()
+        val activeExp = state.activeExpedition
+        val hasActivity = activeExp != null && nowMs > 0L
+        val hasMusic = mediaInfo != null
+
+        var cardMode by remember { mutableStateOf(PotCenterCardMode.ACTIVITY) }
+        // 若目前選擇的模式沒有內容，自動切到可用的模式
+        val effectiveMode = when {
+            cardMode == PotCenterCardMode.HIDDEN -> PotCenterCardMode.HIDDEN
+            cardMode == PotCenterCardMode.ACTIVITY && hasActivity -> PotCenterCardMode.ACTIVITY
+            cardMode == PotCenterCardMode.ACTIVITY && !hasActivity && hasMusic -> PotCenterCardMode.MUSIC
+            cardMode == PotCenterCardMode.MUSIC && hasMusic -> PotCenterCardMode.MUSIC
+            cardMode == PotCenterCardMode.MUSIC && !hasMusic && hasActivity -> PotCenterCardMode.ACTIVITY
+            else -> PotCenterCardMode.HIDDEN
         }
 
-        // 1. 僅在有進行中的活動／出遊時顯示鍋中央卡片（右上角可切換隱藏／顯示）
-        var isActivityCardHidden by remember { mutableStateOf(false) }
-        val activeExp = state.activeExpedition
-        if (activeExp != null && nowMs > 0L) {
-            if (isActivityCardHidden) {
+        fun cycleNextMode() {
+            cardMode = when (effectiveMode) {
+                PotCenterCardMode.ACTIVITY -> if (hasMusic) PotCenterCardMode.MUSIC else PotCenterCardMode.HIDDEN
+                PotCenterCardMode.MUSIC -> PotCenterCardMode.HIDDEN
+                PotCenterCardMode.HIDDEN -> when {
+                    hasActivity -> PotCenterCardMode.ACTIVITY
+                    hasMusic -> PotCenterCardMode.MUSIC
+                    else -> PotCenterCardMode.HIDDEN
+                }
+            }
+        }
+
+        if (hasActivity || hasMusic) {
+            if (effectiveMode == PotCenterCardMode.HIDDEN) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -110,7 +141,7 @@ fun PetRoot(
                         .clip(RoundedCornerShape(7.dp))
                         .background(Color(0xC41B1817))
                         .border(0.75.dp, Color(0x66FFFFFF), RoundedCornerShape(7.dp))
-                        .clickable { isActivityCardHidden = false }
+                        .clickable { cycleNextMode() }
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
                     Text(
@@ -121,92 +152,173 @@ fun PetRoot(
                     )
                 }
             } else {
-                val elapsedMs = (nowMs - activeExp.startedAtMs).coerceAtLeast(0L)
-                val elapsedMin = (elapsedMs / 60_000L).toInt()
-                val elapsedHours = elapsedMs / 3_600_000.0
-                val minUnit = I18n.t("hud.min_unit", langCode)
-                val hoursText = if (activeExp.isEndless) {
-                    if (elapsedMin < 60) {
-                        I18n.t("hud.elapsed", langCode).replace("{0}", "$elapsedMin $minUnit")
-                    } else {
-                        I18n.t("hud.elapsed", langCode).replace("{0}", "${formatOneDecimal(elapsedHours)} h")
-                    }
-                } else {
-                    val totalMin = (activeExp.durationMs / 60_000L).toInt().coerceAtLeast(1)
-                    if (totalMin < 60 && elapsedMin < 60) {
-                        "$elapsedMin / $totalMin $minUnit"
-                    } else {
-                        val totalHours = activeExp.durationMs / 3_600_000.0
-                        "${formatOneDecimal(elapsedHours)} / ${formatOneDecimal(totalHours)} h"
-                    }
-                }
-
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 68.dp)
-                        .width(IntrinsicSize.Max)
-                        .widthIn(min = 116.dp)
+                        .widthIn(min = 152.dp, max = 188.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color(0xCC1B1817))
                         .border(0.85.dp, Color(0x66FFFFFF), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val expTitle = activeExp.activityId?.let { id ->
-                            ActivityType.entries.firstOrNull { it.id == id }?.let { I18n.t("act.${it.id}", langCode) }
-                        } ?: ExpeditionLocation.entries.firstOrNull { it.id == activeExp.locationId }?.let {
-                            I18n.t("exp.${it.id}", langCode)
-                        } ?: activeExp.displayTitle()
+                    if (effectiveMode == PotCenterCardMode.ACTIVITY && activeExp != null) {
+                        val elapsedMs = (nowMs - activeExp.startedAtMs).coerceAtLeast(0L)
+                        val elapsedMin = (elapsedMs / 60_000L).toInt()
+                        val elapsedHours = elapsedMs / 3_600_000.0
+                        val minUnit = I18n.t("hud.min_unit", langCode)
+                        val hoursText = if (activeExp.isEndless) {
+                            if (elapsedMin < 60) {
+                                I18n.t("hud.elapsed", langCode).replace("{0}", "$elapsedMin $minUnit")
+                            } else {
+                                I18n.t("hud.elapsed", langCode).replace("{0}", "${formatOneDecimal(elapsedHours)} h")
+                            }
+                        } else {
+                            val totalMin = (activeExp.durationMs / 60_000L).toInt().coerceAtLeast(1)
+                            if (totalMin < 60 && elapsedMin < 60) {
+                                "$elapsedMin / $totalMin $minUnit"
+                            } else {
+                                val totalHours = activeExp.durationMs / 3_600_000.0
+                                "${formatOneDecimal(elapsedHours)} / ${formatOneDecimal(totalHours)} h"
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val expTitle = activeExp.activityId?.let { id ->
+                                ActivityType.entries.firstOrNull { it.id == id }?.let { I18n.t("act.${it.id}", langCode) }
+                            } ?: ExpeditionLocation.entries.firstOrNull { it.id == activeExp.locationId }?.let {
+                                I18n.t("exp.${it.id}", langCode)
+                            } ?: activeExp.displayTitle()
+                            Text(
+                                text = expTitle + if (activeExp.multiplier > 1) " ×${activeExp.multiplier}" else "",
+                                color = Color(0xFFEED9B7),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = if (hasMusic) "♪ / ×" else I18n.t("hud.hide", langCode),
+                                color = Color(0xFFFFE0A3),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0x99000000))
+                                    .clickable { cycleNextMode() }
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
                         Text(
-                            text = expTitle + if (activeExp.multiplier > 1) " ×${activeExp.multiplier}" else "",
-                            color = Color(0xFFEED9B7),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
+                            text = hoursText,
+                            color = Color(0xFFFFFFFF),
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = I18n.t("hud.hide", langCode),
-                            color = Color(0xFFFFE0A3),
-                            fontSize = 9.sp,
+                            text = "${I18n.t("hud.broth", langCode)} +${activeExp.earnedBroth}",
+                            color = Color(0xFFFFD180),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = I18n.t("hud.stop", langCode),
+                            color = Color(0xFFFFFFFF),
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
-                                .padding(start = 6.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0x99000000))
-                                .clickable { isActivityCardHidden = true }
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                                .padding(top = 4.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(cardTheme.primary.copy(alpha = 0.78f))
+                                .border(0.75.dp, Color(0x66FFFFFF), RoundedCornerShape(5.dp))
+                                .clickable(onClick = onStopActivity)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
+                    } else if (effectiveMode == PotCenterCardMode.MUSIC && mediaInfo != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = mediaInfo.sourceApp.ifBlank { "Music" },
+                                color = Color(0xFFEED9B7),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = I18n.t("hud.hide", langCode),
+                                color = Color(0xFFFFE0A3),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0x99000000))
+                                    .clickable { cycleNextMode() }
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .padding(vertical = 4.dp)
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Color(0x55FFFFFF)),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(cardTheme.primary.copy(alpha = 0.85f))
+                                    .border(0.75.dp, Color(0x66FFFFFF), RoundedCornerShape(7.dp)),
+                            ) {
+                                Text(
+                                    text = "♪",
+                                    color = Color(0xFFFFFFFF),
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = mediaInfo.title.ifBlank { "No media" },
+                                    color = Color(0xFFFFFFFF),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    MusicMiniButton("⏮") { onMediaCommand("prev") }
+                                    MusicMiniButton(if (mediaInfo.isPlaying) "⏸" else "▶") { onMediaCommand("playpause") }
+                                    MusicMiniButton("⏭") { onMediaCommand("next") }
+                                }
+                            }
+                        }
                     }
-                    Text(
-                        text = hoursText,
-                        color = Color(0xFFFFFFFF),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "${I18n.t("hud.broth", langCode)} +${activeExp.earnedBroth}",
-                        color = Color(0xFFFFD180),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = I18n.t("hud.stop", langCode),
-                        color = Color(0xFFFFFFFF),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(cardTheme.primary.copy(alpha = 0.78f))
-                            .border(0.75.dp, Color(0x66FFFFFF), RoundedCornerShape(5.dp))
-                            .clickable(onClick = onStopActivity)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
                 }
             }
         }
@@ -228,6 +340,25 @@ fun PetRoot(
                 fontWeight = FontWeight.Bold,
             )
         }
+    }
+}
+
+@Composable
+private fun MusicMiniButton(symbol: String, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(Color(0x55FFFFFF))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = symbol,
+            color = Color(0xFFFFFFFF),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

@@ -40,7 +40,9 @@ import com.voc2048.neiloumei.core.model.TemperatureTier
 import com.voc2048.neiloumei.addon.AddonActivityInfo
 import com.voc2048.neiloumei.addon.AddonExpeditionInfo
 import com.voc2048.neiloumei.addon.AddonHostContext
+import com.voc2048.neiloumei.addon.AddonMediaState
 import com.voc2048.neiloumei.addon.AddonStateSnapshot
+import com.voc2048.neiloumei.addon.AddonSystemStats
 import com.voc2048.neiloumei.addon.AddonThemeColors
 import com.voc2048.neiloumei.core.expedition.ActivityType
 import com.voc2048.neiloumei.core.expedition.ExpeditionLocation
@@ -127,6 +129,10 @@ fun main() {
         var bubbleText by remember { mutableStateOf<String?>(null) }
         var pendingGiftReward by remember { mutableStateOf<GiftReward?>(null) }
         var beatPulse by remember { mutableFloatStateOf(0f) }
+        var isHoverMenuPinned by remember { mutableStateOf(false) }
+        var addonSystemStats by remember { mutableStateOf<AddonSystemStats?>(null) }
+        var addonMediaState by remember { mutableStateOf<AddonMediaState?>(null) }
+        var mediaCommandHandler by remember { mutableStateOf<((String) -> Unit)?>(null) }
 
         LaunchedEffect(giftToastText) {
             if (giftToastText != null) {
@@ -328,6 +334,15 @@ fun main() {
                 override fun setBeatPulse(intensity: Float) {
                     beatPulse = intensity.coerceIn(0f, 1f)
                 }
+
+                override fun updateSystemStats(stats: AddonSystemStats?) {
+                    addonSystemStats = stats
+                }
+
+                override fun updateMediaState(media: AddonMediaState?, onCommand: ((String) -> Unit)?) {
+                    addonMediaState = media
+                    mediaCommandHandler = onCommand
+                }
             }
         }
 
@@ -495,6 +510,10 @@ fun main() {
             borderColor = activeTheme.borderColor,
             background = activeTheme.background,
         )
+        val sysmonEnabled = "builtin.system_monitor" !in petState.disabledModIds
+        val musicEnabled = "builtin.music_rhythm" !in petState.disabledModIds
+        val visibleSysStats = if (sysmonEnabled) addonSystemStats else null
+        val visibleMedia = if (musicEnabled) addonMediaState else null
         val hasFourthBar = (petState.activeExpedition?.let { !it.isEndless } == true) || petState.chilledThrough
         PetWindowHost(
             langCode = effectiveLang,
@@ -506,6 +525,8 @@ fun main() {
             toastText = giftToastText,
             bubbleText = bubbleText,
             hasFourthBar = hasFourthBar,
+            hasSystemStats = visibleSysStats != null,
+            isHoverMenuPinned = isHoverMenuPinned,
             windowState = windowState,
             onWindowReady = { petWindowRef = it },
             onHoverChanged = { hovered -> petState = stateMachine.onHoverChanged(hovered) },
@@ -525,6 +546,20 @@ fun main() {
                     nowMs = nowMs,
                     langCode = effectiveLang,
                     cardTheme = petCardTheme,
+                    isPinned = isHoverMenuPinned,
+                    onTogglePin = { isHoverMenuPinned = !isHoverMenuPinned },
+                    systemStats = visibleSysStats?.let { st ->
+                        com.voc2048.neiloumei.ui.HoverSystemStats(
+                            cpuPercent = st.cpuPercent,
+                            cpuTempC = st.cpuTempC,
+                            ramUsedGb = st.ramUsedGb,
+                            ramTotalGb = st.ramTotalGb,
+                            gpuPercent = st.gpuPercent,
+                            gpuTempC = st.gpuTempC,
+                            vramUsedGb = st.vramUsedGb,
+                            vramTotalGb = st.vramTotalGb,
+                        )
+                    },
                     onOpenCategory = { category -> activePopupCategory = category },
                     onOpenGift = {
                         val reward = stateMachine.openGift(seed = (nowMs % 1000).toInt())
@@ -544,14 +579,20 @@ fun main() {
                 langCode = effectiveLang,
                 cardTheme = petCardTheme,
                 isBirthdayToday = isBirthdayToday,
-                beatPulse = beatPulse,
+                beatPulse = if (musicEnabled) beatPulse else 0f,
+                mediaInfo = visibleMedia?.let { m ->
+                    com.voc2048.neiloumei.ui.HoverMediaInfo(
+                        title = m.title,
+                        artist = m.artist,
+                        sourceApp = m.sourceApp,
+                        isPlaying = m.isPlaying,
+                    )
+                },
+                onMediaCommand = { cmd -> mediaCommandHandler?.invoke(cmd) },
                 onStopActivity = {
                     stateMachine.recallExpeditionEarly()
                     petState = stateMachine.state
                     persistNow()
-                },
-                overlayContent = {
-                    jarAddonManager.RenderOverlayWidgets(petState.disabledModIds, addonHost)
                 },
             )
         }

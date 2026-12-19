@@ -38,7 +38,6 @@ internal class JarAddonManager {
             "pomodoro-addon.jar",
             "music-addon.jar",
             "sysmon-addon.jar",
-            "minigame-addon.jar",
         )
         val cl = Thread.currentThread().contextClassLoader ?: JarAddonManager::class.java.classLoader
         bundled.forEach { fileName ->

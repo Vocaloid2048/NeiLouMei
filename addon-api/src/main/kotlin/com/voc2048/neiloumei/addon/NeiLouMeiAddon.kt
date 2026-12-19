@@ -29,6 +29,24 @@ data class AddonExpeditionInfo(
     val defaultDurationMin: Int,
 )
 
+data class AddonSystemStats(
+    val cpuPercent: Float = 0f,
+    val cpuTempC: Float? = null,
+    val ramUsedGb: Float = 0f,
+    val ramTotalGb: Float = 0f,
+    val gpuPercent: Float? = null,
+    val gpuTempC: Float? = null,
+    val vramUsedGb: Float? = null,
+    val vramTotalGb: Float? = null,
+)
+
+data class AddonMediaState(
+    val title: String = "",
+    val artist: String = "",
+    val sourceApp: String = "",
+    val isPlaying: Boolean = false,
+)
+
 data class AddonStateSnapshot(
     val petName: String,
     val level: Int,
@@ -59,6 +77,8 @@ interface AddonHostContext {
     fun readAddonData(fileName: String): String?
     fun writeAddonData(fileName: String, content: String)
     fun setBeatPulse(intensity: Float) {}
+    fun updateSystemStats(stats: AddonSystemStats?) {}
+    fun updateMediaState(media: AddonMediaState?, onCommand: ((String) -> Unit)? = null) {}
 }
 
 /**

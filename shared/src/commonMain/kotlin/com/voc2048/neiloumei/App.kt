@@ -3,6 +3,7 @@ package com.voc2048.neiloumei
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.voc2048.neiloumei.core.model.PetState
+import com.voc2048.neiloumei.ui.HoverMediaInfo
 import com.voc2048.neiloumei.ui.PetCardTheme
 import com.voc2048.neiloumei.ui.PetRoot
 
@@ -18,8 +19,9 @@ fun App(
     cardTheme: PetCardTheme = PetCardTheme(),
     isBirthdayToday: Boolean = false,
     beatPulse: Float = 0f,
+    mediaInfo: HoverMediaInfo? = null,
+    onMediaCommand: (String) -> Unit = {},
     onStopActivity: () -> Unit = {},
-    overlayContent: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     PetRoot(
@@ -29,8 +31,9 @@ fun App(
         cardTheme = cardTheme,
         isBirthdayToday = isBirthdayToday,
         beatPulse = beatPulse,
+        mediaInfo = mediaInfo,
+        onMediaCommand = onMediaCommand,
         onStopActivity = onStopActivity,
-        overlayContent = overlayContent,
         modifier = modifier,
     )
 }
