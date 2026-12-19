@@ -93,16 +93,16 @@ fun PetRoot(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 18.dp, bottom = 110.dp)
+                        .padding(end = 26.dp, bottom = 104.dp)
                         .clip(RoundedCornerShape(7.dp))
-                        .background(Color(0x661E1B1A))
-                        .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(7.dp))
+                        .background(Color(0xC41B1817))
+                        .border(0.75.dp, Color(0x66FFFFFF), RoundedCornerShape(7.dp))
                         .clickable { isActivityCardHidden = false }
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
                     Text(
                         text = I18n.t("hud.show", langCode),
-                        color = cardTheme.onPrimary,
+                        color = Color(0xFFFFFFFF),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -136,8 +136,8 @@ fun PetRoot(
                         .width(IntrinsicSize.Max)
                         .widthIn(min = 116.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0x661E1B1A))
-                        .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(8.dp))
+                        .background(Color(0xCC1B1817))
+                        .border(0.85.dp, Color(0x66FFFFFF), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     Row(
@@ -158,13 +158,13 @@ fun PetRoot(
                         )
                         Text(
                             text = I18n.t("hud.hide", langCode),
-                            color = Color(0xFFFFD180),
+                            color = Color(0xFFFFE0A3),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .padding(start = 6.dp)
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0x55000000))
+                                .background(Color(0x99000000))
                                 .clickable { isActivityCardHidden = true }
                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                         )
@@ -204,8 +204,8 @@ fun PetRoot(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 34.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0x661E1B1A))
-                .border(0.75.dp, Color(0x44FFFFFF), RoundedCornerShape(8.dp))
+                .background(Color(0xB81B1817))
+                .border(0.75.dp, Color(0x55FFFFFF), RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
             Text(
