@@ -17,7 +17,9 @@ fun App(
     langCode: String = state.languageCode.ifBlank { "zh_TW" },
     cardTheme: PetCardTheme = PetCardTheme(),
     isBirthdayToday: Boolean = false,
+    beatPulse: Float = 0f,
     onStopActivity: () -> Unit = {},
+    overlayContent: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     PetRoot(
@@ -26,7 +28,9 @@ fun App(
         langCode = langCode,
         cardTheme = cardTheme,
         isBirthdayToday = isBirthdayToday,
+        beatPulse = beatPulse,
         onStopActivity = onStopActivity,
+        overlayContent = overlayContent,
         modifier = modifier,
     )
 }

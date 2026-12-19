@@ -53,7 +53,9 @@ fun PetRoot(
     langCode: String = state.languageCode.ifBlank { "zh_TW" },
     cardTheme: PetCardTheme = PetCardTheme(),
     isBirthdayToday: Boolean = false,
+    beatPulse: Float = 0f,
     onStopActivity: () -> Unit = {},
+    overlayContent: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var prevPresence by remember { mutableStateOf(state.presence) }
@@ -73,6 +75,8 @@ fun PetRoot(
     )
 
     Box(modifier = modifier.fillMaxSize()) {
+        val beatBobY = -beatPulse.coerceIn(0f, 1f) * 5f
+        val beatTilt = (kotlin.math.sin(nowMs / 150.0).toFloat()) * beatPulse.coerceIn(0f, 1f) * 3.5f
         PetLayersCanvas(
             state = state,
             isBirthdayToday = isBirthdayToday,
@@ -80,10 +84,19 @@ fun PetRoot(
                 .fillMaxSize()
                 .graphicsLayer {
                     alpha = returnProgress
-                    translationY = (1f - returnProgress) * 26f
+                    translationY = (1f - returnProgress) * 26f + beatBobY
                     translationX = (1f - returnProgress) * 20f
+                    rotationZ = beatTilt
                 },
         )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 24.dp, vertical = 6.dp),
+        ) {
+            overlayContent()
+        }
 
         // 1. 僅在有進行中的活動／出遊時顯示鍋中央卡片（右上角可切換隱藏／顯示）
         var isActivityCardHidden by remember { mutableStateOf(false) }

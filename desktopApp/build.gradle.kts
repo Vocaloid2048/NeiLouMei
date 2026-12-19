@@ -39,7 +39,14 @@ val bumpBuildNumber by tasks.registering {
 }
 
 tasks.named<Copy>("processResources") {
-    dependsOn(bumpBuildNumber, ":addons:schedule-addon:jar", ":addons:pomodoro-addon:jar")
+    dependsOn(
+        bumpBuildNumber,
+        ":addons:schedule-addon:jar",
+        ":addons:pomodoro-addon:jar",
+        ":addons:music-addon:jar",
+        ":addons:sysmon-addon:jar",
+        ":addons:minigame-addon:jar",
+    )
     from(rootProject.layout.projectDirectory.file("version.properties"))
     from(project(":addons:schedule-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
         into("addons")
@@ -48,6 +55,18 @@ tasks.named<Copy>("processResources") {
     from(project(":addons:pomodoro-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
         into("addons")
         rename { "pomodoro-addon.jar" }
+    }
+    from(project(":addons:music-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
+        into("addons")
+        rename { "music-addon.jar" }
+    }
+    from(project(":addons:sysmon-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
+        into("addons")
+        rename { "sysmon-addon.jar" }
+    }
+    from(project(":addons:minigame-addon").tasks.named<Jar>("jar").flatMap { it.archiveFile }) {
+        into("addons")
+        rename { "minigame-addon.jar" }
     }
 }
 

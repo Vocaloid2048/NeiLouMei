@@ -33,7 +33,13 @@ internal class JarAddonManager {
 
     fun ensureBundledAddonsExtracted(modsDir: File) {
         modsDir.mkdirs()
-        val bundled = listOf("schedule-addon.jar", "pomodoro-addon.jar")
+        val bundled = listOf(
+            "schedule-addon.jar",
+            "pomodoro-addon.jar",
+            "music-addon.jar",
+            "sysmon-addon.jar",
+            "minigame-addon.jar",
+        )
         val cl = Thread.currentThread().contextClassLoader ?: JarAddonManager::class.java.classLoader
         bundled.forEach { fileName ->
             val target = File(modsDir, fileName)
@@ -105,6 +111,13 @@ internal class JarAddonManager {
     @Composable
     fun RenderSafeTab(entry: LoadedJarAddon, host: AddonHostContext) {
         entry.addon.RenderTabContent(host)
+    }
+
+    @Composable
+    fun RenderOverlayWidgets(disabledModIds: Set<String>, host: AddonHostContext) {
+        activeAddons(disabledModIds).forEach { entry ->
+            entry.addon.RenderOverlayWidget(host)
+        }
     }
 
     fun unloadAll() {

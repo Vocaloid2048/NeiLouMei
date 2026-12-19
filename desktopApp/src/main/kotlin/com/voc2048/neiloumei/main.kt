@@ -126,6 +126,7 @@ fun main() {
         var giftToastText by remember { mutableStateOf<String?>(null) }
         var bubbleText by remember { mutableStateOf<String?>(null) }
         var pendingGiftReward by remember { mutableStateOf<GiftReward?>(null) }
+        var beatPulse by remember { mutableFloatStateOf(0f) }
 
         LaunchedEffect(giftToastText) {
             if (giftToastText != null) {
@@ -322,6 +323,10 @@ fun main() {
                     val f = java.io.File(DesktopModLoader.modsDirectory(), "addon_data/$fileName")
                     f.parentFile?.mkdirs()
                     runCatching { f.writeText(content) }
+                }
+
+                override fun setBeatPulse(intensity: Float) {
+                    beatPulse = intensity.coerceIn(0f, 1f)
                 }
             }
         }
@@ -539,10 +544,14 @@ fun main() {
                 langCode = effectiveLang,
                 cardTheme = petCardTheme,
                 isBirthdayToday = isBirthdayToday,
+                beatPulse = beatPulse,
                 onStopActivity = {
                     stateMachine.recallExpeditionEarly()
                     petState = stateMachine.state
                     persistNow()
+                },
+                overlayContent = {
+                    jarAddonManager.RenderOverlayWidgets(petState.disabledModIds, addonHost)
                 },
             )
         }
